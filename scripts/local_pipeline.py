@@ -857,6 +857,13 @@ def _hw_gate(kind: str, want: int, label: str) -> Optional[int]:
     return max(1, got)
 
 
+def _scaled_pytest_timeout(want: int, got: int) -> float:
+    """The suite's cap when the hardware guard cut `want` workers to `got`: the same tests take about want/got times as long,
+    so the cap grows by that ratio (a serial run, got=1, is want times). Capped at 3x the base so a runaway run still ends."""
+    factor = min(3.0, max(1.0, want / max(1, got)))
+    return PYTEST_TIMEOUT * factor
+
+
 def _pytest_stage(py: str, targets: list[str], has_dev: bool, *, coverage: bool, label: str) -> bool:
     """One pytest run (the whole suite when `targets` is empty) with the self-healing flaky re-run.
 
@@ -867,6 +874,7 @@ def _pytest_stage(py: str, targets: list[str], has_dev: bool, *, coverage: bool,
 
     extra: list[str] = []
     workers = testselect.worker_count(len(targets) if targets else None) if has_dev else 0
+    wanted = workers
     if workers:
         workers = _hw_gate("pytest", workers, label)
         if workers is None:
@@ -881,7 +889,12 @@ def _pytest_stage(py: str, targets: list[str], has_dev: bool, *, coverage: bool,
         extra += ["--cov=bot", "--cov=abp_cicd", "--cov-report=term:skip-covered"]
     _LAST_FLAKY.clear()
     Step.doing(f"pytest ({label}): " + (f"{workers} worker(s)" if workers else "serial"))
-    ok, out = _run([py, "-m", "pytest", "-q", "-rfE", *extra, *targets], cwd=ROOT, timeout=PYTEST_TIMEOUT)
+    timeout = PYTEST_TIMEOUT
+    if workers and workers < wanted:
+        timeout = _scaled_pytest_timeout(wanted, workers)
+        Step.doing(f"hardware guard cut pytest to {workers} worker(s): time limit {timeout / 60:.0f} min "
+                   f"(was {PYTEST_TIMEOUT / 60:.0f} min)")
+    ok, out = _run([py, "-m", "pytest", "-q", "-rfE", *extra, *targets], cwd=ROOT, timeout=timeout)
     _keep_pytest_output(out)
     if not ok:
         # A test that fails once and passes alone is a flake (a busy port, a

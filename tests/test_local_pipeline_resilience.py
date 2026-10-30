@@ -154,6 +154,34 @@ def test_a_hung_step_is_killed_and_reported(monkeypatch):
     assert ok is False and "not found" in out
 
 
+def test_a_pytest_cap_stretches_by_the_workers_the_guard_cut_and_stops_at_3x(monkeypatch):
+    monkeypatch.setattr(lp, "PYTEST_TIMEOUT", 45 * 60)
+    assert lp._scaled_pytest_timeout(4, 4) == 45 * 60           # not cut: the base stays
+    assert lp._scaled_pytest_timeout(4, 2) == 90 * 60           # 4 -> 2 workers: twice the time
+    assert lp._scaled_pytest_timeout(4, 3) == 60 * 60
+    assert lp._scaled_pytest_timeout(4, 1) == 135 * 60          # serial from 4: 4x, capped at 3x
+    assert lp._scaled_pytest_timeout(2, 4) == 45 * 60           # never shorter than the base
+
+
+def test_a_pytest_run_the_hardware_guard_cut_gets_the_stretched_cap(monkeypatch, capsys):
+    from bot.conductor import testselect
+    monkeypatch.setattr(lp, "PYTEST_TIMEOUT", 45 * 60)
+    monkeypatch.setattr(testselect, "worker_count", lambda n, cpus=None: 4)
+    monkeypatch.setattr(lp, "_keep_pytest_output", lambda out: None)
+
+    def stage(granted):
+        limits = []
+        monkeypatch.setattr(lp, "_hw_gate", lambda kind, want, label: granted)
+        monkeypatch.setattr(lp, "_run", lambda cmd, cwd=None, retries=0, timeout=None: limits.append(timeout) or (True, "1 passed"))
+        assert lp._pytest_stage(sys.executable, [], True, coverage=False, label="test") is True
+        return limits[0]
+
+    assert stage(4) == 45 * 60
+    assert "time limit" not in capsys.readouterr().out
+    assert stage(2) == 90 * 60
+    assert "hardware guard cut pytest to 2 worker(s): time limit 90 min (was 45 min)" in capsys.readouterr().out
+
+
 def test_a_timed_out_steps_whole_process_tree_is_killed(monkeypatch, tmp_path):
     """A hung `docker info`/gradlew/cargo call can itself spawn helper
     processes - killing only the ONE process _run() started (what a plain
