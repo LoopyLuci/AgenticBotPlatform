@@ -27,11 +27,11 @@ CacheIt is not listed here: ABP already runs it as a module (`registry.BUILTIN`,
 
 ## Co-Mind
 
-[Co-Mind](file:///X:/Projects/Co-Mind) is the owner's second brain: an Obsidian-markdown vault with an always-load
+[Co-Mind](https://github.com/LoopyLuci/Co-Mind) is the owner's second brain: an Obsidian-markdown vault with an always-load
 L1 layer and a linked wiki, built from llm-wiki, second-brain-os, obsidian-second-brain and ai-second-brain.
 
-- **External MCP server** `comind`: stdio, `node X:/Projects/Co-Mind/bin/comind.mjs mcp --vault C:/Users/limpi/Co-Mind`
+- **External MCP server** `comind`: stdio, `node <co-mind>/bin/comind.mjs mcp --vault ~/Co-Mind`
   (Node 23.6+). Tools are `comind_<op>`; add `--read-only` to the args to expose only the read ops.
   It is a row in `external_mcp_servers` (added while the dashboard was down, so it connects on the next dashboard start).
-- **Skill pack** `co-mind` (from `X:/Projects/Co-Mind/skills/co-mind`): installed with `install_from_dir`; the scan
+- **Skill pack** `co-mind` (from `<co-mind>/skills/co-mind`): installed with `install_from_dir`; the scan
   found nothing and the owner approved it into `data/skill_packs/co-mind`.
