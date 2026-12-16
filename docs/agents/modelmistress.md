@@ -61,6 +61,11 @@ lists, auto routing, Studio auto-load); with no hub, or a flag true, they work e
 - **Cluster `inference` jobs:** `spec.model`, `spec.messages`, optional `spec.hub` (a peer in `modelmistress.peers`). The node
   that runs the job uses its own hub, or the named peer's hub with the configured peer key; Ollama only when no hub answers.
 
+## Misty
+
+ModelMistress also hosts Misty, an agent with her own router, document index and tools. ABP reaches her with `abp misty`,
+the agent tools `misty_*` and `/api/modelmistress/misty/*`; see [misty.md](misty.md).
+
 ## Fallback
 
 A hub that is not running (or `prefer: false`) is simply not there: tools are not offered, the router keeps Ollama and Unsloth

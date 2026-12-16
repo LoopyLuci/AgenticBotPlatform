@@ -7,6 +7,14 @@
     POST /api/modelmistress/pull           {"model", "wait", "source"} -> a download job
     POST /api/modelmistress/load           {"model", "ctx_size", "gpu_layers", "parallel"}
     POST /api/modelmistress/unload         {"model"}  ("*" unloads every model)
+    GET  /api/modelmistress/misty/status   Misty (ModelMistress's own agent): ready?, who fills which role, what is indexed
+    GET  /api/modelmistress/misty/search?q=&k=&collection=   her document index (no model runs)
+    GET  /api/modelmistress/misty/setup    what can be installed for her, and what is here
+    POST /api/modelmistress/misty/ask      {"input", "session", "role", "rag", "collection", "no_tools"}: one answer (read-only: her
+                                           tools that need approval are refused on this path)
+    POST /api/modelmistress/misty/ingest   {"path", "collection"}: add a file or folder to her index
+    POST /api/modelmistress/misty/setup    {"install": ["default"]}: install components (downloads, checked by SHA-256)
+    POST /api/modelmistress/misty/doctor   check what she relies on, and how to fix what fails
     GET  /api/modelmistress/v1/models               the hub's OpenAI routes, relayed: a client that cannot reach the hub
     POST /api/modelmistress/v1/chat/completions     itself (no control file or token where it runs, e.g. a sandboxed agent)
     POST /api/modelmistress/v1/completions          uses ABP's base URL and the desktop token as its API key; streaming
@@ -27,7 +35,7 @@ from fastapi import Body, Depends, FastAPI, Header, HTTPException
 
 def register(app: FastAPI, read_auth: Callable, write_auth: Callable) -> None:
     from bot import db
-    from bot.modelmistress import harness
+    from bot.modelmistress import harness, misty
     from bot.modelmistress.client import MMError
 
     read = [Depends(read_auth)]
@@ -83,6 +91,47 @@ def register(app: FastAPI, read_auth: Callable, write_auth: Callable) -> None:
         model = need(payload, "model")
         db.log_audit(actor="dashboard", action="modelmistress_unload", detail=model[:500])
         return await run(harness.unload, model)
+
+    @app.get("/api/modelmistress/misty/status", dependencies=read)
+    async def misty_status():
+        return await run(misty.status)
+
+    @app.get("/api/modelmistress/misty/search", dependencies=read)
+    async def misty_search(q: str = "", k: int = 6, collection: str = ""):
+        if not q.strip():
+            raise HTTPException(status_code=400, detail="q is required")
+        return await run(misty.search, q, k=k, collection=collection)
+
+    @app.get("/api/modelmistress/misty/setup", dependencies=read)
+    async def misty_setup_plan():
+        return await run(misty.setup_plan)
+
+    @app.post("/api/modelmistress/misty/ask", dependencies=write)
+    async def misty_ask(payload: dict = Body(...)):
+        text = need(payload, "input")
+        db.log_audit(actor="dashboard", action="misty_ask", detail=text[:500])
+        rag = payload.get("rag")
+        return await run(misty.ask, text, session=str(payload.get("session") or ""), role=str(payload.get("role") or ""),
+                         rag=None if rag is None else bool(rag), collection=str(payload.get("collection") or ""),
+                         no_tools=bool(payload.get("no_tools")), new_session=bool(payload.get("new_session")))
+
+    @app.post("/api/modelmistress/misty/ingest", dependencies=write)
+    async def misty_ingest(payload: dict = Body(...)):
+        path = need(payload, "path")
+        db.log_audit(actor="dashboard", action="misty_ingest", detail=path[:500])
+        return await run(misty.ingest, path, collection=str(payload.get("collection") or ""))
+
+    @app.post("/api/modelmistress/misty/setup", dependencies=write)
+    async def misty_setup_run(payload: dict = Body(default={})):
+        install = payload.get("install") or ["default"]
+        if not isinstance(install, list) or not all(isinstance(i, str) for i in install):
+            raise HTTPException(status_code=400, detail="install must be a list of component names")
+        db.log_audit(actor="dashboard", action="misty_setup", detail=",".join(install)[:500])
+        return await run(misty.setup_run, install)
+
+    @app.post("/api/modelmistress/misty/doctor", dependencies=write)
+    async def misty_doctor():
+        return await run(misty.doctor)
 
     relay = [Depends(relay_auth)]
 

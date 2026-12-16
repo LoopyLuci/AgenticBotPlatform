@@ -3169,6 +3169,31 @@ export const operations = {
   "path_params": [],
   "query_params": []
  },
+ "GET /api/modelmistress/misty/search": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/modelmistress/misty/search",
+  "path_params": [],
+  "query_params": [
+   "q",
+   "k",
+   "collection"
+  ]
+ },
+ "GET /api/modelmistress/misty/setup": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/modelmistress/misty/setup",
+  "path_params": [],
+  "query_params": []
+ },
+ "GET /api/modelmistress/misty/status": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/modelmistress/misty/status",
+  "path_params": [],
+  "query_params": []
+ },
  "GET /api/modelmistress/models": {
   "body": false,
   "method": "GET",
@@ -6967,6 +6992,34 @@ export const operations = {
   "body": true,
   "method": "POST",
   "path": "/api/modelmistress/load",
+  "path_params": [],
+  "query_params": []
+ },
+ "POST /api/modelmistress/misty/ask": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/modelmistress/misty/ask",
+  "path_params": [],
+  "query_params": []
+ },
+ "POST /api/modelmistress/misty/doctor": {
+  "body": false,
+  "method": "POST",
+  "path": "/api/modelmistress/misty/doctor",
+  "path_params": [],
+  "query_params": []
+ },
+ "POST /api/modelmistress/misty/ingest": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/modelmistress/misty/ingest",
+  "path_params": [],
+  "query_params": []
+ },
+ "POST /api/modelmistress/misty/setup": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/modelmistress/misty/setup",
   "path_params": [],
   "query_params": []
  },
@@ -15737,6 +15790,59 @@ export const operations = {
   "body": false,
   "method": "GET",
   "path": "/metrics",
+  "path_params": [],
+  "query_params": []
+ },
+ "misty_ask_api_modelmistress_misty_ask_post": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/modelmistress/misty/ask",
+  "path_params": [],
+  "query_params": []
+ },
+ "misty_doctor_api_modelmistress_misty_doctor_post": {
+  "body": false,
+  "method": "POST",
+  "path": "/api/modelmistress/misty/doctor",
+  "path_params": [],
+  "query_params": []
+ },
+ "misty_ingest_api_modelmistress_misty_ingest_post": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/modelmistress/misty/ingest",
+  "path_params": [],
+  "query_params": []
+ },
+ "misty_search_api_modelmistress_misty_search_get": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/modelmistress/misty/search",
+  "path_params": [],
+  "query_params": [
+   "q",
+   "k",
+   "collection"
+  ]
+ },
+ "misty_setup_plan_api_modelmistress_misty_setup_get": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/modelmistress/misty/setup",
+  "path_params": [],
+  "query_params": []
+ },
+ "misty_setup_run_api_modelmistress_misty_setup_post": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/modelmistress/misty/setup",
+  "path_params": [],
+  "query_params": []
+ },
+ "misty_status_api_modelmistress_misty_status_get": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/modelmistress/misty/status",
   "path_params": [],
   "query_params": []
  },

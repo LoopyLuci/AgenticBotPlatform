@@ -69,6 +69,9 @@ Commands:
   hermes status|list|start|stop|restart|logs|instances|ask
                                           Hermes Agent's own messaging gateway, driven from here while it
                                           keeps serving Telegram (see abp_cli/hermes.py)
+  misty status|ask|search|ingest|setup|doctor
+                                          Misty, ModelMistress's own CPU-first agent: ask her, search her
+                                          documents, install her models (see abp_cli/misty.py)
   lab status|runs|designs|validate|train|import|projects|systune|advice|bench|retrain|telemetry|hw
                                           the Neural Lab: designs trained on the GPU, BrainBuilder /
                                           Amethyst / extensions' importers, the system models (see abp_cli/ai.py)
@@ -227,6 +230,9 @@ async def _dispatch(args, client: DashboardClient) -> int:
     if cmd == "nas":
         from abp_cli import nas as _nas
         return await _nas.run(args, client)
+    if cmd == "misty":
+        from abp_cli import misty as _misty
+        return await _misty.run(args, client)
     if cmd in ("ai", "lab"):
         from abp_cli import ai as _ai
         return await _ai.run(args, client)
@@ -2336,6 +2342,8 @@ def _parser() -> argparse.ArgumentParser:
     _ai.add_parser(sub)
     from abp_cli import hermes as _hermes
     _hermes.add_parser(sub)
+    from abp_cli import misty as _misty
+    _misty.add_parser(sub)
     from abp_cli import gate as _gate
     _gate.add_parser(sub)
 
