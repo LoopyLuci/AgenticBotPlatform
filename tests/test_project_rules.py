@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 
+from bot import skill_packs
 from bot.agent_runtime import project_rules, prompt
 
 
@@ -99,6 +100,7 @@ def test_the_prompt_places_project_instructions_after_the_guidance_and_before_th
     w(tmp_path, "AGENTS.md", "Use tabs.")
     monkeypatch.setattr(project_rules, "_config", lambda: {"user_file": False})
     monkeypatch.setattr(prompt, "_config", lambda: {})
+    monkeypatch.setattr(skill_packs, "summary", lambda *a, **k: "")
     names = [n for n, _ in prompt.sections(None, workspace=tmp_path)]
     assert names == ["guidance", "project", "environment"]
     assert "Use tabs." in prompt.build(None, workspace=tmp_path)

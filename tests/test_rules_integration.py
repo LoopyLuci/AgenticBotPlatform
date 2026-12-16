@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -198,6 +199,11 @@ async def _never_sends(*a, **kw):
 
 
 # ---- hook filters ----------------------------------------------------------------------------------
+def _run_script(script: Path) -> str:
+    """The hook command: the interpreter is named, so it does not depend on how the OS opens a .py file."""
+    return f'"{sys.executable}" "{script.as_posix()}"'
+
+
 def _add_hook(event: str, command: str, matcher=None, instance_id=None) -> int:
     return db.add_agent_hook(event=event, matcher=matcher, command=command, instance_id=instance_id)
 
@@ -205,7 +211,7 @@ def _add_hook(event: str, command: str, matcher=None, instance_id=None) -> int:
 def test_a_hook_without_a_rule_runs_exactly_as_before(monkeypatch, temp_db, iid, probe):
     script, log = probe
     monkeypatch.setenv("ABP_RULES_PROBE_LOG", str(log))
-    _add_hook("PreToolUse", f'"{Path.cwd() / script.as_posix()}"')
+    _add_hook("PreToolUse", _run_script(script))
     asyncio.run(hooks.run_pre_tool_use("Bash", {"command": "ls"}, instance_id=iid))
     assert [event["event"] for event in fired(log)] == ["PreToolUse"]
 
@@ -213,7 +219,7 @@ def test_a_hook_without_a_rule_runs_exactly_as_before(monkeypatch, temp_db, iid,
 def test_a_hook_filter_that_says_yes_lets_the_hook_run(monkeypatch, temp_db, iid, probe):
     script, log = probe
     monkeypatch.setenv("ABP_RULES_PROBE_LOG", str(log))
-    _add_hook("PreToolUse", f'"{Path.cwd() / script.as_posix()}"', matcher="Bash")
+    _add_hook("PreToolUse", _run_script(script), matcher="Bash")
     rules.store.create("bash-only", 'ctx.tool == "Bash"', "filter", target="hook:PreToolUse:Bash")
     asyncio.run(hooks.run_pre_tool_use("Bash", {"command": "ls"}, instance_id=iid))
     assert len(fired(log)) == 1
@@ -222,7 +228,7 @@ def test_a_hook_filter_that_says_yes_lets_the_hook_run(monkeypatch, temp_db, iid
 def test_a_hook_filter_that_says_no_stops_the_hook(monkeypatch, temp_db, iid, probe):
     script, log = probe
     monkeypatch.setenv("ABP_RULES_PROBE_LOG", str(log))
-    _add_hook("PreToolUse", f'"{Path.cwd() / script.as_posix()}"', matcher="Bash")
+    _add_hook("PreToolUse", _run_script(script), matcher="Bash")
     rules.store.create("never-bash", 'ctx.tool != "Bash"', "filter", target="hook:PreToolUse:Bash")
     asyncio.run(hooks.run_pre_tool_use("Bash", {"command": "ls"}, instance_id=iid))
     assert fired(log) == [], "the hook ran even though its filter said no"
@@ -236,7 +242,7 @@ def test_a_hook_filter_that_says_no_stops_the_hook(monkeypatch, temp_db, iid, pr
 def test_a_filter_narrowed_to_an_event_gates_every_tool_on_it(monkeypatch, temp_db, iid, probe):
     script, log = probe
     monkeypatch.setenv("ABP_RULES_PROBE_LOG", str(log))
-    _add_hook("PreToolUse", f'"{Path.cwd() / script.as_posix()}"')
+    _add_hook("PreToolUse", _run_script(script))
     rules.store.create("no-bash-anywhere", 'ctx.tool != "Bash"', "filter", target="hook:PreToolUse")
     asyncio.run(hooks.run_pre_tool_use("Bash", {"command": "ls"}, instance_id=iid))
     assert fired(log) == []
@@ -247,7 +253,7 @@ def test_a_filter_narrowed_to_an_event_gates_every_tool_on_it(monkeypatch, temp_
 def test_two_filters_both_have_to_agree(monkeypatch, temp_db, iid, probe):
     script, log = probe
     monkeypatch.setenv("ABP_RULES_PROBE_LOG", str(log))
-    _add_hook("PreToolUse", f'"{Path.cwd() / script.as_posix()}"')
+    _add_hook("PreToolUse", _run_script(script))
     rules.store.create("one", 'ctx.tool == "Bash"', "filter", target="hook:PreToolUse")
     rules.store.create("two", "false", "filter", target="hook:PreToolUse")
     asyncio.run(hooks.run_pre_tool_use("Bash", {"command": "ls"}, instance_id=iid))
@@ -257,7 +263,7 @@ def test_two_filters_both_have_to_agree(monkeypatch, temp_db, iid, probe):
 def test_a_hook_filter_on_another_event_does_not_gate_this_one(monkeypatch, temp_db, iid, probe):
     script, log = probe
     monkeypatch.setenv("ABP_RULES_PROBE_LOG", str(log))
-    _add_hook("PreToolUse", f'"{Path.cwd() / script.as_posix()}"')
+    _add_hook("PreToolUse", _run_script(script))
     rules.store.create("elsewhere", "false", "filter", target="hook:PostToolUse")
     asyncio.run(hooks.run_pre_tool_use("Bash", {"command": "ls"}, instance_id=iid))
     assert len(fired(log)) == 1
@@ -266,7 +272,7 @@ def test_a_hook_filter_on_another_event_does_not_gate_this_one(monkeypatch, temp
 def test_a_hook_filter_can_read_the_payload(monkeypatch, temp_db, iid, probe):
     script, log = probe
     monkeypatch.setenv("ABP_RULES_PROBE_LOG", str(log))
-    _add_hook("PreToolUse", f'"{Path.cwd() / script.as_posix()}"')
+    _add_hook("PreToolUse", _run_script(script))
     rules.store.create("no-rm", '!ctx.tool_input.command.contains("rm -rf")', "filter", target="hook:PreToolUse")
     asyncio.run(hooks.run_pre_tool_use("Bash", {"command": "ls -la"}, instance_id=iid))
     assert len(fired(log)) == 1
@@ -283,7 +289,7 @@ def test_a_filter_can_stop_a_deny_hook_from_denying(monkeypatch, temp_db, iid, p
     deny.write_text(
         "import json, sys\njson.loads(sys.stdin.read() or '{}')\n"
         "print(json.dumps({'decision': 'deny', 'reason': 'never'}))\n", encoding="utf-8")
-    _add_hook("PreToolUse", f'"{deny.as_posix()}"', matcher="Bash")
+    _add_hook("PreToolUse", _run_script(deny), matcher="Bash")
     assert asyncio.run(hooks.run_pre_tool_use("Bash", {}, instance_id=iid))[0] == "deny"
 
     rules.store.create("allow-it", "false", "filter", target="hook:PreToolUse:Bash")
@@ -293,7 +299,7 @@ def test_a_filter_can_stop_a_deny_hook_from_denying(monkeypatch, temp_db, iid, p
 def test_a_hook_filter_that_will_not_run_lets_the_hook_run(monkeypatch, temp_db, iid, probe, caplog):
     script, log = probe
     monkeypatch.setenv("ABP_RULES_PROBE_LOG", str(log))
-    _add_hook("PreToolUse", f'"{Path.cwd() / script.as_posix()}"')
+    _add_hook("PreToolUse", _run_script(script))
     rule = rules.store.create("broken", "true", "filter", target="hook:PreToolUse")
     db.get_conn().execute("UPDATE rules SET source=? WHERE id=?", ("loop { }", rule.id))
     db.get_conn().commit()

@@ -4,7 +4,7 @@
   "action": 102,
   "module": 10,
   "page": 61,
-  "route": 1123,
+  "route": 1130,
   "setting": 72
  },
  "entries": [
@@ -5251,6 +5251,36 @@
   {
    "cloud": false,
    "desc": "API (modelmistress)",
+   "id": "route:GET /api/modelmistress/misty/search",
+   "keywords": "modelmistress",
+   "kind": "route",
+   "label": "Misty Search",
+   "network": false,
+   "where": "GET /api/modelmistress/misty/search"
+  },
+  {
+   "cloud": true,
+   "desc": "API (modelmistress)",
+   "id": "route:GET /api/modelmistress/misty/setup",
+   "keywords": "modelmistress",
+   "kind": "route",
+   "label": "Misty Setup Plan",
+   "network": false,
+   "where": "GET /api/modelmistress/misty/setup"
+  },
+  {
+   "cloud": false,
+   "desc": "API (modelmistress)",
+   "id": "route:GET /api/modelmistress/misty/status",
+   "keywords": "modelmistress",
+   "kind": "route",
+   "label": "Misty Status",
+   "network": false,
+   "where": "GET /api/modelmistress/misty/status"
+  },
+  {
+   "cloud": false,
+   "desc": "API (modelmistress)",
    "id": "route:GET /api/modelmistress/models",
    "keywords": "modelmistress",
    "kind": "route",
@@ -9977,6 +10007,46 @@
    "label": "Modelmistress Load",
    "network": false,
    "where": "POST /api/modelmistress/load"
+  },
+  {
+   "cloud": false,
+   "desc": "API (modelmistress)",
+   "id": "route:POST /api/modelmistress/misty/ask",
+   "keywords": "modelmistress",
+   "kind": "route",
+   "label": "Misty Ask",
+   "network": false,
+   "where": "POST /api/modelmistress/misty/ask"
+  },
+  {
+   "cloud": false,
+   "desc": "API (modelmistress)",
+   "id": "route:POST /api/modelmistress/misty/doctor",
+   "keywords": "modelmistress",
+   "kind": "route",
+   "label": "Misty Doctor",
+   "network": false,
+   "where": "POST /api/modelmistress/misty/doctor"
+  },
+  {
+   "cloud": false,
+   "desc": "API (modelmistress)",
+   "id": "route:POST /api/modelmistress/misty/ingest",
+   "keywords": "modelmistress",
+   "kind": "route",
+   "label": "Misty Ingest",
+   "network": false,
+   "where": "POST /api/modelmistress/misty/ingest"
+  },
+  {
+   "cloud": true,
+   "desc": "API (modelmistress)",
+   "id": "route:POST /api/modelmistress/misty/setup",
+   "keywords": "modelmistress",
+   "kind": "route",
+   "label": "Misty Setup Run",
+   "network": false,
+   "where": "POST /api/modelmistress/misty/setup"
   },
   {
    "cloud": false,

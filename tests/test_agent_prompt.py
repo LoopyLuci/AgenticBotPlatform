@@ -4,9 +4,18 @@ from __future__ import annotations
 import datetime as dt
 from pathlib import Path
 
+import pytest
+
+from bot import skill_packs
 from bot.agent_runtime import prompt
 
 NOW = dt.datetime(2026, 9, 20, 12, 0, tzinfo=dt.timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def no_linked_libraries(monkeypatch):
+    """Skill packs installed or linked on this machine must not add a section to these prompts."""
+    monkeypatch.setattr(skill_packs, "summary", lambda *a, **k: "")
 
 
 def _cfg(monkeypatch, **values):

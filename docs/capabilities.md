@@ -6,7 +6,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 |---|---|
 | page | 61 |
 | action | 102 |
-| route | 1123 |
+| route | 1130 |
 | module | 10 |
 | setting | 72 |
 
@@ -1067,14 +1067,21 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 - `POST /api/mobile-keys/{key_id}/tier` Api Mobile Keys Set Tier
 - `PUT /api/mobile-keys/{key_id}` Api Mobile Keys Update
 
-### modelmistress (11)
+### modelmistress (18)
 
 - `GET /api/modelmistress/hub` Modelmistress Hub
 - `GET /api/modelmistress/jobs` Modelmistress Jobs
+- `GET /api/modelmistress/misty/search` Misty Search
+- `GET /api/modelmistress/misty/setup` Misty Setup Plan
+- `GET /api/modelmistress/misty/status` Misty Status
 - `GET /api/modelmistress/models` Modelmistress Models
 - `GET /api/modelmistress/status` Modelmistress Status
 - `GET /api/modelmistress/v1/models` Modelmistress Relay Models
 - `POST /api/modelmistress/load` Modelmistress Load
+- `POST /api/modelmistress/misty/ask` Misty Ask
+- `POST /api/modelmistress/misty/doctor` Misty Doctor
+- `POST /api/modelmistress/misty/ingest` Misty Ingest
+- `POST /api/modelmistress/misty/setup` Misty Setup Run
 - `POST /api/modelmistress/pull` Modelmistress Pull
 - `POST /api/modelmistress/unload` Modelmistress Unload
 - `POST /api/modelmistress/v1/chat/completions` Modelmistress Relay Chat

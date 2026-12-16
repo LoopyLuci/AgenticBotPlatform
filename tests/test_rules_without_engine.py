@@ -13,6 +13,7 @@ no engine to create it with.
 from __future__ import annotations
 
 import asyncio
+import sys
 
 import pytest
 from fastapi.testclient import TestClient
@@ -78,7 +79,7 @@ def test_hooks_still_run_with_no_engine_available(no_engine, iid, tmp_path):
     script = tmp_path / "probe.py"
     script.write_text("import json, sys\njson.loads(sys.stdin.read() or '{}')\n"
                       "print(json.dumps({'decision': 'deny', 'reason': 'still here'}))\n", encoding="utf-8")
-    db.add_agent_hook(event="PreToolUse", matcher="Bash", command=f'"{script.as_posix()}"')
+    db.add_agent_hook(event="PreToolUse", matcher="Bash", command=f'"{sys.executable}" "{script.as_posix()}"')
     assert asyncio.run(hooks.run_pre_tool_use("Bash", {}, instance_id=iid)) == ("deny", "still here")
 
 
