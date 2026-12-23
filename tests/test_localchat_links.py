@@ -67,7 +67,7 @@ def _bc(frames):
 
 async def _turn(sid, text, frames):
     await chat.send(sid, text, _bc(frames))
-    await asyncio.wait_for(chat._running[sid], 10)
+    await asyncio.wait_for(chat._running[sid], 120)      # a worktree on a busy disk takes a while
 
 
 H = {"X-Dashboard-Token": "test-token"}

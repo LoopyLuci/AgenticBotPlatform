@@ -599,9 +599,10 @@ def test_a_second_runs_entries_survive_this_runs_write(state_file):
 
 def _write_state(path: Path, run: str, processes: list) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"updated": time.time(),
-                                "runs": {run: {"pid": 1, "updated": time.time(), "processes": processes}}}),
-                    encoding="utf-8")
+    with registry_mod.registry._file_lock:      # an exit watcher from an earlier test may be merging into this file
+        path.write_text(json.dumps({"updated": time.time(),
+                                    "runs": {run: {"pid": 1, "updated": time.time(), "processes": processes}}}),
+                        encoding="utf-8")
 
 
 def test_the_reaper_kills_what_a_previous_run_left_running(state_file):

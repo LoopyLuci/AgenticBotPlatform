@@ -223,7 +223,7 @@ def _node_checks(policy, ws: Path, changed: list[str], deadline: float) -> list[
     for r in js:
         left = deadline - time.monotonic()
         if left <= 0:
-            out.append(_check(f"node:{r}", False, "gate timeout"))
+            out.append(_check(f"node:{r}", False, "timed out before it could start"))
             continue
         code, text = _run(policy, [node, "--check", str(ws / r)], ws, left, "node --check")
         out.append(_check(f"node:{r}", code == 0, "timed out" if code is None else tail(text, ws)))
@@ -238,7 +238,7 @@ def _pytest(policy, ws: Path, tests: list[str], deadline: float) -> list[dict]:
         return []
     left = deadline - time.monotonic()
     if left <= 0:
-        return [_check("pytest", False, "gate timeout")]
+        return [_check("pytest", False, "timed out before it could start")]
     argv = [sys.executable, "-m", "pytest", *tests, "-q", "-p", "no:cacheprovider", "-W", "ignore", "-rfE",
             "--tb=short", "--no-header"]
     code, text = _run(policy, argv, ws, left, "pytest (studio gate)")

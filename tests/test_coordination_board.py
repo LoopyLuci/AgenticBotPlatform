@@ -319,6 +319,27 @@ def test_a_work_session_ends_the_task_whatever_happens(board):
             await task
         assert board.get_task(cancelled["id"])["state"] == "open"
 
+        early = mk(board, "stopped while claiming")
+        task = asyncio.ensure_future(WorkSession.claim(board, early["id"], "a", lease_s=30))
+        await asyncio.sleep(0)                                        # the claim is on its way, nobody holds it yet
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert board.get_task(early["id"])["state"] == "open"
+
+        entering = mk(board, "stopped while starting")
+        work_session = await WorkSession.claim(board, entering["id"], "a", lease_s=30)
+        task = asyncio.ensure_future(work_session.__aenter__())
+        if board.blocking:                                            # a local board has nothing to wait for here
+            await asyncio.sleep(0)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            assert board.get_task(entering["id"])["state"] == "open"
+        else:
+            await task
+            await work_session.__aexit__(None, None, None)
+
         bad = mk(board, "bad")
         async with await WorkSession.claim(board, bad["id"], "a", lease_s=30) as w:
             w.fail("could not", {"why": "x"})

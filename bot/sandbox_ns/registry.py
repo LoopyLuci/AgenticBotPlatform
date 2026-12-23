@@ -609,11 +609,16 @@ def _parent_map() -> dict:
 
 
 def _read_state(path: Path) -> dict:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {"runs": {}}
-    return data if isinstance(data, dict) else {"runs": {}}
+    for attempt in range(5):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except PermissionError:                      # Windows: someone is replacing or scanning the file right now
+            time.sleep(0.02 * (attempt + 1))
+            continue
+        except (OSError, ValueError):
+            break
+        return data if isinstance(data, dict) else {"runs": {}}
+    return {"runs": {}}
 
 
 def mask_argv(argv: Iterable) -> list:

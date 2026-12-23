@@ -88,6 +88,7 @@ class Endpoint:
     """One side of a job: a remote and a folder in it."""
     can_resume = False
     gives_sha = False
+    keeps_times = True                # False: a file written here gets the time it arrived, not the source's
 
     def tree(self) -> dict[str, tuple[int, float]]: ...
     def read(self, rel: str, offset: int = 0) -> Iterator[bytes]: ...
@@ -207,6 +208,7 @@ class ShareEndpoint(LocalEndpoint):
 
 class AbpEndpoint(Endpoint):
     can_resume = True
+    keeps_times = False
 
     def __init__(self, rec: dict, sub: str):
         self.url = rec["url"].rstrip("/")
@@ -269,6 +271,8 @@ class AbpEndpoint(Endpoint):
 
 
 class DavEndpoint(Endpoint):
+    keeps_times = False
+
     def __init__(self, rec: dict, sub: str):
         self.base = rec["url"].rstrip("/") + "/" + "/".join(urllib.parse.quote(p) for p in shares_mod.clean(sub).split("/") if p)
         self.base = self.base.rstrip("/")
@@ -326,6 +330,7 @@ class DavEndpoint(Endpoint):
 
 class S3Endpoint(Endpoint):
     """S3 (path-style requests, SigV4)."""
+    keeps_times = False
 
     def __init__(self, rec: dict, sub: str):
         self.ep = rec["endpoint"].rstrip("/") or f"https://s3.{rec['region']}.amazonaws.com"
@@ -477,6 +482,12 @@ def _same(a: tuple[int, float], b: tuple[int, float]) -> bool:
     return a[0] == b[0] and abs(a[1] - b[1]) < 2.0        # FAT/SMB/S3 keep times to a second or two
 
 
+def _up_to_date(src: tuple[int, float], dst: tuple[int, float], keeps_times: bool) -> bool:
+    """Whether a one-way job can leave this file. A destination that stamps a file with the time it arrived never shows
+    the source's time, so there a copy made after the source last changed counts as current."""
+    return _same(src, dst) or (not keeps_times and src[0] == dst[0] and dst[1] > src[1])
+
+
 def plan(job: dict, src: Endpoint, dst: Endpoint, last: dict) -> list[tuple[str, str, str]]:
     """[(action, path, detail)]: put (src -> dst), get (dst -> src), del_dst, del_src, conflict."""
     import fnmatch
@@ -487,7 +498,7 @@ def plan(job: dict, src: Endpoint, dst: Endpoint, last: dict) -> list[tuple[str,
     out = []
     if job["mode"] in ("copy", "mirror"):
         for p, v in s.items():
-            if p not in d or not _same(v, d[p]):
+            if p not in d or not _up_to_date(v, d[p], dst.keeps_times):
                 out.append(("put", p, ""))
         if job["mode"] == "mirror":
             out += [("del_dst", p, "") for p in d if p not in s]

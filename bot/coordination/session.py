@@ -36,6 +36,22 @@ async def acall(board: Board, fn: Callable, *args: Any, **kwargs: Any) -> Any:
     return fn(*args, **kwargs)
 
 
+async def _claimed(board: Board, agent: str, fn: Callable, *args: Any, **kwargs: Any) -> Any:
+    """A claim that does not outlive its caller. A network board claims in a thread, which a cancel does not stop: the
+    claim would still land, with nobody left to end the task. So wait for its answer and give the task back."""
+    call = asyncio.ensure_future(acall(board, fn, *args, **kwargs))
+    try:
+        return await asyncio.shield(call)
+    except asyncio.CancelledError:
+        try:
+            got = await call
+            if got is not None:
+                await acall(board, board.set_state, got["task"]["id"], agent, got["fence"], "released", note="cancelled")
+        except Exception as exc:  # noqa: BLE001 - nothing was claimed, or the lease will requeue it
+            logger.debug("a cancelled claim could not be given back: %s", exc)
+        raise
+
+
 class WorkSession:
     def __init__(self, board: Board, claim: dict, agent: str, *, lease_s: Optional[float] = None,
                  capabilities: Optional[list[str]] = None):
@@ -62,7 +78,7 @@ class WorkSession:
                     capabilities: Optional[list[str]] = None) -> "WorkSession":
         """Claim a specific task; BoardError TAKEN / LOCKED / DEPS / VERSION when it cannot be had."""
         lease = lease_s or 120.0
-        got = await acall(board, board.claim, task_id, agent, lease_s=lease)
+        got = await _claimed(board, agent, board.claim, task_id, agent, lease_s=lease)
         return cls(board, got, agent, lease_s=lease, capabilities=capabilities)
 
     @classmethod
@@ -70,14 +86,19 @@ class WorkSession:
                    lease_s: Optional[float] = None) -> Optional["WorkSession"]:
         """Claim the best runnable task for this agent, or None when nothing is runnable now."""
         lease = lease_s or 120.0
-        got = await acall(board, board.next, board_name, agent, capabilities=capabilities, lease_s=lease)
+        got = await _claimed(board, agent, board.next, board_name, agent, capabilities=capabilities, lease_s=lease)
         return None if got is None else cls(board, got, agent, lease_s=lease, capabilities=capabilities)
 
     # ----------------------------------------------------------- the block
     async def __aenter__(self) -> "WorkSession":
         self._owner = asyncio.current_task()
         self._token = current_work.set(self)
-        await self._safely(self.board.presence, self.agent, "busy", task=self.task_id, capabilities=self.capabilities or None)
+        try:
+            await self._safely(self.board.presence, self.agent, "busy", task=self.task_id,
+                               capabilities=self.capabilities or None)
+        except asyncio.CancelledError as exc:
+            await self.__aexit__(type(exc), exc, None)   # `async with` does not call it when entering fails
+            raise
         self._beat_task = asyncio.create_task(self._beat(), name=f"work-beat-{self.task_id[:8]}")
         return self
 

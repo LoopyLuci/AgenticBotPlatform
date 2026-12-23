@@ -380,6 +380,9 @@ def test_transfer_remotes_another_abp_webdav_and_a_share(nas, live_server, tmp_p
     (a / "note.txt").write_text("hello")
     big = os.urandom((8 << 20) + 12345)                              # more than one upload chunk
     (a / "sub" / "big.bin").write_bytes(big)
+    old = time.time() - 3600                                         # last changed well before it is sent
+    os.utime(a / "note.txt", (old, old))
+    os.utime(a / "sub" / "big.bin", (old, old))
     transfer.set_remote("nas2", "abp", {"url": live_server, "user": "ann", "password": "correct horse"})
     transfer.set_remote("dav", "webdav", {"url": live_server + "/dav/files", "user": "ann", "password": "correct horse"})
     transfer.set_remote("sh", "share", {"share": "files"})
@@ -404,6 +407,10 @@ def test_transfer_remotes_another_abp_webdav_and_a_share(nas, live_server, tmp_p
     hit = shares.locate(shares.get("files"), "backup/sub/big.bin")
     assert hit and hit[1].read_bytes() == big
     assert transfer.run("up", dry_run=True)["planned"] == 0
+    (a / "note.txt").write_text("HELLO")                             # the same size, but newer than the copy
+    later = time.time() + 60
+    os.utime(a / "note.txt", (later, later))
+    assert [x[1] for x in transfer.run("up", dry_run=True)["actions"]] == ["note.txt"]
     (a / "note.txt").unlink()
     assert transfer.run("up")["done"] == 1 and not shares.locate(shares.get("files"), "backup/note.txt")
 
