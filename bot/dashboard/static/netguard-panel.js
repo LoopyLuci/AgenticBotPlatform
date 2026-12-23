@@ -27,7 +27,7 @@
 .ng-muted{color:var(--muted);font-size:12px}.ng-mono{font-family:var(--font-mono,monospace);font-size:12px;word-break:break-all}
 .ng-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
 .ng-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.ng-chip.on{background:var(--good-soft);color:var(--good-ink)}.ng-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}.ng-chip.bad{background:var(--danger-soft,#fde8e8);color:var(--danger,#c0392b)}
+.ng-chip.on{background:var(--good-soft);color:var(--good-ink)}.ng-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}.ng-chip.bad{background:var(--critical-soft);color:var(--critical-ink)}
 .ng-table{width:100%;border-collapse:collapse;font-size:12.5px}.ng-table th{text-align:left;color:var(--muted);font-weight:600;padding:5px;border-bottom:1px solid var(--line)}
 .ng-table td{padding:5px;border-bottom:1px solid var(--line);vertical-align:top}.ng-scroll{overflow:auto;max-width:100%;max-height:340px}
 .ng-pre{white-space:pre-wrap;background:var(--surface-2);border-radius:6px;padding:8px;margin:6px 0;max-height:260px;overflow:auto}
@@ -75,7 +75,7 @@
 <div class="ng-card"><h4>Ad-blocking</h4>
   <div class="ng-row">${sw('adblock', 'enabled', ab.enabled, 'Block ads and trackers (filtering DNS)')}</div>
   <div class="ng-row">${d.running ? `<span class="ng-chip on">filtering on ${E(d.address)}</span><span class="ng-muted">${d.domains} blocked domains · ${d.stats.queries} queries · ${d.stats.blocked} blocked · ${d.stats.errors} errors</span>` : ab.enabled ? `<span class="ng-chip bad">not running</span>` : '<span class="ng-chip">off</span>'}</div>
-  ${d.error ? `<p class="ng-muted" style="color:var(--danger,#c0392b)">${E(d.error)}</p>` : ''}
+  ${d.error ? `<p class="ng-muted" style="color:var(--critical-ink)">${E(d.error)}</p>` : ''}
   <div class="ng-row"><label class="ng-muted">Listen <input id="ng-listen" value="${E(ab.listen)}" style="width:150px"></label><label class="ng-muted">Upstream <input id="ng-up" value="${E(ab.upstream)}" style="width:150px"></label></div>
   <div class="ng-row"><label class="ng-muted">Blocked names get <select id="ng-resp"><option value="nxdomain" ${ab.response === 'nxdomain' ? 'selected' : ''}>"does not exist" (NXDOMAIN)</option><option value="zero" ${ab.response === 'zero' ? 'selected' : ''}>0.0.0.0 / ::</option></select></label><button class="primary" id="ng-save-dns">Save</button></div>
   <p class="ng-muted">Point a program or a device at the listen address to filter it. To filter this whole machine, listen on 127.0.0.1:53 and switch on "Use it for this machine" below.</p>
@@ -104,7 +104,7 @@
   <div class="ng-row">${sw('firewall', 'enabled', s.firewall.enabled, 'Firewall rules on (off = Sentinel\'s rules are removed on the next apply)')}</div>
   <div class="ng-row">${sw('firewall', 'dry_run', s.firewall.dry_run, 'Dry run (Apply only shows the plan)')} ${fwLive ? '<span class="ng-chip warn">live: Apply changes this machine\'s firewall</span>' : ''}</div>
   ${!st.platform.windows ? '<p class="ng-muted">Firewall management is Windows-only for now.</p>' : ''}
-  ${fw.error ? `<p class="ng-muted" style="color:var(--danger,#c0392b)">${E(fw.error)}</p>` : ''}
+  ${fw.error ? `<p class="ng-muted" style="color:var(--critical-ink)">${E(fw.error)}</p>` : ''}
   ${rulesTable(fw)}
   <div class="ng-row" style="margin-top:8px"><input id="ng-r-name" placeholder="rule name" style="width:150px"><select id="ng-r-dir"><option value="out">outbound</option><option value="in">inbound</option></select><select id="ng-r-act"><option value="block">block</option><option value="allow">allow</option></select><select id="ng-r-proto"><option value="any">any protocol</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="icmpv4">ICMPv4</option><option value="icmpv6">ICMPv6</option></select></div>
   <div class="ng-row"><input id="ng-r-addr" placeholder="remote addresses (1.2.3.4, 10.0.0.0/8, a-b)" style="flex:1"><input id="ng-r-rport" placeholder="remote ports" style="width:120px"><input id="ng-r-lport" placeholder="local ports" style="width:110px"></div>

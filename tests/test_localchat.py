@@ -294,6 +294,37 @@ def test_cancel_stops_a_turn_and_says_so(turns):
     assert store.running_turns() == []
 
 
+def test_a_stop_or_an_error_while_a_turn_is_still_being_prepared_ends_it(turns, monkeypatch):
+    frames, seen = turns
+
+    async def go(checkpoint, cancel):
+        entered = asyncio.Event()
+
+        async def prepare(*a):
+            entered.set()
+            await checkpoint()
+        monkeypatch.setattr(chat, "_checkpoint", prepare)
+        s = store.create(model=CODER)
+        await chat.send(s["id"], "a long job", _bc(frames))
+        task = chat._running[s["id"]]
+        await asyncio.wait_for(entered.wait(), 30)
+        if cancel:
+            assert await chat.cancel(s["id"]) is True
+        else:
+            await asyncio.wait_for(task, 30)
+        return store.messages(s["id"])[-1]
+
+    async def boom():
+        raise RuntimeError("disk is gone")
+
+    stopped = asyncio.run(go(lambda: asyncio.sleep(60), True))
+    assert stopped["text"] == "Stopped."
+    failed = asyncio.run(go(boom, False))
+    assert failed["role"] == "error" and "disk is gone" in failed["text"]
+    assert [f["state"] for f in frames if f.get("type") == "local_chat_turn"] == ["cancelled", "error"]
+    assert "prompt" not in seen and store.running_turns() == [] and not chat._running and not chat._steer
+
+
 def test_a_failed_turn_shows_the_error_instead_of_hanging(temp_db, monkeypatch):
     from bot.router import router
 

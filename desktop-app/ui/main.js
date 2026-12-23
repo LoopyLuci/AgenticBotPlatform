@@ -204,7 +204,7 @@ function _copyViaTextarea(text) {
 }
 
 // General-purpose toast system — used to be hardcoded for the clipboard-
-// copy confirmation only, with background:var(--panel, #222)/color:var(
+// copy confirmation only, with background:var(--surface)/color:var(
 // --fg, #fff), NEITHER of which is a real token this app's design system
 // defines (the real names are --surface-3/--ink/etc, see the :root
 // blocks in index.html) — every toast silently rendered at its literal
@@ -858,7 +858,7 @@ async function refreshConfig() {
   const overridesEl = document.getElementById('action-overrides-list');
   overridesEl.innerHTML = Object.entries(current.action_overrides || {}).map(([action, entry]) => `
     <div class="settingrow">
-      <div><div class="st">${esc(action)} →</div><div class="sd">backup: ${JSON.stringify(entry.backup || [])}</div></div>
+      <div><div class="st">${esc(action)} →</div><div class="sd">backup: ${esc([].concat(entry.backup || []).join(', ') || 'none')}</div></div>
       <span class="chip good">${esc(entry.backend)}</span>
     </div>`).join('');
 
@@ -2130,7 +2130,7 @@ async function refreshKanban() {
   }
   const instanceId = _kanbanSelectedBot();
   if (!instanceId) {
-    cols.innerHTML = '<p class="cardnote">No bots configured yet.</p>';
+    cols.innerHTML = '<p class="cardnote" style="grid-column:1/-1;">No bots configured yet.</p>';
     return;
   }
   const board = document.getElementById('kanban-board-name').value.trim() || 'default';
@@ -3260,7 +3260,7 @@ async function renderDelegationDetail(jobId) {
          </tr>`).join('')
        }</tbody></table>`
     : '<div class="cardnote">No per-child breakdown yet — the dispatch hasn\'t finished, or its final reply didn\'t include the structured block.</div>';
-  detailRow.innerHTML = `<td colspan="4" style="background:var(--panel-2, rgba(127,127,127,0.06));">${eventsHtml}${childrenHtml}</td>`;
+  detailRow.innerHTML = `<td colspan="4" style="background:var(--surface-2);">${eventsHtml}${childrenHtml}</td>`;
 }
 
 async function refreshSwarmBudget() {

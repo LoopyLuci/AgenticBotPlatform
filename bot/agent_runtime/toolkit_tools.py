@@ -28,14 +28,26 @@ def _out(value: Any) -> str:
     return text if len(text) <= MAX_OUT else text[:MAX_OUT] + f"\n... ({len(text) - MAX_OUT} more characters)"
 
 
+def github_actions_allowed() -> bool:
+    """The owner's setting (ABP Agents page, Tools). Off unless it is exactly on, and off if it cannot be read."""
+    try:
+        from bot.config import config
+
+        toolkit = (config.current.get("native_agent") or {}).get("toolkit") or {}
+        return toolkit.get("github_actions_templates") is True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def register_tools() -> None:
     try:
-        from abp_toolkit import registry
+        from abp_toolkit import generate, registry
     except ImportError:          # an install without the toolkit: no toolkit tools, everything else unaffected
         return
     from bot.agent_runtime import toolspec
 
     registry.load_all()
+    generate.github_actions_allowed = github_actions_allowed
     for group, summary in sorted(registry.GROUPS.items()):
         actions = [a for a in registry.ACTIONS.values() if a.group == group]
         for acting in (False, True):

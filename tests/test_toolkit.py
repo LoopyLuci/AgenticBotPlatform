@@ -149,6 +149,29 @@ def test_generated_python_project_passes_its_own_test(tmp_path):
         call("generate.project", {"template": "python-cli", "name": "Demo Tool"}, workspace=tmp_path)
 
 
+def test_github_actions_templates_are_off_until_switched_on(tmp_path, monkeypatch):
+    from abp_toolkit import generate
+    from bot.agent_runtime import settings_schema, toolkit_tools
+    from bot.config import config
+
+    alone = generate._standalone_allowed
+    monkeypatch.delenv("ABP_TOOLKIT_GITHUB_ACTIONS", raising=False)
+    fid = "native_agent.toolkit.github_actions_templates"
+    assert settings_schema.BY_ID[fid]["default"] is False
+    workflow = tmp_path / ".github" / "workflows" / "ci.yml"
+    for allowed in (alone, toolkit_tools.github_actions_allowed):
+        monkeypatch.setattr(generate, "github_actions_allowed", allowed)
+        for kind in ("github-ci-python", "github-ci-node"):
+            with pytest.raises(ToolkitError, match="switched off"):
+                call("generate.file", {"kind": kind}, workspace=tmp_path)
+    assert not workflow.exists()
+    monkeypatch.setenv("ABP_TOOLKIT_GITHUB_ACTIONS", "1")
+    assert alone() and not toolkit_tools.github_actions_allowed()      # inside ABP only the owner's setting counts
+    monkeypatch.setattr(type(config), "current", property(lambda self: {"native_agent": {"toolkit": {"github_actions_templates": True}}}))
+    call("generate.file", {"kind": "github-ci-python"}, workspace=tmp_path)
+    assert workflow.exists()
+
+
 # ---- assets -----------------------------------------------------------------------------------------------------------
 def test_assets_are_real_files(tmp_path):
     from PIL import Image

@@ -159,9 +159,13 @@
 
   // ---- where am I on this one long page? -------------------------------------------------------
   function currentSection() {
-    const hash = (location.hash || '').replace('#', '');
-    if (hash && document.getElementById(hash)) return hash;
     const main = document.querySelector('main');
+    const hash = (location.hash || '').replace('#', '');
+    const named = hash && document.getElementById(hash);
+    if (named) {      // the address names the last page opened, which may have been scrolled away since
+      const r = named.getBoundingClientRect(), v = main && main.getBoundingClientRect();
+      if (!v || !v.height || (r.top < v.top + v.height / 2 && r.bottom > v.top + 120)) return hash;
+    }
     if (main) {
       const y = (main.getBoundingClientRect ? main.getBoundingClientRect().top : 0) + 120;
       let best = null;

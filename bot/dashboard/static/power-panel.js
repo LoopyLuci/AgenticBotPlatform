@@ -31,11 +31,11 @@
 .pw-card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--surface);min-width:0}
 .pw-card h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .pw-muted{color:var(--muted);font-size:12px}.pw-mono{font-family:var(--font-mono,monospace);font-size:12px;word-break:break-all}
-.pw-row select,.pw-row input{max-width:100%}.pw-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
+.pw-row select,.pw-row input{max-width:100%}.pw-row label{min-width:0;max-width:100%}.pw-table .pw-mono{word-break:normal;white-space:nowrap}.pw-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
 .pw-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
 .pw-chip.on{background:var(--good-soft);color:var(--good-ink)}.pw-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}
 .pw-table{width:100%;border-collapse:collapse;font-size:12.5px}.pw-table th{text-align:left;color:var(--muted);font-weight:600;padding:5px;border-bottom:1px solid var(--line)}
-.pw-table td{padding:5px;border-bottom:1px solid var(--line);vertical-align:top}.pw-scroll{overflow:auto;max-width:100%}
+.pw-table td{padding:5px;border-bottom:1px solid var(--line);vertical-align:top}.pw-scroll{overflow:auto;max-width:100%}.pw-scroll td{overflow-wrap:normal}@media(min-width:1100px){.pw-wide{grid-column:span 2}}
 #pw-root input,#pw-root select{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;font-size:12.5px;max-width:100%}
 #pw-root ul{margin:4px 0;padding-left:18px}`;
     document.head.appendChild(s);
@@ -82,7 +82,7 @@
   <div class="pw-row"><input id="pw-mac" placeholder="MAC (AA:BB:CC:DD:EE:FF)" style="width:170px"><input id="pw-bcast" placeholder="broadcast (optional)" style="width:140px"><button class="btn ghost" id="pw-wake-mac">Wake</button></div>
   <p class="pw-muted">A sleeping machine wakes only if its network card and firmware allow Wake-on-LAN, and the packet must be sent on its own network: for a machine on another subnet, send it from a linked server on that network.</p>
 </div>
-<div class="pw-card"><h4>Network cards: ${where}</h4>${info ? `<div class="pw-scroll"><table class="pw-table"><tr><th>Card</th><th>MAC</th><th>Address</th><th>Wake</th></tr>${info.cards.map((c) => `<tr><td>${E(c.name)}${c.physical ? '' : ' <span class="pw-chip">virtual</span>'}</td><td class="pw-mono">${E(c.mac)}</td><td class="pw-mono">${E(c.ip)}</td><td>${c.wake_on_magic_packet == null ? '<span class="pw-muted">?</span>' : /enabled/i.test(c.wake_on_magic_packet) ? '<span class="pw-chip on">enabled</span>' : `<span class="pw-chip warn">${E(c.wake_on_magic_packet)}</span>`}</td></tr>`).join('')}</table></div><p class="pw-muted">To be woken, a card's Wake on Magic Packet must be enabled (Device Manager → the card → Power Management and Advanced), and Wake-on-LAN on in the firmware.</p>` : '<p class="pw-muted">Not available.</p>'}</div>
+<div class="pw-card pw-wide"><h4>Network cards: ${where}</h4>${info ? `<div class="pw-scroll"><table class="pw-table"><tr><th>Card</th><th>MAC</th><th>Address</th><th>Wake</th></tr>${info.cards.map((c) => `<tr><td>${E(c.name)}${c.physical ? '' : ' <span class="pw-chip">virtual</span>'}</td><td class="pw-mono">${E(c.mac)}</td><td class="pw-mono">${E(c.ip)}</td><td>${c.wake_on_magic_packet == null ? '<span class="pw-muted">?</span>' : /enabled/i.test(c.wake_on_magic_packet) ? '<span class="pw-chip on">enabled</span>' : `<span class="pw-chip warn">${E(c.wake_on_magic_packet)}</span>`}</td></tr>`).join('')}</table></div><p class="pw-muted">To be woken, a card's Wake on Magic Packet must be enabled (Device Manager → the card → Power Management and Advanced), and Wake-on-LAN on in the firmware.</p>` : '<p class="pw-muted">Not available.</p>'}</div>
 ${control ? `<div class="pw-card"><h4>What linked servers may control here</h4>
   ${control.areas.map((a) => `<div class="pw-row"><label><input type="checkbox" data-area="${E(a)}" ${control.allowed.includes(a) ? 'checked' : ''}> ${E(AREAS[a] || a)}</label></div>`).join('')}
   <p class="pw-muted">A linked server can always see this machine's overview and start or stop its bots. These let it do more, through its own ABP. Only this machine can change this.</p>

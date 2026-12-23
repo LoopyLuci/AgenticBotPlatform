@@ -53,8 +53,8 @@
     sections.forEach(function (s) { s.style.contentVisibility = 'visible'; });
     void document.body.offsetHeight;
     var bar = scroller.querySelector('.topbar');      // two rows high on a phone
-    var margin = Math.max(parseFloat(getComputedStyle(target).scrollMarginTop) || 70, bar ? bar.offsetHeight - 14 : 0);
-    function off() { return target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - margin; }
+    function margin() { return Math.max(parseFloat(getComputedStyle(target).scrollMarginTop) || 70, bar ? bar.offsetHeight - 14 : 0); }
+    function off() { return target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - margin(); }
     function align() { if (Math.abs(off()) > 1) scroller.scrollTo({ top: scroller.scrollTop + off(), behavior: 'instant' }); }
     // Far jumps are instant: gliding past forty panels would load every one of them on the way.
     var near = Math.abs(off()) < scroller.clientHeight * 1.5 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -123,4 +123,43 @@
       else if (!settle && !on) settle = setTimeout(enter, 120);
     }).observe(sec);
   };
+})();
+
+// The top bar names the section being read (it said "Agentic Workspace" - before that "Overview" - whatever was on screen).
+(function trackTitle() {
+  let queued = false;
+  function update() {
+    queued = false;
+    const scroller = document.querySelector('main');
+    const title = document.querySelector('.topbar .title');
+    if (!scroller || !title) return;
+    const top = title.parentNode.getBoundingClientRect().bottom + 32;      // the bar is two rows high on a phone
+    let current = null;
+    document.querySelectorAll('main > section[id]').forEach((s) => {
+      if (s.offsetParent !== null && s.getBoundingClientRect().top <= top) current = s;
+    });
+    if (!current) current = document.querySelector('main > section[id]');
+    if (!current) return;
+    const link = document.querySelector(`nav.sidenav a[href="#${current.id}"]`);
+    // the desktop app's links also hold a one-line description, the web page's only the name
+    const label = link && (link.querySelector('.nav-txt b') || link.querySelector('.nav-txt'));
+    const h = current.querySelector('h2');
+    // The first screen's heading already says what it is; the bar repeats nothing there.
+    const name = current.id === 'local-chat' ? '' : (label && label.textContent || h && h.textContent || '').trim();
+    if (title.textContent !== name) title.textContent = name;
+  }
+  function onScroll() { if (!queued) { queued = true; requestAnimationFrame(update); } }
+  function start() {
+    const scroller = document.querySelector('main');
+    if (!scroller) return;
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    // sections hold placeholder heights (content-visibility) until shown, so positions settle only after a jump ends
+    scroller.addEventListener('scrollend', onScroll);
+    const settle = () => { onScroll(); setTimeout(onScroll, 700); setTimeout(onScroll, 4300); };
+    window.addEventListener('hashchange', settle);
+    window.addEventListener('resize', onScroll);
+    document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('nav.sidenav a')) settle(); });
+    settle();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

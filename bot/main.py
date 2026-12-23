@@ -489,6 +489,7 @@ async def run() -> None:
 
     dashboard_supervisor_task = asyncio.create_task(
         _supervise_dashboard(dash_app, host, port, stop_event, dashboard_state))
+    bg.spawn(bootguard.watch(stop_event))
 
     # The Support Bot's neural net trains on first use if there is no saved model (see nn_model.py). Do that now, in a
     # thread, so it neither delays the dashboard nor makes the first Support Bot message wait for it.
@@ -725,6 +726,7 @@ async def run() -> None:
 
     try:
         await stop_event.wait()
+        bootguard.mark_closed()
     finally:
         logger.info("shutting down")
         # The lease goes first: giving it up stops every gated service and

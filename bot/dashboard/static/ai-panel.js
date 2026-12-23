@@ -37,7 +37,7 @@
 .aip-wrap{overflow-x:auto}.aip-mono{font-family:var(--font-mono,monospace);font-size:12px;white-space:pre-wrap;word-break:break-word}
 .aip-log{font-family:var(--font-mono,monospace);font-size:12px;white-space:pre-wrap;background:var(--surface-2);border-radius:8px;padding:8px;max-height:260px;overflow:auto}
 .aip-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.aip-chip.ok{background:var(--good-soft);color:var(--good-ink)}.aip-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}.aip-chip.bad{background:var(--bad-soft,#fde8e8);color:var(--bad,#c53030)}
+.aip-chip.ok{background:var(--good-soft);color:var(--good-ink)}.aip-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}.aip-chip.bad{background:var(--critical-soft);color:var(--critical-ink)}
 .aip-form{display:grid;grid-template-columns:minmax(110px,160px) 1fr;gap:6px 10px;align-items:center}@media (max-width:640px){.aip-form{grid-template-columns:1fr}}
 #aip-root input,#aip-root select,#aip-root textarea,#lab-root input,#lab-root select,#lab-root textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;font-size:12.5px;max-width:100%;min-width:0}
 #lab-root textarea{width:100%;min-height:260px;font-family:var(--font-mono,monospace);font-size:12px}

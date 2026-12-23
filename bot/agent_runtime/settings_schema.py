@@ -158,6 +158,7 @@ FIELDS: list[dict] = [
     _f("mcp_sampling.enabled", "bool", "Let MCP servers ask the model", "Allow connected MCP servers to request completions from a model (sampling).", T, "MCP", False),
     _f("mcp_sampling.provider", "text", "Sampling provider", "The provider that answers MCP sampling requests. Blank uses none.", T, "MCP", None, nullable=True, advanced=True),
     _f("mcp_sampling.model", "text", "Sampling model", "The model that answers MCP sampling requests.", T, "MCP", None, nullable=True, advanced=True),
+    _f("toolkit.github_actions_templates", "bool", "GitHub Actions templates", "Let agents add a GitHub Actions workflow file (the github-ci-python and github-ci-node templates) to a project. Off: they are refused, and checks run locally.", T, "Project templates", False),
     # ------------------------------------------------------------------ sub-agents and swarms
     _f("max_concurrent_children", "int", "Sub-agents in parallel", "How many sub-agents one agent may run at the same time. A bot can override this in its own agent settings.", W, "Parallel sub-agents", 6, min=1, max=64),
     _f("max_global_background_children", "int", "Background jobs across all bots", "The most background sub-agents and shell jobs running at once, across every bot.", W, "Parallel sub-agents", 20, min=1, max=500, advanced=True),

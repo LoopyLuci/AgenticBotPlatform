@@ -1119,7 +1119,8 @@ def test_the_detached_lifetime_is_the_one_documented_exception(tmp_path):
         interpreter = real_interpreter(gate.proc.pid)
 
         assert procs.taskkill(interpreter, tree=False)
-        assert procs.wait_gone(procs.tree_pids(gate.proc.pid), 60) == [], "the gate outlived its interpreter"
+        # The gate itself, by pid: its process tree can still list the detached instance, which must live on.
+        assert procs.wait_gone([gate.proc.pid, interpreter], 60) == [], "the gate outlived its interpreter"
 
         # Still serving, still holding the data - which is the point.
         assert httpx.get(f"http://127.0.0.1:{instance['port']}/healthz", timeout=10.0).json()["status"] == "ok"

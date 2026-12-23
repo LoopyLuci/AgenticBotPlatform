@@ -72,7 +72,6 @@ class Sentinel:
         self.watchdog: Optional[Watchdog] = None
         self.last_run: dict[str, float] = {}
         self.last_result: dict[str, Any] = {}
-        self.healthy_marked = False
         self._running: set[str] = set()
 
     # ------------------------------------------------------------ lifecycle
@@ -123,9 +122,6 @@ class Sentinel:
         cfg = settings()
         if not cfg["enabled"]:
             return
-        if not self.healthy_marked and time.monotonic() - self.started_at >= bootguard.HEALTHY_AFTER_S:
-            self.healthy_marked = True
-            await self._run("healthy", bootguard.mark_healthy)
         if cfg["bug_hunter"]["enabled"]:
             await self._run("bugs", bug_hunter.review, cfg["bug_hunter"].get("kanban_instance_id"))
         if self._due("integrity", cfg["integrity"]["every_minutes"] * 60, 90):

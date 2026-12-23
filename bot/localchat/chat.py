@@ -317,78 +317,80 @@ async def _turn(sid: str, turn_id: str, text: str, model: str, session: dict, br
     from bot.localchat import worktrees
     from bot.router import router
 
-    instance_id = await asyncio.to_thread(ensure_instance)
-    cid = chat_id(sid)
-    streamer = ChatStreamer(broadcast, instance_id, cid, turn_id)
-    waiting = {"on": False}
-    await _status(broadcast, sid, "working", turn_id=turn_id)
-
-    async def approval_notify(approval_id: int, tool_name: str, tool_input: dict) -> None:
-        from bot import approvals_view
-
-        try:
-            pv = approvals_view.preview(tool_name, tool_input)
-        except Exception:  # noqa: BLE001
-            pv = {"summary": tool_name, "kind": "text", "body": ""}
-        waiting["on"] = True
-        await _status(broadcast, sid, "needs_you", approval_id=approval_id, tool=tool_name)
-        await _safe(broadcast, {"type": "local_chat_approval", "session_id": sid, "turn_id": turn_id,
-                                "approval_id": approval_id, "tool": tool_name, "preview": pv})
-
-    async def stream_notify(event: Any) -> None:
-        if waiting["on"]:                   # the agent moved on: whatever it waited for was decided
-            waiting["on"] = False
-            await _status(broadcast, sid, "working", turn_id=turn_id)
-        await streamer.notify(event)
-
-    context: dict[str, Any] = {"stream_notify": stream_notify, "approval_notify": approval_notify,
-                               "steer_queue": _steer.get(sid) or asyncio.Queue()}
-    allowed = tools_for(session["mode"])
-    if allowed is not None:
-        context["allowed_tools"] = allowed
-    if session["mode"] == "plan":
-        context["plan_first"] = True
-    from bot.localchat import autonomy
-
-    pol = autonomy.policy(session.get("autonomy", 2))
-    context["permission_mode"] = "plan" if session["mode"] == "plan" else pol["permission_mode"]
-    context["autonomy"] = pol["level"]          # a Grok turn maps the level onto Grok's own modes (grok_mode_for)
-    context["permission_rules"] = pol["rules"]
-    if session.get("effort"):
-        context["effort"] = session["effort"]
-    ws = _workspace(worktrees.cwd_of(session))
-    if ws:
-        context["cwd"] = ws
-    wt_root = (session.get("worktree") or {}).get("path")
-    await _checkpoint(sid, turn_id, wt_root if wt_root and Path(wt_root).is_dir() else ws, session["mode"])   # the whole worktree
-    from bot.localchat import housekeeping, links
-
-    if not to_cloud:
-        await _maybe_compact(sid, model, broadcast)
-    prompt = text
-    from bot import agent_control
-
-    bots = await asyncio.to_thread(agent_control.mentioned_bots, text, instance_id)
-    if bots:                                        # @botname: a registered bot the person means you to use
-        names = ", ".join(f"@{b['name']} (id {b['id']}, {b['backend']})" for b in bots)
-        prompt = (f"{prompt}\n\n[The message mentions registered bots: {names}. Work with them through delegate_to_instance "
-                  "(pass a 'conversation' label to keep a multi-turn session) or delegate_to_bots for several at once; "
-                  "find_tools('delegate to a bot') loads those tools.]")
-    brief = links.pending_context(sid)             # a fork / task / hand-off starts with its parent's context
-    summary = housekeeping.pending_summary(sid)     # the first turn after a compaction starts from the summary
-    for head in (summary, brief):
-        if head:
-            prompt = f"{head}\n\n---\n\n{prompt}"
-    if session["mode"] in ("build", "plan", "review") and localchat.settings().get("next_step_box"):
-        prompt = f"{prompt}\n\n{housekeeping.NEXT_STEP_INSTRUCTIONS}"
-    agent_cid = housekeeping.agent_chat_id(sid)
     from bot.agent_runtime.transports.base import speed_observer
 
     speeds: list[float] = []
     observer = speed_observer.set(lambda m, tps: speeds.append(tps) if m == model else None)
     started = time.monotonic()
     state, reply, tokens = "done", "", 0
-    try:
+    streamer: Optional[ChatStreamer] = None
+    try:        # the preparation too: a stop or an error there must also end the turn, or the session stays "running"
+        instance_id = await asyncio.to_thread(ensure_instance)
+        cid = chat_id(sid)
+        streamer = ChatStreamer(broadcast, instance_id, cid, turn_id)
+        waiting = {"on": False}
+        await _status(broadcast, sid, "working", turn_id=turn_id)
+
+        async def approval_notify(approval_id: int, tool_name: str, tool_input: dict) -> None:
+            from bot import approvals_view
+
+            try:
+                pv = approvals_view.preview(tool_name, tool_input)
+            except Exception:  # noqa: BLE001
+                pv = {"summary": tool_name, "kind": "text", "body": ""}
+            waiting["on"] = True
+            await _status(broadcast, sid, "needs_you", approval_id=approval_id, tool=tool_name)
+            await _safe(broadcast, {"type": "local_chat_approval", "session_id": sid, "turn_id": turn_id,
+                                    "approval_id": approval_id, "tool": tool_name, "preview": pv})
+
+        async def stream_notify(event: Any) -> None:
+            if waiting["on"]:                   # the agent moved on: whatever it waited for was decided
+                waiting["on"] = False
+                await _status(broadcast, sid, "working", turn_id=turn_id)
+            await streamer.notify(event)
+
+        context: dict[str, Any] = {"stream_notify": stream_notify, "approval_notify": approval_notify,
+                                   "steer_queue": _steer.get(sid) or asyncio.Queue()}
+        allowed = tools_for(session["mode"])
+        if allowed is not None:
+            context["allowed_tools"] = allowed
+        if session["mode"] == "plan":
+            context["plan_first"] = True
+        from bot.localchat import autonomy
+
+        pol = autonomy.policy(session.get("autonomy", 2))
+        context["permission_mode"] = "plan" if session["mode"] == "plan" else pol["permission_mode"]
+        context["autonomy"] = pol["level"]          # a Grok turn maps the level onto Grok's own modes (grok_mode_for)
+        context["permission_rules"] = pol["rules"]
+        if session.get("effort"):
+            context["effort"] = session["effort"]
+        ws = _workspace(worktrees.cwd_of(session))
+        if ws:
+            context["cwd"] = ws
+        wt_root = (session.get("worktree") or {}).get("path")
+        await _checkpoint(sid, turn_id, wt_root if wt_root and Path(wt_root).is_dir() else ws, session["mode"])   # the whole worktree
+        from bot.localchat import housekeeping, links
+
+        if not to_cloud:
+            await _maybe_compact(sid, model, broadcast)
+        prompt = text
+        from bot import agent_control
+
+        bots = await asyncio.to_thread(agent_control.mentioned_bots, text, instance_id)
+        if bots:                                        # @botname: a registered bot the person means you to use
+            names = ", ".join(f"@{b['name']} (id {b['id']}, {b['backend']})" for b in bots)
+            prompt = (f"{prompt}\n\n[The message mentions registered bots: {names}. Work with them through delegate_to_instance "
+                      "(pass a 'conversation' label to keep a multi-turn session) or delegate_to_bots for several at once; "
+                      "find_tools('delegate to a bot') loads those tools.]")
+        brief = links.pending_context(sid)             # a fork / task / hand-off starts with its parent's context
+        summary = housekeeping.pending_summary(sid)     # the first turn after a compaction starts from the summary
+        for head in (summary, brief):
+            if head:
+                prompt = f"{head}\n\n---\n\n{prompt}"
+        if session["mode"] in ("build", "plan", "review") and localchat.settings().get("next_step_box"):
+            prompt = f"{prompt}\n\n{housekeeping.NEXT_STEP_INSTRUCTIONS}"
+        agent_cid = housekeeping.agent_chat_id(sid)
+
         if is_grok(model):                 # the session picked a Grok model: xAI's Grok Build CLI does the turn, in the session's folder
             from bot.localchat import catalog
 
@@ -419,7 +421,8 @@ async def _turn(sid: str, turn_id: str, text: str, model: str, session: dict, br
         store.finish_turn(turn_id, state)
         _running.pop(sid, None)
         _steer.pop(sid, None)
-        await _safe_finish(streamer)
+        if streamer is not None:
+            await _safe_finish(streamer)
         await _status(broadcast, sid, {"done": "done", "cancelled": "idle", "error": "error"}[state], unread=True, turn_id=turn_id)
         await _safe(broadcast, {"type": "local_chat_turn", "session_id": sid, "turn_id": turn_id, "state": state,
                                 "model": model, "tokens": tokens, "seconds": round(time.monotonic() - started, 1)})

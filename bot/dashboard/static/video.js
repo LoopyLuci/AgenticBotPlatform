@@ -176,10 +176,10 @@ ${ACTIVE.includes(j.status) ? ` <button type="button" class="btn danger" data-vs
 
   const css = document.createElement('style');
   css.textContent = `.vs-dialog{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow:auto}
-.vs-panel{background:var(--surface,#1e1e1e);color:var(--text,inherit);border-radius:10px;max-width:960px;width:100%;padding:12px 16px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.vs-panel{background:var(--surface,#1e1e1e);color:var(--ink);border-radius:10px;max-width:960px;width:100%;padding:12px 16px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
 .vs-head{display:flex;align-items:center;gap:12px}.vs-head h3{margin:0;flex:1}
 .vs-form{display:grid;gap:6px;margin:6px 0 12px}.vs-form label{display:grid;gap:2px;font-size:13px}
-.vs-table{width:100%;border-collapse:collapse;font-size:13px}.vs-table td,.vs-table th{padding:4px 6px;text-align:left;border-bottom:1px solid var(--border,#333)}
+.vs-table{width:100%;border-collapse:collapse;font-size:13px}.vs-table td,.vs-table th{padding:4px 6px;text-align:left;border-bottom:1px solid var(--line)}
 .vs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.vs-asset{margin:0;font-size:12px}
 .vs-video{width:100%;max-height:240px;background:#000;border-radius:6px}`;
   document.head.appendChild(css);

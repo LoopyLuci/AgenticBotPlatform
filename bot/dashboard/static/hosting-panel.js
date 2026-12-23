@@ -45,7 +45,7 @@
 .hsp-mono{font-family:var(--font-mono,monospace);font-size:12px;white-space:pre-wrap;word-break:break-word}
 .hsp-log{font-family:var(--font-mono,monospace);font-size:12px;white-space:pre-wrap;background:var(--surface-2);border-radius:8px;padding:8px;max-height:280px;overflow:auto}
 .hsp-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.hsp-chip.ok{background:var(--good-soft);color:var(--good-ink)}.hsp-chip.bad{background:var(--bad-soft,#fde8e8);color:var(--bad,#c53030)}
+.hsp-chip.ok{background:var(--good-soft);color:var(--good-ink)}.hsp-chip.bad{background:var(--critical-soft);color:var(--critical-ink)}
 .hsp-form{display:grid;grid-template-columns:minmax(120px,170px) 1fr;gap:6px 10px;align-items:center}@media (max-width:640px){.hsp-form{grid-template-columns:1fr}}
 .hsp-form label{font-size:12.5px;color:var(--ink-soft)}
 #hsp-root input,#hsp-root select,#hsp-root textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;font-size:12.5px;max-width:100%;min-width:0}

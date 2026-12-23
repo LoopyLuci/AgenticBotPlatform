@@ -77,3 +77,16 @@ def test_no_panel_writes_text_in_a_background_colour():
                     if re.search(r"(?<![a-z-])color:\s*#fff\b", rule) and re.search(r"background:var\(--accent[,)]", rule.replace(" ", "")):
                         bad.append(f"{path.name}:{n} white on --accent")
     assert not bad, bad
+
+
+def test_every_theme_colour_a_panel_names_exists():
+    """A misspelt or invented name (--danger, --border, --panel) silently falls back to a fixed colour, which is right in one
+    theme at most."""
+    optional = {"--bubble-out", "--bubble-out-ink"}        # the desktop app's own; the web page falls back to the accent
+    missing = []
+    for folder in (STATIC, DESKTOP):
+        texts = {p.name: p.read_text(encoding="utf-8") for ext in ("js", "css", "html") for p in folder.glob(f"*.{ext}")}
+        known = set(re.findall(r"""(--[a-z0-9-]+)(?:\s*:|['"],)""", "".join(texts.values()))) | optional
+        for name, text in texts.items():
+            missing += [f"{folder.name}/{name} {v}" for v in re.findall(r"var\((--[a-z0-9-]+)", text) if v not in known]
+    assert not missing, sorted(set(missing))

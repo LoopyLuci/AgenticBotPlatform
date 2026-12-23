@@ -43,6 +43,9 @@ python -m pytest tests/test_<area>.py -q -p no:cacheprovider          # one area
    fixtures use neutral paths (`/home/...`, `/ws/...`), not real ones.
 5. **Don't remove a feature, screen, or command** without an explicit owner decision.
 6. **Commit worker output before any `git checkout`/baseline compare** — an uncommitted tree gets clobbered.
+7. **Local CI/CD only, never GitHub Actions.** Do not create, enable, trigger or rely on a workflow, and add nothing under
+   `.github/workflows/`. Every check, build, release and deploy runs through `scripts/local_pipeline.py`
+   (see `docs/adr/0006-local-cicd-not-cloud.md`). This holds for every agent, subagents included.
 
 ## CI/CD: the self-healing pipeline
 

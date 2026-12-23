@@ -180,7 +180,7 @@ def test_feedback_moves_quality_and_a_flipped_vote_is_not_counted_twice():
     assert r.quality < base and r.quality_source == "learned"
     learn.feedback(d.id, rating=1)
     s = learn.stats("p/cheap", "trivial")
-    assert s["up"] == pytest.approx(1) and s["down"] == pytest.approx(0)
+    assert s["up"] == pytest.approx(1, abs=1e-3) and s["down"] == pytest.approx(0, abs=1e-3)     # counts fade with time
     assert model_router.recommend(TRIVIAL, candidates=["p/cheap"])[1][0].quality > base
 
 

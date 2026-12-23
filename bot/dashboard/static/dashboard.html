@@ -251,7 +251,7 @@
   .term .tb .d { width:9px; height:9px; border-radius:50%; background:rgba(255,255,255,.18); }
   .term .tb .lbl { margin-left:6px; font-family:var(--font-mono); font-size:11px; color:#8a8f98; }
   .term .lines { padding:12px 14px; font-family:var(--font-mono); font-size:12px; line-height:1.85; max-height:270px; overflow-y:auto; white-space:pre-wrap; word-break:break-word; }
-  .term .ts { color:#7a8087; }
+  .term .ts { color:#8f959c; }
   .term .lvl-info{ color:#7fb0e0; } .term .lvl-warn{ color:var(--warning); } .term .lvl-error{ color:#f08b8b; } .term .lvl-debug{ color:#8a8f98; }
 
   .diffblock { font-family:var(--font-mono); background:var(--surface-2); border-radius:8px; padding:10px 12px; white-space:pre-wrap; word-break:break-word; }
@@ -492,6 +492,11 @@
   .settingrow { flex-wrap:wrap; }
   /* a long unbreakable token (e.g. PreToolUse/PostToolUse/…, a path, a URL) wraps instead of overflowing */
   main { overflow-wrap:anywhere; }
+  /* A line of controls: side by side while there is room, on the next line with a gap when there is not. */
+  :where(.row) { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  :where(.row > input:not([type=checkbox], [type=radio]), .row > select) { min-width:min(140px, 100%); max-width:100%; }
+  /* Short labels break between words only; <main> lets anything else break anywhere, which squeezed them to single letters. */
+  :where(th, button, label, .btn, .pill, .chip, .infra-pill, [class*="-chip"]) { overflow-wrap:normal; }
   .wizard-field .row { flex-wrap:wrap; }
   .wizard-field .row > input, .wizard-field .row > select { flex:1 1 150px; min-width:0; }
   .term-header, .term-tabs, .term-controls { min-width:0; }
@@ -499,6 +504,7 @@
   #vm-root > .card + .card, #ir-root > .card + .card, #br-root > .card + .card, #ts-body > .card + .card, #ct-root .card + .card { margin-top:14px; }
   @media (max-width:980px) {
     table { display:block; max-width:100%; overflow-x:auto; }
+    :where(td) { overflow-wrap:break-word; }      /* a wide table scrolls sideways instead of squeezing its words */
   }
   @media (max-width:640px) {
     .term-tab { padding:0 10px; }
@@ -506,8 +512,8 @@
     .term-icon-btn { width:26px; }
     .term-controls { gap:2px; }
     .term-header { padding:0 4px 0 2px; }
-    .topbar { flex-wrap:wrap; gap:8px 12px; padding:10px 16px; } .topbar .title { flex:1 1 auto; }
-    .topbar .pillrow { flex:1 1 100%; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } .topbar .pillrow > * { flex:none; }   /* menu + title on one row, one row of buttons below */
+    .topbar { flex-wrap:wrap; gap:8px 12px; padding:10px 16px; }
+    .topbar .title { flex:1 1 80px; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .topbar > .pillrow { display:contents; } .topbar > .pillrow > .btn { flex:1 1 29%; padding-left:8px; padding-right:8px; }   /* menu, title and state on one row, the buttons on the next */
     .topbar .pillrow .pill-sub { display:none; }
     section { padding-left:16px; padding-right:16px; }
   }
@@ -705,7 +711,7 @@
       </div>
 
       <div class="card" style="margin-top:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; margin-bottom:6px;">
           <h3 style="margin:0;">Job queue &amp; history</h3>
           <div class="segmented" id="job-filter">
             <button class="active" data-status="all">All</button><button data-status="running">Running</button><button data-status="queued">Queued</button><button data-status="failed">Failed</button>
@@ -1642,7 +1648,7 @@
         </div>
       </div>
       <div class="card" style="margin-top:14px;">
-        <div class="kanban-columns" id="kanban-columns" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:12px;"></div>
+        <div class="kanban-columns" id="kanban-columns" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap:12px;"></div>
       </div>
       <div class="card" style="margin-top:14px;">
         <div class="row" style="gap:10px; align-items:center;"><h3 style="margin:0">Agents' work board</h3><span class="cardnote">Read-only mirror of the tasks agents are working on (columns = task states). Not your cards; nothing here can be edited.</span><button class="btn" id="btn-kb-wb-refresh">Refresh</button></div>
@@ -2192,9 +2198,9 @@
         <h3>Generate a key</h3>
         <div class="row" style="gap:8px; align-items:center;">
           <input type="text" id="mobile-new-label" aria-label="Device label" placeholder="Device label, e.g. &quot;My Phone&quot;" style="flex:1;">
-          <input type="text" id="mobile-new-host" aria-label="Host:port the phone should reach" placeholder="Host:port the phone should reach, e.g. your-tailnet-host:8787">
-          <input type="text" id="mobile-new-host2" aria-label="Fallback host:port (optional)" placeholder="Fallback host:port (optional), e.g. LAN IP if the above is Tailscale">
-          <input type="text" id="mobile-new-host3" aria-label="Public URL (optional)" placeholder="Public URL (optional), e.g. https://you.ts.net via Tailscale Funnel">
+          <input type="text" id="mobile-new-host" aria-label="Host:port the phone should reach" placeholder="Host:port the phone should reach, e.g. your-tailnet-host:8787" style="flex:1 1 240px;">
+          <input type="text" id="mobile-new-host2" aria-label="Fallback host:port (optional)" placeholder="Fallback host:port (optional), e.g. LAN IP if the above is Tailscale" style="flex:1 1 240px;">
+          <input type="text" id="mobile-new-host3" aria-label="Public URL (optional)" placeholder="Public URL (optional), e.g. https://you.ts.net via Tailscale Funnel" style="flex:1 1 240px;">
           <select id="mobile-new-tier" title="Permission tier — controls what this device can ask Server Chat / Support Bot to do">
             <option value="none" selected>No admin access</option>
             <option value="standard">Standard</option>

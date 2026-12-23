@@ -198,10 +198,10 @@ ${missing.length ? `<p class="lc-note">The first job downloads ${E(missing.join(
 
   const css = document.createElement('style');
   css.textContent = `.lk-dialog{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow:auto}
-.lk-panel{background:var(--surface,#1e1e1e);color:var(--text,inherit);border-radius:10px;max-width:860px;width:100%;padding:12px 16px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.lk-panel{background:var(--surface,#1e1e1e);color:var(--ink);border-radius:10px;max-width:860px;width:100%;padding:12px 16px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
 .lk-head{display:flex;align-items:center;gap:12px}.lk-head h3{margin:0;flex:1}
 .lk-form{display:grid;gap:6px;margin:6px 0 12px}.lk-form label{display:grid;gap:2px;font-size:13px}
-.lk-table{width:100%;border-collapse:collapse;font-size:13px}.lk-table td,.lk-table th{padding:4px 6px;text-align:left;border-bottom:1px solid var(--border,#333)}
+.lk-table{width:100%;border-collapse:collapse;font-size:13px}.lk-table td,.lk-table th{padding:4px 6px;text-align:left;border-bottom:1px solid var(--line)}
 .lk-log{font-size:12px;max-height:180px;overflow:auto}`;
   document.head.appendChild(css);
 

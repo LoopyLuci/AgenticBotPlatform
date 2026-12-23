@@ -42,7 +42,7 @@
 .vh-table td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}.vh-scroll{overflow:auto;max-width:100%}.vh-scroll.tall{max-height:60vh}
 .vh-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .vh-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.vh-chip.on{background:var(--good-soft);color:var(--good-ink)}.vh-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}.vh-chip.bad{background:var(--danger-soft,#fde8e8);color:var(--danger,#c0392b)}
+.vh-chip.on{background:var(--good-soft);color:var(--good-ink)}.vh-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}.vh-chip.bad{background:var(--critical-soft);color:var(--critical-ink)}
 .vh-pre{white-space:pre-wrap;max-height:50vh;overflow:auto;background:var(--surface-2);border-radius:6px;padding:8px;font-family:var(--font-mono,monospace);font-size:11.5px}
 .vh-form{display:grid;gap:8px}.vh-form label{display:grid;gap:3px;font-size:12px;color:var(--ink-soft)}.vh-form label.chk{display:flex;gap:6px;align-items:center}
 #vh-root input,#vh-root select,#vh-root textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;font-size:12.5px;max-width:100%}

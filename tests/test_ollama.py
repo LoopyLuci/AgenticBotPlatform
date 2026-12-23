@@ -300,7 +300,7 @@ def test_a_bot_on_ollama_is_served_by_the_abp_model(ollama, monkeypatch, tmp_pat
     assert sent == ["qwen3.5-abp:9b"]
     from bot.router_brain import learn
 
-    assert learn.stats("ollama/qwen3.5:9b")["ok"] == pytest.approx(1), "the router learns under the name the bot uses"
+    assert learn.stats("ollama/qwen3.5:9b")["ok"] == pytest.approx(1, abs=1e-3), "the router learns under the name the bot uses"
 
 
 # ---- the agent's tools ------------------------------------------------------------------------------------------------------------

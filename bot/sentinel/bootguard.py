@@ -4,7 +4,8 @@ Every start writes a boot record; once the process has run healthily for
 HEALTHY_AFTER_S, the record is marked good and the current configuration is
 saved as last-known-good. So "the last N boots never became healthy" means a
 crash loop, whatever the cause: a bad config edit, a plugin that crashes on
-import, a corrupted file.
+import, a corrupted file. A start that was closed on purpose before that says
+nothing either way and is skipped: opening and closing ABP is not a crash.
 
 On the CRASH_LOOP_BOOTS-th consecutive unhealthy boot, ABP starts in safe
 mode:
@@ -20,6 +21,7 @@ eventually the supervisor gives up with the evidence in the journal.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -75,7 +77,8 @@ def begin_boot() -> dict[str, Any]:
     for b in reversed(boots):
         if b.get("healthy"):
             break
-        unhealthy_run += 1
+        if not b.get("closed"):
+            unhealthy_run += 1
     boot = {"id": int(time.time() * 1000), "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "pid": os.getpid(), "healthy": False, "safe_mode": False}
     forced = os.environ.get("ABP_SAFE_MODE") == "1"
@@ -92,6 +95,25 @@ def begin_boot() -> dict[str, Any]:
     boots.append(boot)
     _save(boots)
     return boot
+
+
+def mark_closed() -> None:
+    """Call when ABP stops because it was asked to."""
+    boots = _load()
+    for b in reversed(boots):
+        if b.get("id") == _state["boot_id"]:
+            b["closed"] = True
+            _save(boots)
+            break
+
+
+async def watch(stop_event: asyncio.Event) -> None:
+    """Mark this start healthy once it has run for HEALTHY_AFTER_S. Runs in every instance: one that is standing by, is a
+    sandbox or has Sentinel switched off is no less healthy, and counting it as a crash put a later start in safe mode."""
+    try:
+        await asyncio.wait_for(stop_event.wait(), timeout=HEALTHY_AFTER_S)
+    except asyncio.TimeoutError:
+        await asyncio.to_thread(mark_healthy)
 
 
 def mark_healthy() -> None:

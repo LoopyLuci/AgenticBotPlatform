@@ -416,6 +416,32 @@ def test_crash_loop_enters_safe_mode_and_restores_last_known_good(monkeypatch, t
     assert list(cfg.glob("backends.yaml.pre-safe-mode-*"))
 
 
+def test_closing_abp_is_not_a_crash_and_every_instance_counts_as_healthy(monkeypatch):
+    """Opening and closing ABP three times put it in safe mode, and so did every third start of an instance that was
+    standing by or had Sentinel off: only the leader's Sentinel ever marked a start healthy."""
+    monkeypatch.setattr(journal, "_push", lambda m: None)
+    monkeypatch.setattr(bootguard, "save_last_known_good", lambda: [])
+    for _ in range(bootguard.CRASH_LOOP_BOOTS + 2):
+        bootguard._reset_for_tests()
+        assert not bootguard.begin_boot()["safe_mode"]
+        bootguard.mark_closed()
+    for _ in range(bootguard.CRASH_LOOP_BOOTS - 1):         # crashes around it still add up
+        bootguard._reset_for_tests()
+        assert not bootguard.begin_boot()["safe_mode"]
+
+    async def run(after_s, closed):
+        monkeypatch.setattr(bootguard, "HEALTHY_AFTER_S", after_s)
+        stop = asyncio.Event()
+        if closed:
+            stop.set()
+        await bootguard.watch(stop)
+
+    asyncio.run(run(60, True))
+    assert not bootguard._load()[-1]["healthy"]
+    asyncio.run(run(0.01, False))
+    assert bootguard._load()[-1]["healthy"]
+
+
 # ------------------------------------------------------------ guardian --
 
 def test_guardian_restarts_crashes_and_stops_on_clean_exit(tmp_path, monkeypatch):
@@ -535,7 +561,7 @@ def test_sentinel_tick_runs_duties_and_status_reports(temp_db, monkeypatch):
     monkeypatch.setattr(sentinel_pkg.Sentinel, "cve_duty", lambda self, cfg: {"skipped": True})
     monkeypatch.setattr(journal, "_push", lambda m: None)
     asyncio.run(s.tick())
-    assert {"integrity", "backup", "security", "bugs", "healthy"} <= set(s.last_result)
+    assert {"integrity", "backup", "security", "bugs"} <= set(s.last_result)
     assert all(r["ok"] for r in s.last_result.values()), s.last_result
     st = s.status()
     assert st["latest_backup"]["verified"] and st["backups"] == 1

@@ -70,7 +70,7 @@ const pass = (ms) => { const end = now + ms; for (;;) { const t = timers.filter(
 const heard = {};
 const section = { gone: false, hasAttribute: (a) => a === 'data-unit-hidden' && section.gone, addEventListener: (e, f) => { heard[e] = f; }, querySelector: () => section.focused || null };
 const w = { addEventListener() {}, IntersectionObserver: 1 };
-const doc = { hidden: false, documentElement: { style: {}, setAttribute() {}, classList: { add() {} } }, addEventListener() {}, getElementById: (id) => (id === 'storage' ? section : null) };
+const doc = { hidden: false, documentElement: { style: {}, setAttribute() {}, classList: { add() {} } }, addEventListener() {}, querySelector: () => null, getElementById: (id) => (id === 'storage' ? section : null) };
 class IO { constructor(cb) { this.cb = cb; observers.push(this); } observe(el) { this.el = el; } }
 new Function('window', 'document', 'localStorage', 'IntersectionObserver', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'addEventListener', 'removeEventListener', 'location',
   fs.readFileSync(process.argv[2], 'utf8'))(w, doc, { getItem: () => null }, IO, (f, ms) => later(f, ms || 0), (t) => { if (t) t.dead = true; }, (f, ms) => later(f, ms, ms), (t) => { if (t) t.dead = true; }, { now: () => now }, () => {}, () => {}, { hash: '' });

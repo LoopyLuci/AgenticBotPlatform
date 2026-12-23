@@ -7,6 +7,7 @@ a standard test runner, so the first thing an agent can do after scaffolding is 
 from __future__ import annotations
 
 import datetime
+import os
 import re
 from pathlib import Path
 from typing import Optional
@@ -230,12 +231,21 @@ def project(workspace: Path, template: str, name: str, folder: str = "", descrip
     return {"template": template, "folder": rel(workspace, root), "files": sorted(files)}
 
 
+def _standalone_allowed() -> bool:
+    """The github-ci-* templates write a GitHub Actions workflow, and are off unless someone turns them on. Inside ABP the
+    setting decides (bot/agent_runtime/toolkit_tools.py replaces github_actions_allowed); on its own, the toolkit reads the variable."""
+    return os.environ.get("ABP_TOOLKIT_GITHUB_ACTIONS", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+github_actions_allowed = _standalone_allowed
+
+
 @action("generate.file", writes=True)
 def project_file(workspace: Path, kind: str, folder: str = ".", languages: Optional[list[str]] = None,
                  holder: str = "", license: str = "MIT", name: str = "", overwrite: bool = False) -> dict:
-    """One project file: gitignore (for the languages given), license, editorconfig, readme, dockerfile, github-ci, dependabot
+    """One project file: gitignore (for the languages given), license, editorconfig, readme, dockerfile, dependabot (github-ci is off by default)
 
-    kind: gitignore, license, editorconfig, readme, dockerfile-python, dockerfile-node, github-ci-python, github-ci-node, dependabot
+    kind: gitignore, license, editorconfig, readme, dockerfile-python, dockerfile-node, dependabot; github-ci-python and github-ci-node only when switched on
     folder: where to write it inside the working folder
     languages: for gitignore: python, node, rust, go, dotnet, java
     """
@@ -268,6 +278,10 @@ def project_file(workspace: Path, kind: str, folder: str = ".", languages: Optio
                                "FROM node:20-alpine\nWORKDIR /app\nCOPY --from=deps /app/node_modules ./node_modules\nCOPY . .\n"
                                "USER node\nCMD [\"node\", \"index.js\"]\n")
         files[".dockerignore"] = ".git\nnode_modules\nnpm-debug.log\n"
+    elif kind in ("github-ci-python", "github-ci-node") and not github_actions_allowed():
+        raise ToolkitError("the GitHub Actions templates are switched off. Run the project's checks locally instead, or have "
+                           "the owner turn on 'GitHub Actions templates' (ABP Agents page, Tools; outside ABP: "
+                           "ABP_TOOLKIT_GITHUB_ACTIONS=1)")
     elif kind == "github-ci-python":
         files[".github/workflows/ci.yml"] = ("name: CI\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ${{ matrix.os }}\n    strategy:\n"
                                              "      matrix:\n        os: [ubuntu-latest, windows-latest]\n        python: ['3.11', '3.12']\n    steps:\n"
@@ -283,7 +297,7 @@ def project_file(workspace: Path, kind: str, folder: str = ".", languages: Optio
             for eco in (languages or ["pip", "npm", "github-actions"])))
     else:
         raise ToolkitError("kind is gitignore, license, editorconfig, readme, dockerfile-python, dockerfile-node, "
-                           "github-ci-python, github-ci-node or dependabot")
+                           "dependabot, or (when switched on) github-ci-python and github-ci-node")
     written = []
     for fname, content in files.items():
         p = d / fname

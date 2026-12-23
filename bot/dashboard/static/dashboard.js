@@ -161,8 +161,7 @@ function _copyViaTextarea(text) {
 }
 
 // General-purpose toast system — used to be hardcoded for the clipboard-
-// copy confirmation only (a single fixed slot, background:var(--panel,
-// #222)/color:var(--fg, #fff), NEITHER of which is a real token this
+// copy confirmation only (a single fixed slot, with --panel and --fg as its colours, NEITHER of which is a real token this
 // app's design system defines — see the :root blocks above, the real
 // names are --surface-3/--ink/etc — so every toast silently rendered at
 // its literal fallback color, never adapting to the light theme).
@@ -623,7 +622,7 @@ async function refreshConfig() {
   const overridesEl = document.getElementById('action-overrides-list');
   overridesEl.innerHTML = Object.entries(current.action_overrides || {}).map(([action, entry]) => `
     <div class="settingrow">
-      <div><div class="st">${esc(action)} →</div><div class="sd">backup: ${JSON.stringify(entry.backup || [])}</div></div>
+      <div><div class="st">${esc(action)} →</div><div class="sd">backup: ${esc([].concat(entry.backup || []).join(', ') || 'none')}</div></div>
       <span class="chip good">${esc(entry.backend)}</span>
     </div>`).join('');
 
@@ -1364,41 +1363,6 @@ function _observeSections() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _observeSections); else _observeSections();
 
-// The top bar names the section being read (it said "Agentic Workspace" - before that "Overview" - whatever was on screen).
-(function trackTitle() {
-  let queued = false;
-  function update() {
-    queued = false;
-    const scroller = document.querySelector('main');
-    const title = document.querySelector('.topbar .title');
-    if (!scroller || !title) return;
-    const top = scroller.getBoundingClientRect().top + 90;
-    let current = null;
-    document.querySelectorAll('main > section[id]').forEach((s) => {
-      if (s.offsetParent !== null && s.getBoundingClientRect().top <= top) current = s;
-    });
-    if (!current) current = document.querySelector('main > section[id]');
-    if (!current) return;
-    const link = document.querySelector(`nav.sidenav a[href="#${current.id}"]`);
-    const h = current.querySelector('h2');
-    // The first screen's heading already says what it is; the bar repeats nothing there.
-    const name = current.id === 'local-chat' ? '' : (link && (link.getAttribute('title') || link.textContent) || h && h.textContent || '').trim();
-    if (title.textContent !== name) title.textContent = name;
-  }
-  function onScroll() { if (!queued) { queued = true; requestAnimationFrame(update); } }
-  function start() {
-    const scroller = document.querySelector('main');
-    if (!scroller) return;
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    // sections hold placeholder heights (content-visibility) until shown, so positions settle only after a jump ends
-    scroller.addEventListener('scrollend', onScroll);
-    const settle = () => { onScroll(); setTimeout(onScroll, 700); setTimeout(onScroll, 4300); };
-    window.addEventListener('hashchange', settle);
-    document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('nav.sidenav a')) settle(); });
-    settle();
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-})();
 
 // module-host.js: sections created or removed at runtime join / leave the on-screen tracking.
 window.__abpObserveSection = function (s, on) {
@@ -2416,7 +2380,7 @@ async function refreshKanban() {
   }
   const instanceId = _kanbanSelectedBot();
   if (!instanceId) {
-    cols.innerHTML = '<p class="cardnote">No bots configured yet.</p>';
+    cols.innerHTML = '<p class="cardnote" style="grid-column:1/-1;">No bots configured yet.</p>';
     return;
   }
   const board = document.getElementById('kanban-board-name').value.trim() || 'default';
@@ -3532,7 +3496,7 @@ async function renderDelegationDetail(jobId) {
          </tr>`).join('')
        }</tbody></table>`
     : '<div class="cardnote">No per-child breakdown yet — the dispatch hasn\'t finished, or its final reply didn\'t include the structured block.</div>';
-  detailRow.innerHTML = `<td colspan="4" style="background:var(--panel-2, rgba(127,127,127,0.06));">${eventsHtml}${childrenHtml}</td>`;
+  detailRow.innerHTML = `<td colspan="4" style="background:var(--surface-2);">${eventsHtml}${childrenHtml}</td>`;
 }
 
 async function refreshSwarmBudget() {

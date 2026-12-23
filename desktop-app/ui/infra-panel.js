@@ -29,11 +29,11 @@
     const s = document.createElement('style');
     s.id = 'infra-css';
     s.textContent = `.infra-scroll{overflow:auto;max-width:100%}.infra-table{width:100%;border-collapse:collapse;font-size:12.5px}
-.infra-table th,.infra-table td{padding:6px 8px;border-bottom:1px solid var(--border,#3333);text-align:left;vertical-align:top}
+.infra-table th,.infra-table td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .infra-pre{white-space:pre-wrap;max-height:340px;overflow:auto;font-size:12px;background:var(--surface-2,#0002);padding:8px;border-radius:6px}
 .infra-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.infra-tabs button.on{outline:2px solid var(--accent,#5b8def)}
 .infra-f{display:flex;flex-direction:column;gap:3px;font-size:12px;min-width:150px}.infra-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:8px 0}
-.infra-pill{padding:1px 8px;border-radius:10px;font-size:11px;background:var(--surface-2,#0003)}.infra-ok{color:var(--good-ink)}.infra-bad{color:var(--critical-ink)}
+.infra-pill{display:inline-block;white-space:nowrap;padding:1px 8px;border-radius:10px;font-size:11px;background:var(--surface-2,#0003)}.infra-ok{color:var(--good-ink)}.infra-bad{color:var(--critical-ink)}
 .infra-warn{border-left:3px solid var(--critical,#d1453b);padding:6px 10px;margin:8px 0;font-size:12.5px}`;
     document.head.appendChild(s);
   }

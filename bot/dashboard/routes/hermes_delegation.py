@@ -55,13 +55,12 @@ def register(app: FastAPI) -> None:
 
         target = _gateway_home(home)
         try:
-            return {
-                "overview": await asyncio.to_thread(hermes_gateway.overview, target),
-                "status": await asyncio.to_thread(hermes_gateway.status, target),
-                "profiles": await asyncio.to_thread(hermes_gateway.list_profiles),
-                "served_instances": hermes_gateway.served_instances(),
-                "logs": await asyncio.to_thread(hermes_gateway.logs, target, 80),
-            }
+            # side by side: two of them start the Hermes CLI, which takes seconds each time
+            overview, status, profiles, logs = await asyncio.gather(
+                asyncio.to_thread(hermes_gateway.overview, target), asyncio.to_thread(hermes_gateway.status, target),
+                asyncio.to_thread(hermes_gateway.list_profiles), asyncio.to_thread(hermes_gateway.logs, target, 80))
+            return {"overview": overview, "status": status, "profiles": profiles,
+                    "served_instances": hermes_gateway.served_instances(), "logs": logs}
         except Exception as exc:
             # A missing/failing `hermes` binary is the common case here (Hermes
             # is a separate install), so it must be an honest 503 rather than a

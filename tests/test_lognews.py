@@ -34,4 +34,5 @@ def test_a_hub_that_will_not_start_is_logged_once(monkeypatch, caplog):
         for _ in range(4):
             supervisor._state.update(last_start=0.0, next_try=0.0)
             supervisor.tick()
-    assert len(caplog.records) == 1 and "no such program" in caplog.records[0].getMessage()
+    said = [r.getMessage() for r in caplog.records if r.name == supervisor.logger.name]      # other loggers may speak too
+    assert len(said) == 1 and "no such program" in said[0]
