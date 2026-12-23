@@ -113,8 +113,7 @@ def ephemeral_environment(root: Path, approve: str):
         yield
     finally:
         try:
-            if db_module._conn is not None:
-                db_module._conn.close()
+            db_module.close_conn()      # the worker threads' connections too: one left open keeps the folder on Windows
         except Exception:  # noqa: BLE001
             pass
         db_module.DB_PATH, db_module._conn = saved[0], saved[1]

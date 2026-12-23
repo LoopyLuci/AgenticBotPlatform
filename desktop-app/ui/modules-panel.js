@@ -62,7 +62,7 @@
 .mdp-muted{color:var(--muted);font-size:12px}.mdp-mono{font-family:var(--font-mono,monospace);font-size:12px;word-break:break-all}
 .mdp-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .mdp-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.mdp-chip.on{background:var(--good-soft);color:var(--good,#1f9d55)}.mdp-chip.warn{background:var(--warning-soft);color:#8a5c00}.mdp-chip.bad{background:var(--danger-soft,#fde8e8);color:var(--danger,#c0392b)}
+.mdp-chip.on{background:var(--good-soft);color:var(--good-ink)}.mdp-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}.mdp-chip.bad{background:var(--danger-soft,#fde8e8);color:var(--danger,#c0392b)}
 .mdp-pre{white-space:pre-wrap;max-height:45vh;overflow:auto;background:var(--surface-2);border-radius:6px;padding:8px;font-family:var(--font-mono,monospace);font-size:11.5px}
 .mdp-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px}@media (max-width:1000px){.mdp-split{grid-template-columns:1fr}}
 .mdp-ops{margin:0;padding:0;max-height:55vh;overflow:auto}.mdp-ops li{padding:4px 0;border-bottom:1px solid var(--line);cursor:pointer;list-style:none}.mdp-ops li.sel{background:var(--accent-soft)}
@@ -453,9 +453,7 @@ ${m.has_hub ? `<div class="mdp-card" style="margin-top:12px"><h4>Operations</h4>
   function init() {
     const root = $('mdp-root');
     if (!root) return;
-    const onHash = () => { if ((location.hash || '').replace('#', '') === 'modules') render(true); else stopPoll(); };
-    window.addEventListener('hashchange', onHash);
-    onHash();
+    window.ABP.whenShown('modules', () => render(true), { stop: stopPoll });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

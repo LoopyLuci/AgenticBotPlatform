@@ -141,8 +141,7 @@ def load(workspace: Optional[Path]) -> Optional[str]:
         try:
             from bot import envfile
 
-            home = getattr(envfile, "ABP_HOME_ACTIVE", None)
-            user = (Path(home) if home else None)
+            user = Path(envfile.PROJECT_ROOT) if envfile.ABP_HOME_ACTIVE else None      # a checkout's own AGENTS.md is ABP's
         except Exception:  # noqa: BLE001
             user = None
         if user is not None:

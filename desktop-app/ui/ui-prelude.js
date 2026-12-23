@@ -35,3 +35,92 @@
     } catch (_e) { return false; }
   };
 })();
+
+// Jumping to a section, for every link and button that does it. The page is one long scroller whose panels fill in when
+// they come near the screen, so a position measured once is wrong a moment later: jump, then keep the target in place
+// while the panels above it grow, until they are done or the person scrolls.
+(function () {
+  var ABP = window.ABP = window.ABP || {};
+  var current = null;
+  var TOUCHED = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+  ABP.goTo = function (target, holdMs) {
+    if (!target) return;
+    var scroller = document.querySelector('main');
+    if (!scroller || !scroller.contains(target)) { target.scrollIntoView({ block: 'start' }); return; }
+    if (current) current();
+    var sections = document.querySelectorAll('section');
+    // Off-screen sections have a placeholder height (content-visibility: auto) until they are laid out for real.
+    sections.forEach(function (s) { s.style.contentVisibility = 'visible'; });
+    void document.body.offsetHeight;
+    var bar = scroller.querySelector('.topbar');      // two rows high on a phone
+    var margin = Math.max(parseFloat(getComputedStyle(target).scrollMarginTop) || 70, bar ? bar.offsetHeight - 14 : 0);
+    function off() { return target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - margin; }
+    function align() { if (Math.abs(off()) > 1) scroller.scrollTo({ top: scroller.scrollTop + off(), behavior: 'instant' }); }
+    // Far jumps are instant: gliding past forty panels would load every one of them on the way.
+    var near = Math.abs(off()) < scroller.clientHeight * 1.5 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (near) scroller.scrollTo({ top: scroller.scrollTop + off(), behavior: 'smooth' }); else align();
+    var watch = 'ResizeObserver' in window ? new ResizeObserver(align) : null;
+    var started = setTimeout(function () { align(); if (watch) sections.forEach(function (s) { watch.observe(s); }); }, near ? 600 : 0);
+    var timer = setTimeout(end, holdMs || 4000);
+    function end() {
+      clearTimeout(started); clearTimeout(timer);
+      if (watch) watch.disconnect();
+      TOUCHED.forEach(function (e) { removeEventListener(e, end, true); });
+      sections.forEach(function (s) { s.style.contentVisibility = ''; });
+      if (current === end) current = null;
+    }
+    current = end;
+    setTimeout(function () { if (current === end) TOUCHED.forEach(function (e) { addEventListener(e, end, { capture: true, passive: true }); }); }, 0);
+  };
+  // A link straight to a section (a bookmark, a reload, the back button). #settings/... is the settings page's own.
+  function fromHash(holdMs) {
+    var id = decodeURIComponent((location.hash || '').slice(1));
+    var el = id && document.getElementById(id);
+    if (el && el.tagName === 'SECTION' && id !== 'local-chat') ABP.goTo(el, holdMs);
+  }
+  document.addEventListener('DOMContentLoaded', function () { fromHash(8000); });
+  window.addEventListener('hashchange', function () { fromHash(); });
+})();
+
+// Loading a panel when its section comes on screen, however the person got there: a sidebar link, a direct link, a
+// jump from Settings, or just scrolling. (Panels used to wait for the address to change, which a sidebar click does not
+// do, so they stayed on "Connecting...".)
+//   opts.every  run load() again this often while the section is on screen and the window is visible
+//   opts.stop   run when the section leaves the screen, to end the panel's own timers
+// Coming back soon keeps what is there, and nothing reloads over something half typed.
+(function () {
+  var ABP = window.ABP = window.ABP || {};
+  var shown = {};
+  var FRESH_MS = 30000;
+  ABP.isShown = function (id) { return !!shown[id]; };
+  ABP.whenShown = function (id, load, opts) {
+    var sec = document.getElementById(id);
+    if (!sec) return;
+    opts = opts || {};
+    var on = false, at = 0, typed = false, settle = null, timer = null;
+    sec.addEventListener('input', function () { typed = true; });
+    sec.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('button')) typed = false; });
+    function run() { at = Date.now(); load(); }
+    function tick() { if (!document.hidden && !typed && !sec.querySelector(':focus-visible')) run(); }
+    function enter() {
+      settle = null;
+      shown[id] = on = true;
+      if (!at || (!typed && (opts.stop || Date.now() - at > FRESH_MS))) run();
+      if (opts.every && !timer) timer = setInterval(tick, opts.every);
+    }
+    function leave() {
+      clearTimeout(settle); settle = null;
+      if (!on) return;
+      shown[id] = on = false;
+      if (sec.hasAttribute('data-unit-hidden')) at = 0;      // its module was unloaded: load afresh when it is back
+      clearInterval(timer); timer = null;
+      if (opts.stop) opts.stop();
+    }
+    if (!('IntersectionObserver' in window)) { enter(); return; }
+    // A section that only flies past during a jump is not loaded.
+    new IntersectionObserver(function (es) {
+      if (!es[es.length - 1].isIntersecting) leave();
+      else if (!settle && !on) settle = setTimeout(enter, 120);
+    }).observe(sec);
+  };
+})();

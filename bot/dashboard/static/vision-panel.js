@@ -25,7 +25,7 @@
     if ($('vsp-css')) return;
     const s = document.createElement('style');
     s.id = 'vsp-css';
-    s.textContent = `.vsp-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.vsp-tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+    s.textContent = `.vsp-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.vsp-tabs button.on{background:var(--accent-fill);color:#fff;border-color:var(--accent-fill)}
 .vsp-split{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px}@media (max-width:1000px){.vsp-split{grid-template-columns:1fr}}
 .vsp-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface);min-width:0;display:grid;gap:8px;align-content:start}
 .vsp-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.vsp-muted{color:var(--muted);font-size:12px}
@@ -33,7 +33,7 @@
 .vsp-drop{border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;cursor:pointer;color:var(--muted);font-size:12.5px}.vsp-drop.hot{border-color:var(--accent);color:var(--ink)}
 .vsp-table{width:100%;border-collapse:collapse;font-size:12.5px}.vsp-table td,.vsp-table th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .vsp-mono{font-family:var(--font-mono,monospace);font-size:12px;white-space:pre-wrap;word-break:break-word}
-.vsp-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}.vsp-chip.on{background:var(--good-soft);color:var(--good,#1f9d55)}
+.vsp-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}.vsp-chip.on{background:var(--good-soft);color:var(--good-ink)}
 #vsp-root input,#vsp-root select,#vsp-root textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;font-size:12.5px;max-width:100%}
 .vsp-swatch{display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid var(--line);vertical-align:middle;margin-right:4px}`;
     document.head.appendChild(s);
@@ -180,9 +180,7 @@ ${r ? `<p>Similarity <b>${r.similarity}</b> · ${(r.changed_share * 100).toFixed
 
   function init() {
     if (!$('vsp-root')) return;
-    const onHash = () => { if ((location.hash || '').replace('#', '') === 'vision') render(); };
-    window.addEventListener('hashchange', onHash);
-    onHash();
+    window.ABP.whenShown('vision', render);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

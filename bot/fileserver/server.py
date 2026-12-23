@@ -514,6 +514,9 @@ def _human(n: int) -> str:
 
 def main(argv=None) -> int:
     import uvicorn
+
+    from bot import accept_guard
+    accept_guard.install()
     ap = argparse.ArgumentParser(prog="python -m bot.fileserver.server", description="ABP File Server")
     ap.add_argument("--port", type=int, default=8790)
     ap.add_argument("--bind", default="0.0.0.0")

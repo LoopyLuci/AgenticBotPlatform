@@ -29,7 +29,9 @@ _TARGETS = ("urn:schemas-upnp-org:device:InternetGatewayDevice:2", "urn:schemas-
 _SERVICES = ("urn:schemas-upnp-org:service:WANIPConnection:2", "urn:schemas-upnp-org:service:WANIPConnection:1",
              "urn:schemas-upnp-org:service:WANPPPConnection:1")
 PREFIX = "ABP "
+_NO_ROUTER = "no router answered UPnP on this network (it may be switched off in the router's settings)"
 _found: dict = {}
+_silent = {"until": 0.0}        # no router answered: do not search again for each page that asks
 
 
 def _search(timeout: float) -> list[str]:
@@ -53,13 +55,17 @@ def _search(timeout: float) -> list[str]:
                 loc = m.group(1).decode(errors="replace")
                 if loc not in locations:
                     locations.append(loc)
+                    end = min(end, time.monotonic() + 0.5)        # one answered: others on this network follow at once
     return locations
 
 
 def discover(timeout: float = 3.0, refresh: bool = False) -> dict:
-    """The router's WAN connection service: {"control_url", "service", "location", "lan_ip"} (cached for 10 minutes)."""
+    """The router's WAN connection service: {"control_url", "service", "location", "lan_ip"} (cached for 10 minutes; that
+    none answered is remembered for two)."""
     if _found and not refresh and time.monotonic() - _found.get("at", 0) < 600:
         return _found
+    if not refresh and time.monotonic() < _silent["until"]:
+        raise HostingError(_NO_ROUTER)
     for loc in _search(timeout):
         try:
             xml = httpx.get(loc, timeout=5.0).text
@@ -73,12 +79,14 @@ def discover(timeout: float = 3.0, refresh: bool = False) -> dict:
             if stype in _SERVICES:
                 ctl = svc.findtext("d:controlURL", default="", namespaces=ns)
                 from bot.hosting.netinfo import lan_ip
+                _silent["until"] = 0.0
                 _found.clear()
                 _found.update(control_url=urljoin(base, ctl), service=stype, location=loc, lan_ip=lan_ip(), at=time.monotonic(),
                               model=root.findtext(".//d:modelName", default="", namespaces=ns),
                               maker=root.findtext(".//d:manufacturer", default="", namespaces=ns))
                 return _found
-    raise HostingError("no router answered UPnP on this network (it may be switched off in the router's settings)")
+    _silent["until"] = time.monotonic() + 120
+    raise HostingError(_NO_ROUTER)
 
 
 def _soap(action: str, args: dict, gw: Optional[dict] = None) -> dict:

@@ -36,7 +36,7 @@
 .hw-card h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .hw-muted{color:var(--muted);font-size:12px}.hw-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
 .hw-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.hw-chip.ok{background:var(--good-soft);color:var(--good,#1f9d55)}.hw-chip.caution{background:var(--warning-soft);color:#8a5c00}
+.hw-chip.ok{background:var(--good-soft);color:var(--good-ink)}.hw-chip.caution{background:var(--warning-soft);color:var(--warning-ink)}
 .hw-chip.pause{background:var(--danger-soft,#fde8e8);color:var(--danger,#c0392b)}
 .hw-table{width:100%;border-collapse:collapse;font-size:12.5px}.hw-table th{text-align:left;color:var(--muted);font-weight:600;padding:5px;border-bottom:1px solid var(--line)}
 .hw-table td{padding:5px;border-bottom:1px solid var(--line);vertical-align:top}.hw-scroll{overflow:auto;max-width:100%}
@@ -66,8 +66,8 @@
 
   function settingsForm(cfg) {
     const sw = Object.entries(SWITCHES).map(([k, label]) => `<label class="hw-row"><input type="checkbox" data-hw-set="${k}" ${cfg[k] ? 'checked' : ''}> ${E(label)}</label>`).join('');
-    const kinds = Object.entries(KINDS).map(([k, label]) => `<tr><td>${E(label)}</td><td><input type="checkbox" data-hw-gov="${k}" ${(cfg.govern || {})[k] ? 'checked' : ''}></td>
-<td><input type="number" min="0" step="1" data-hw-cap="${k}" value="${E((cfg.caps || {})[k])}"></td></tr>`).join('');
+    const kinds = Object.entries(KINDS).map(([k, label]) => `<tr><td>${E(label)}</td><td><input type="checkbox" aria-label="Govern ${E(label)}" data-hw-gov="${k}" ${(cfg.govern || {})[k] ? 'checked' : ''}></td>
+<td><input type="number" min="0" step="1" aria-label="Most at once: ${E(label)}" data-hw-cap="${k}" value="${E((cfg.caps || {})[k])}"></td></tr>`).join('');
     const nums = Object.entries(NUMBERS).map(([k, label]) => `<label class="hw-row" style="justify-content:space-between">${E(label)} <input type="number" min="0" step="any" data-hw-num="${k}" value="${E(cfg[k])}"></label>`).join('');
     return `<div class="hw-grid"><div class="hw-card"><h4>Switches</h4>${sw}</div>
 <div class="hw-card"><h4>Governed work</h4><table class="hw-table"><tr><th>Kind</th><th>Governed</th><th>Cap</th></tr>${kinds}</table></div>

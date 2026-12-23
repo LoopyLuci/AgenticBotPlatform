@@ -447,7 +447,8 @@ async def _fetch_custom_models(name: str, entry: dict, provider_registry, warn: 
         # spam the log/Activity tab forever. See live_custom_models()'s
         # own backoff logic for what decides `warn`.
         level = logging.WARNING if warn else logging.DEBUG
-        logger.log(level, "live_custom_models: fetch failed for provider %r: %s", name, exc)
+        # a timeout has no text of its own, so the kind of error is part of the line
+        logger.log(level, "live_custom_models: fetch failed for provider %r: %s", name, f"{type(exc).__name__}: {exc}".rstrip(": "))
         return None
 
 

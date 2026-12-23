@@ -54,7 +54,7 @@
 .rt-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--ink-soft);margin:6px 0}.rt-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .rt-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
 .rt-chip.ok{background:var(--good-soft);color:var(--rt-ok)}.rt-chip.failed{background:var(--critical-soft);color:var(--rt-bad)}.rt-chip.pending{background:var(--surface-3)}
-.rt-chip.explore{background:var(--accent-soft);color:var(--accent-ink)}.rt-chip.rest{background:var(--warning-soft);color:#8a5c00}
+.rt-chip.explore{background:var(--accent-soft);color:var(--accent-ink)}.rt-chip.rest{background:var(--warning-soft);color:var(--warning-ink)}
 .rt-split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px}@media (max-width:1100px){.rt-split{grid-template-columns:1fr}}
 .rt-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.rt-filters select,.rt-filters input,.rt-form input,.rt-form select,.rt-form textarea,.rt-pol input,.rt-pol select,.rt-pol textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;font-size:12.5px;max-width:100%}
 .rt-form{display:grid;gap:8px}.rt-form label{display:grid;gap:3px;font-size:12px;color:var(--ink-soft)}

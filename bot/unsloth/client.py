@@ -20,6 +20,8 @@ from urllib.parse import quote, urlparse
 
 import httpx
 
+from bot.probecache import probe_timeout
+
 SERVICE = "Unsloth UI Backend"
 DEFAULT_URL = "http://127.0.0.1:8888"
 READ_METHODS = ("GET", "HEAD")
@@ -55,7 +57,7 @@ def _root_of(url: str) -> str:
 
 def _health(root: str, timeout: float = 3.0) -> Optional[dict]:
     try:
-        r = httpx.get(root + "/api/health", timeout=timeout)
+        r = httpx.get(root + "/api/health", timeout=probe_timeout(root, timeout))
         data = r.json() if r.status_code == 200 else None
         return data if isinstance(data, dict) and data.get("service") == SERVICE else None
     except (httpx.HTTPError, ValueError):

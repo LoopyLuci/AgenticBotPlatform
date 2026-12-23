@@ -326,8 +326,7 @@ def _defaults() -> tuple[Path, Path, Optional[Path], list[tuple[str, Path]]]:
     from bot.context_vault import settings as cv
 
     project = Path(envfile.PROJECT_ROOT)
-    home = getattr(envfile, "ABP_HOME_ACTIVE", None)
-    data = Path(home) if home else project / "data"
+    data = envfile.data_dir()
     private = os.environ.get("ABP_PRIVATE_DIR", "").strip()
     tiers = []
     for i, tier in enumerate(cv.load()["tiers"]):

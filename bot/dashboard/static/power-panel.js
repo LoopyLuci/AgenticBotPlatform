@@ -22,7 +22,6 @@
   const send = (method, path, body) => api(path, { method, body: JSON.stringify(body || {}) });
   const AREAS = { 'vm-harness': 'VM-Harness (virtual machines, containers, its window)', 'hermes-manager': 'Hermes Manager', transferdaemon: 'TransferDaemon (messages, files, its window, relays)', power: 'Power (keep awake, wake others)', modules: 'Modules (install, update, build and drive every module)' };
   let peers = [];
-  let timer = null;
 
   function css() {
     if ($('pw-css')) return;
@@ -32,9 +31,9 @@
 .pw-card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--surface);min-width:0}
 .pw-card h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .pw-muted{color:var(--muted);font-size:12px}.pw-mono{font-family:var(--font-mono,monospace);font-size:12px;word-break:break-all}
-.pw-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
+.pw-row select,.pw-row input{max-width:100%}.pw-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
 .pw-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.pw-chip.on{background:var(--good-soft);color:var(--good,#1f9d55)}.pw-chip.warn{background:var(--warning-soft);color:#8a5c00}
+.pw-chip.on{background:var(--good-soft);color:var(--good-ink)}.pw-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}
 .pw-table{width:100%;border-collapse:collapse;font-size:12.5px}.pw-table th{text-align:left;color:var(--muted);font-weight:600;padding:5px;border-bottom:1px solid var(--line)}
 .pw-table td{padding:5px;border-bottom:1px solid var(--line);vertical-align:top}.pw-scroll{overflow:auto;max-width:100%}
 #pw-root input,#pw-root select{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;font-size:12.5px;max-width:100%}
@@ -66,28 +65,28 @@
 <div class="pw-card"><h4>Staying awake: ${where}</h4>
   <div class="pw-row">${st.awake_requested ? '<span class="pw-chip on">kept awake</span>' : '<span class="pw-chip">may sleep</span>'}${st.display_on ? ' <span class="pw-chip">display on</span>' : ''}</div>
   ${st.reasons.length ? `<ul>${st.reasons.map((r) => `<li>${E(r)}</li>`).join('')}</ul>` : '<p class="pw-muted">Nothing needs it right now, so it can sleep normally.</p>'}
-  ${st.holds.length ? `<table class="pw-table"><tr><th>Hold</th><th>Asked by</th><th></th><th></th></tr>${st.holds.map((h) => `<tr><td>${E(h.reason)}</td><td>${E(h.by || '')}</td><td class="pw-muted">${until(h)}</td><td><button class="ghost" data-release="${E(h.key)}">Release</button></td></tr>`).join('')}</table>` : ''}
+  ${st.holds.length ? `<table class="pw-table"><tr><th>Hold</th><th>Asked by</th><th></th><th></th></tr>${st.holds.map((h) => `<tr><td>${E(h.reason)}</td><td>${E(h.by || '')}</td><td class="pw-muted">${until(h)}</td><td><button class="btn ghost" data-release="${E(h.key)}">Release</button></td></tr>`).join('')}</table>` : ''}
   <div class="pw-row"><label class="pw-muted">Keep awake for <input id="pw-min" type="number" min="0" value="60" style="width:70px"> min (0 = until released)</label></div>
-  <div class="pw-row"><input id="pw-reason" placeholder="why (shown to anyone looking)" style="flex:1"><button class="primary" id="pw-hold">Keep awake</button></div>
+  <div class="pw-row"><input id="pw-reason" placeholder="why (shown to anyone looking)" style="flex:1"><button class="btn primary" id="pw-hold">Keep awake</button></div>
 </div>
 <div class="pw-card"><h4>Settings: ${where}</h4>
   <div class="pw-row"><label class="pw-muted">Mode <select id="pw-mode">${[['while_busy', 'While in use (agent turns, jobs, a linked server using it)'], ['always', 'Always stay awake'], ['off', 'Never (the OS decides)']].map(([v, t]) => `<option value="${v}" ${st.keep_awake === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
   <div class="pw-row"><label class="pw-muted">Stay awake <input id="pw-idle" type="number" min="0" step="1" value="${E(st.idle_minutes)}" style="width:70px"> min after the last use</label></div>
   <div class="pw-row"><label><input type="checkbox" id="pw-display" ${st.keep_display_on ? 'checked' : ''}> Keep the display on too</label></div>
   <div class="pw-row"><label><input type="checkbox" id="pw-auto" ${st.auto_wake ? 'checked' : ''}> Wake a linked server automatically when it does not answer</label></div>
-  <div class="pw-row"><button class="primary" id="pw-save">Save</button></div>
+  <div class="pw-row"><button class="btn primary" id="pw-save">Save</button></div>
 </div>
 <div class="pw-card"><h4>Wake a machine</h4>
-  ${targets.length ? `<table class="pw-table"><tr><th>Machine</th><th>Card</th><th></th></tr>${targets.map(([n, t]) => `<tr><td>${E(n)}<div class="pw-muted">${E(t.hostname || '')} ${E(t.ip || '')}</div></td><td class="pw-mono">${E(t.mac)}<div class="pw-muted">${E(t.broadcast || '')}</div></td><td><div class="pw-row"><button class="primary" data-wake="${E(n)}">Wake</button><select data-via="${E(n)}" title="send the packet from a machine on its network"><option value="">from here</option>${peerOptions('')}</select></div></td></tr>`).join('')}</table>` : '<p class="pw-muted">No machines learned yet.</p>'}
-  ${peers.length ? `<div class="pw-row"><span class="pw-muted">Learn a linked server's network card:</span>${peers.map((p) => `<button class="ghost" data-learn="${E(p.name)}">${E(p.name)}</button>`).join('')}</div>` : ''}
-  <div class="pw-row"><input id="pw-mac" placeholder="MAC (AA:BB:CC:DD:EE:FF)" style="width:170px"><input id="pw-bcast" placeholder="broadcast (optional)" style="width:140px"><button class="ghost" id="pw-wake-mac">Wake</button></div>
+  ${targets.length ? `<table class="pw-table"><tr><th>Machine</th><th>Card</th><th></th></tr>${targets.map(([n, t]) => `<tr><td>${E(n)}<div class="pw-muted">${E(t.hostname || '')} ${E(t.ip || '')}</div></td><td class="pw-mono">${E(t.mac)}<div class="pw-muted">${E(t.broadcast || '')}</div></td><td><div class="pw-row"><button class="btn primary" data-wake="${E(n)}">Wake</button><select data-via="${E(n)}" title="send the packet from a machine on its network"><option value="">from here</option>${peerOptions('')}</select></div></td></tr>`).join('')}</table>` : '<p class="pw-muted">No machines learned yet.</p>'}
+  ${peers.length ? `<div class="pw-row"><span class="pw-muted">Learn a linked server's network card:</span>${peers.map((p) => `<button class="btn ghost" data-learn="${E(p.name)}">${E(p.name)}</button>`).join('')}</div>` : ''}
+  <div class="pw-row"><input id="pw-mac" placeholder="MAC (AA:BB:CC:DD:EE:FF)" style="width:170px"><input id="pw-bcast" placeholder="broadcast (optional)" style="width:140px"><button class="btn ghost" id="pw-wake-mac">Wake</button></div>
   <p class="pw-muted">A sleeping machine wakes only if its network card and firmware allow Wake-on-LAN, and the packet must be sent on its own network: for a machine on another subnet, send it from a linked server on that network.</p>
 </div>
 <div class="pw-card"><h4>Network cards: ${where}</h4>${info ? `<div class="pw-scroll"><table class="pw-table"><tr><th>Card</th><th>MAC</th><th>Address</th><th>Wake</th></tr>${info.cards.map((c) => `<tr><td>${E(c.name)}${c.physical ? '' : ' <span class="pw-chip">virtual</span>'}</td><td class="pw-mono">${E(c.mac)}</td><td class="pw-mono">${E(c.ip)}</td><td>${c.wake_on_magic_packet == null ? '<span class="pw-muted">?</span>' : /enabled/i.test(c.wake_on_magic_packet) ? '<span class="pw-chip on">enabled</span>' : `<span class="pw-chip warn">${E(c.wake_on_magic_packet)}</span>`}</td></tr>`).join('')}</table></div><p class="pw-muted">To be woken, a card's Wake on Magic Packet must be enabled (Device Manager → the card → Power Management and Advanced), and Wake-on-LAN on in the firmware.</p>` : '<p class="pw-muted">Not available.</p>'}</div>
 ${control ? `<div class="pw-card"><h4>What linked servers may control here</h4>
   ${control.areas.map((a) => `<div class="pw-row"><label><input type="checkbox" data-area="${E(a)}" ${control.allowed.includes(a) ? 'checked' : ''}> ${E(AREAS[a] || a)}</label></div>`).join('')}
   <p class="pw-muted">A linked server can always see this machine's overview and start or stop its bots. These let it do more, through its own ABP. Only this machine can change this.</p>
-  <div class="pw-row"><button class="primary" id="pw-control">Save</button></div></div>` : ''}
+  <div class="pw-row"><button class="btn primary" id="pw-control">Save</button></div></div>` : ''}
 </div>`;
     wireHead(root);
     const act = async (fn, ok) => { try { await fn(); if (ok) toast(ok, 'success'); render(); } catch (e) { toast(errText(e), 'error'); } };
@@ -115,12 +114,7 @@ ${control ? `<div class="pw-card"><h4>What linked servers may control here</h4>
   function init() {
     const root = $('pw-root');
     if (!root) return;
-    const onHash = () => {
-      clearInterval(timer); timer = null;
-      if ((location.hash || '').replace('#', '') === 'power') { render(); timer = setInterval(() => { if (!document.hidden && !root.contains(document.activeElement)) render(); }, 30000); }
-    };
-    window.addEventListener('hashchange', onHash);
-    onHash();
+    window.ABP.whenShown('power', () => render(), { every: 30000 });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

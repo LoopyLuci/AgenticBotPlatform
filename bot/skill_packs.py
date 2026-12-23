@@ -96,8 +96,7 @@ def user_root() -> Optional[Path]:
     try:
         from bot import envfile
 
-        home = getattr(envfile, "ABP_HOME_ACTIVE", None)
-        return (Path(home) if home else Path(envfile.PROJECT_ROOT) / "data") / "skill_packs"
+        return envfile.data_dir() / "skill_packs"
     except Exception:  # noqa: BLE001
         return None
 

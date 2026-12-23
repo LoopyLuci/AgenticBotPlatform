@@ -59,6 +59,8 @@ def register(app: FastAPI, read_auth: Callable, write_auth: Callable) -> None:
             status = exc.status if 400 <= (exc.status or 0) < 500 else (
                 503 if exc.code in ("unavailable", "not_installed") else 502)
             raise HTTPException(status_code=status, detail={"error": str(exc), "code": exc.code}) from exc
+        except registry.UnknownModule as exc:
+            raise HTTPException(status_code=404, detail={"error": str(exc.args[0]), "code": "unknown_module"}) from exc
 
     def audit(mid: str, action: str, detail: str = "") -> None:
         db.log_audit(actor="dashboard", action=f"module_{action}", detail=f"{mid} {detail}"[:500])

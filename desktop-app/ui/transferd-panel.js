@@ -40,7 +40,7 @@
 .tdp-muted{color:var(--muted);font-size:12px}.tdp-mono{font-family:var(--font-mono,monospace);font-size:12px;word-break:break-all}
 .tdp-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .tdp-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.tdp-chip.on{background:var(--good-soft);color:var(--good,#1f9d55)}.tdp-chip.warn{background:var(--warning-soft);color:#8a5c00}.tdp-chip.bad{background:var(--danger-soft,#fde8e8);color:var(--danger,#c0392b)}
+.tdp-chip.on{background:var(--good-soft);color:var(--good-ink)}.tdp-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}.tdp-chip.bad{background:var(--danger-soft,#fde8e8);color:var(--danger,#c0392b)}
 .tdp-pre{white-space:pre-wrap;max-height:50vh;overflow:auto;background:var(--surface-2);border-radius:6px;padding:8px;font-family:var(--font-mono,monospace);font-size:11.5px}
 .tdp-term{white-space:pre;overflow:auto;background:#0b0e14;color:#d6deeb;border-radius:8px;padding:10px;font-family:var(--font-mono,monospace);font-size:12px;line-height:1.25;max-height:70vh}
 .tdp-form{display:grid;gap:8px}.tdp-form label{display:grid;gap:3px;font-size:12px;color:var(--ink-soft)}.tdp-form label.chk{display:flex;gap:6px;align-items:center}
@@ -53,7 +53,7 @@
 .tdp-scroll{overflow:auto;max-height:60vh}
 .tdp-msgs{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto;padding:4px}
 .tdp-msg{max-width:78%;padding:6px 10px;border-radius:12px;background:var(--surface-2);font-size:13px;word-break:break-word}
-.tdp-msg.out{align-self:flex-end;background:var(--accent);color:#fff}.tdp-msg .tdp-muted{font-size:10.5px}.tdp-msg.out .tdp-muted{color:rgba(255,255,255,.8)}
+.tdp-msg.out{align-self:flex-end;background:var(--accent-fill);color:#fff}.tdp-msg .tdp-muted{font-size:10.5px}.tdp-msg.out .tdp-muted{color:rgba(255,255,255,.8)}
 .tdp-bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}.tdp-bar>i{display:block;height:100%;background:var(--accent)}`;
     document.head.appendChild(s);
   }
@@ -329,9 +329,7 @@ ${r.dht_bootstrap ? `<div class="tdp-muted">DHT bootstrap: ${E(r.dht_bootstrap)}
   function init() {
     const root = $('tdp-root');
     if (!root) return;
-    const onHash = () => { if ((location.hash || '').replace('#', '') === 'transferdaemon') render(); else stopLive(); };
-    window.addEventListener('hashchange', onHash);
-    onHash();
+    window.ABP.whenShown('transferdaemon', () => render(), { stop: stopLive });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

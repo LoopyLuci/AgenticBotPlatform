@@ -11,6 +11,7 @@ from __future__ import annotations
 import atexit
 import os
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -32,7 +33,16 @@ os.environ.pop("ABP_PRIVATE_DIR", None)
 # unconditionally (not setdefault): a worker inherits the controller's
 # environment and must still get its own directory.
 _STATE = Path(tempfile.mkdtemp(prefix="abp-pytest-"))
-atexit.register(shutil.rmtree, _STATE, ignore_errors=True)
+
+
+def _drop_state() -> None:
+    db = sys.modules.get("bot.db")
+    if db is not None:
+        db.close_conn()           # Windows will not delete a folder that holds an open database
+    shutil.rmtree(_STATE, ignore_errors=True)
+
+
+atexit.register(_drop_state)
 os.environ["AGENTICBOTPLATFORM_SUPPORT_BOT_MODEL_PATH"] = str(_STATE / "support_bot_model.json")
 # Same rationale, for bot/support_bot/module_manifest.py's per-Knowledge-
 # Module persisted models and manifest — see that module's own comment.

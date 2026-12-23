@@ -24,6 +24,8 @@ from typing import Any, Optional
 
 import httpx
 
+from bot.probecache import probe_timeout
+
 MODULE_ID = "modelmistress"
 PROVIDER = "modelmistress"
 
@@ -73,7 +75,7 @@ def prefer_enabled() -> bool:
 
 def _health(url: str, timeout: float = 2.0) -> Optional[dict]:
     try:
-        r = httpx.get(url + "/v1/health", timeout=timeout)
+        r = httpx.get(url + "/v1/health", timeout=probe_timeout(url, timeout))
         data = r.json() if r.status_code == 200 and r.content else None
         return data if isinstance(data, dict) else None
     except (httpx.HTTPError, ValueError):

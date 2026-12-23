@@ -206,13 +206,13 @@
 .sc-row .sc-id{color:var(--muted);font-family:var(--font-mono,monospace);font-size:11px}
 .sc-row button{background:none;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:2px 8px;font:inherit;font-size:11.5px;cursor:pointer}
 .sc-row button:hover{border-color:var(--accent)}
-.sc-row button.recording{border-color:var(--critical);color:var(--critical)}
+.sc-row button.recording{border-color:var(--critical);color:var(--critical-ink)}
 .sc-note{padding:8px 16px;color:var(--muted);font-size:11.5px}
-.sc-warn{color:var(--critical)}
+.sc-warn{color:var(--critical-ink)}
 .sc-foot{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--line)}
 .sc-foot .spacer{flex:1}
 .sc-btn{background:var(--surface-2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer}
-.sc-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.sc-btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff}
 .sc-btn:disabled{opacity:.5;cursor:not-allowed}
 #sc-menu{position:fixed;z-index:8100;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.3);padding:4px;min-width:190px}
 #sc-menu[hidden]{display:none}
@@ -589,7 +589,7 @@ const run = (action, target) => {
     { sel: '#mdp-root .mdp-card', items: ['module.act', 'module.open', 'modules.refresh'] },
     { sel: '#diag-cells-tbody tr', items: ['process.kill', 'processes.open'] },
     { sel: '#log-lines', items: ['logs.copyLine', 'logs.copyAll'] },
-    { sel: '#rt-root tbody tr', items: ['routine.run', 'routine.refresh'] },
+    { sel: '#rtn-root tbody tr', items: ['routine.run', 'routine.refresh'] },
     { sel: '#sessions-list .session-row', items: ['sessions.export'] },
     { sel: '#activity-list .activity-row', items: ['activity.copy', 'activity.clear'] },
     { sel: '#kanban-columns .card', items: ['kanban.card.copy', 'kanban.card.delete', 'kanban.refresh'] },

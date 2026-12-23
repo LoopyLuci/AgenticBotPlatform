@@ -32,7 +32,7 @@
 .clp-muted{color:var(--muted);font-size:12px}.clp-mono{font-family:var(--font-mono,monospace);font-size:12px;word-break:break-all}
 .clp-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .clp-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.clp-chip.on{background:var(--good-soft);color:var(--good,#1f9d55)}.clp-chip.warn{background:var(--warning-soft);color:#8a5c00}.clp-chip.bad{background:var(--danger-soft,#fde8e8);color:var(--danger,#c0392b)}
+.clp-chip.on{background:var(--good-soft);color:var(--good-ink)}.clp-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}.clp-chip.bad{background:var(--danger-soft,#fde8e8);color:var(--danger,#c0392b)}
 .clp-bar{display:grid;grid-template-columns:52px 1fr auto;gap:6px;align-items:center;font-size:11.5px}.clp-bar>div{height:7px;border-radius:4px;background:var(--surface-2);overflow:hidden}.clp-bar i{display:block;height:100%;background:var(--accent)}.clp-bar i.hot{background:#d9822b}
 .clp-pre{white-space:pre-wrap;max-height:45vh;overflow:auto;background:var(--surface-2);border-radius:6px;padding:8px;font-family:var(--font-mono,monospace);font-size:11.5px}
 .clp-form{display:grid;gap:8px}.clp-form label{display:grid;gap:3px;font-size:12px;color:var(--ink-soft)}.clp-form label.chk{display:flex;gap:6px;align-items:center}
@@ -194,14 +194,12 @@ ${(run.files || []).length ? `<h4>Files</h4>${run.files.map((f) => p.peer ? `<di
       await jobDetail();
     } catch (e) { root.innerHTML = `<p class="cardnote">${E(errText(e))}</p>`; }
     clearTimeout(st.timer);
-    if ((location.hash || '').replace('#', '') === 'cluster') st.timer = setTimeout(() => { if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest('#clp-root form, #clp-offer, #clp-submit')) render(); else st.timer = setTimeout(() => render(), 5000); }, 5000);
+    if (window.ABP.isShown('cluster')) st.timer = setTimeout(() => { if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest('#clp-root form, #clp-offer, #clp-submit')) render(); else st.timer = setTimeout(() => render(), 5000); }, 5000);
   }
 
   function init() {
     if (!$('clp-root')) return;
-    const onHash = () => { if ((location.hash || '').replace('#', '') === 'cluster') render(); else clearTimeout(st.timer); };
-    window.addEventListener('hashchange', onHash);
-    onHash();
+    window.ABP.whenShown('cluster', () => render(), { stop: () => clearTimeout(st.timer) });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

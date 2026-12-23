@@ -493,3 +493,16 @@ def test_the_edge_in_process_for_every_route(hosting, tmp_path):
         loop.call_soon_threadsafe(task.cancel)
         th.join(10)
         loop.close()
+
+
+def test_a_router_that_did_not_answer_is_not_searched_for_again_at_once(monkeypatch):
+    from bot.hosting import upnp
+
+    searches = []
+    monkeypatch.setattr(upnp, "_found", {})
+    monkeypatch.setattr(upnp, "_silent", {"until": 0.0})
+    monkeypatch.setattr(upnp, "_search", lambda timeout: searches.append(timeout) or [])
+    for kwargs in ({}, {}, {"refresh": True}):
+        with pytest.raises(upnp.HostingError, match="no router answered"):
+            upnp.discover(**kwargs)
+    assert len(searches) == 2        # the second call used what the first learned; refresh asked again

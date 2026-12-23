@@ -36,9 +36,9 @@
 .tr-table td.n{text-align:right;font-variant-numeric:tabular-nums}
 .tr-table tr.go{cursor:pointer}
 .tr-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.tr-chip.bad{background:var(--critical-soft);color:var(--critical)}
-.tr-chip.run{background:var(--surface-2);color:var(--warning)}
-.tr-link{background:none;border:0;padding:0;color:var(--accent,#4a7);cursor:pointer;font:inherit;text-decoration:underline}
+.tr-chip.bad{background:var(--critical-soft);color:var(--critical-ink)}
+.tr-chip.run{background:var(--surface-2);color:var(--warning-ink)}
+.tr-link{background:none;border:0;padding:0;color:var(--accent-text);cursor:pointer;font:inherit;text-decoration:underline}
 .tr-tot{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .tr-tot div{background:var(--surface-2);border-radius:8px;padding:6px 10px;min-width:90px}
 .tr-tot b{display:block;font-size:15px}

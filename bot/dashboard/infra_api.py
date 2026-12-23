@@ -11,6 +11,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Request, WebSocket, W
 from fastapi.responses import JSONResponse, Response
 
 from bot import db, docker_mgr as dk, terminal_broker as tb, vm_mgr as vm
+from bot.runtime.asgi import HttpGate
 
 # Routes that can be pointed at a linked server with ?host=<peer id>.
 HOSTED_PREFIXES = ("/api/docker", "/api/vms", "/api/tailscale", "/api/infra/rules", "/api/terminals")
@@ -57,12 +58,11 @@ def register(app: FastAPI, auth: Callable, ws_token_ok: Callable[[Optional[str]]
 
 
     # ---- multi-host: ?host=<linked server id> sends any infra request to that server instead of this one.
-    @app.middleware("http")
-    async def route_to_host(request: Request, call_next):
+    async def route_to_host(request: Request):
         host = request.query_params.get("host")
         path = request.url.path
         if not host or host == "local" or not path.startswith(HOSTED_PREFIXES):
-            return await call_next(request)
+            return None
         # Only the desktop token may fan out to other machines; a linked peer can never be used as a relay.
         if not desktop_token_ok(request.headers.get("x-dashboard-token")):
             return JSONResponse({"detail": "invalid dashboard token"}, status_code=401)
@@ -90,6 +90,8 @@ def register(app: FastAPI, auth: Callable, ws_token_ok: Callable[[Optional[str]]
             db.log_audit(actor="dashboard", action="infra_remote_call",
                          detail=f"{peer['name']}: {request.method} {path}"[:300])
         return Response(up.content, status_code=up.status_code, media_type=up.headers.get("content-type"))
+
+    app.add_middleware(HttpGate, check=route_to_host)
 
     @app.get("/api/infra/hosts", dependencies=[Depends(auth)])
     async def infra_hosts():

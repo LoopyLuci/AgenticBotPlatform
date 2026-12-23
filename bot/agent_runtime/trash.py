@@ -36,8 +36,7 @@ class TrashError(Exception):
 def trash_root() -> Path:
     from bot import envfile
 
-    home = getattr(envfile, "ABP_HOME_ACTIVE", None)
-    return (Path(home) if home else Path(envfile.PROJECT_ROOT) / "data") / "trash"
+    return envfile.data_dir() / "trash"
 
 
 def _sha256(path: Path) -> str:

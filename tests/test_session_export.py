@@ -112,3 +112,11 @@ def test_the_export_route_needs_the_dashboard_token_and_returns_text(client):
     assert client.get("/api/agent/sessions/missing/export", headers=H).status_code == 404
     assert client.get("/api/agent/sessions/sess3/export?format=html", headers=H).status_code == 422
     assert client.get("/api/agent/sessions/desktop:abc/def/export", headers=H).status_code == 404       # a key containing slashes routes
+
+
+def test_the_bulk_export_is_not_taken_for_a_session_and_a_bad_id_is_not_found(client, temp_db):
+    r = client.get("/api/sessions/export", headers=H)
+    assert r.status_code == 200 and "sessions" in r.json() and "attachment" in r.headers["content-disposition"]
+    for path in ("/api/sessions/nope", "/api/sessions/legacy-nope", "/api/sessions/nope/export"):
+        assert client.get(path, headers=H).status_code == 404, path
+    assert client.delete("/api/sessions/nope", headers=H).status_code == 404

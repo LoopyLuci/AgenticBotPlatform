@@ -24,7 +24,7 @@ section#local-chat { max-width: none; content-visibility: visible; padding-top: 
 .lc-chip { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: var(--surface-3); color: var(--ink-soft); white-space: nowrap; }
 .lc-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
 .lc-seg button { background: none; border: 0; padding: 5px 10px; color: var(--ink-soft); cursor: pointer; font: inherit; font-size: 12.5px; }
-.lc-seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.lc-seg button.on { background: var(--accent-fill); color: #fff; font-weight: 700; }
 .lc-sel { padding: 5px 6px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 12.5px; }
 .lc-ws { width: 210px; }
 .lc-icon { background: none; border: 0; color: var(--ink-soft); cursor: pointer; padding: 4px 7px; border-radius: 6px; font-size: 14px; }
@@ -39,7 +39,7 @@ section#local-chat { max-width: none; content-visibility: visible; padding-top: 
 .lc-msg { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); max-width: 920px; }
 .lc-msg.lc-user { background: var(--bubble-out, var(--accent-soft)); color: var(--bubble-out-ink, var(--ink)); margin-left: auto; max-width: 760px; }
 .lc-msg.lc-system { background: none; border: 1px dashed var(--line); color: var(--muted); font-size: 12.5px; }
-.lc-msg.lc-error { background: var(--critical-soft); color: var(--critical); }
+.lc-msg.lc-error { background: var(--critical-soft); color: var(--critical-ink); }
 .lc-msg-head { display: flex; gap: 8px; align-items: baseline; font-size: 11.5px; margin-bottom: 2px; }
 .lc-who { font-weight: 700; }
 .lc-meta { color: var(--muted); }
@@ -58,7 +58,7 @@ section#local-chat { max-width: none; content-visibility: visible; padding-top: 
 .lc-approval { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--warning); background: var(--warning-soft, var(--surface-2)); }
 .lc-tools { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
 .lc-tool { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--surface-3); color: var(--ink-soft); }
-.lc-tool-running { color: var(--warning); }
+.lc-tool-running { color: var(--warning-ink); }
 .lc-composer { position: relative; border-top: 1px solid var(--line); padding: 8px; }
 .lc-input { width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px; max-height: 40vh; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13.5px; }
 .lc-compose-bar { display: flex; gap: 6px; align-items: center; justify-content: flex-end; margin-top: 6px; }
@@ -75,13 +75,13 @@ section#local-chat { max-width: none; content-visibility: visible; padding-top: 
 .lc-kv b { font-weight: 600; overflow-wrap: anywhere; }
 .lc-good { margin: 2px 0 6px; padding-left: 18px; font-size: 12px; }
 .lc-src { display: inline-block; padding: 0 6px; border-radius: 999px; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; background: var(--surface-3); color: var(--muted); vertical-align: 1px; }
-.lc-src-measured { background: var(--good-soft); color: var(--good); }
-.lc-src-planned { background: var(--accent-soft); color: var(--accent); }
-.lc-src-estimated, .lc-src-rough_estimate { background: var(--warning-soft, var(--surface-3)); color: var(--warning); }
+.lc-src-measured { background: var(--good-soft); color: var(--good-ink); }
+.lc-src-planned { background: var(--accent-soft); color: var(--accent-text); }
+.lc-src-estimated, .lc-src-rough_estimate { background: var(--warning-soft, var(--surface-3)); color: var(--warning-ink); }
 .lc-note { color: var(--muted); font-size: 12px; }
 .lc-pad { padding: 8px; }
-.lc-warn { color: var(--warning); font-size: 12px; margin: 3px 0; }
-.lc-warn a, .lc-note a, .lc-msg-body a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }   /* not the browser's default blue on a dark theme */
+.lc-warn { color: var(--warning-ink); font-size: 12px; margin: 3px 0; }
+.lc-warn a, .lc-note a, .lc-msg-body a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }   /* not the browser's default blue on a dark theme */
 .lc-dim { opacity: .65; }
 .lc-empty { max-width: 620px; margin: 40px auto; text-align: center; }
 .lc-empty h3 { margin: 0 0 8px; font-size: 20px; }
@@ -108,7 +108,7 @@ section#local-chat { max-width: none; content-visibility: visible; padding-top: 
 .lc-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--ink); padding: 6px 10px; border-radius: 5px; cursor: pointer; font: inherit; font-size: 12.5px; }
 .lc-menu button:hover, .lc-menu button:focus { background: var(--surface-2); }
 .lc-filters { display: flex; flex-wrap: wrap; gap: 4px; }
-.lc-filters .lc-sel { flex: 1; min-width: 0; font-size: 11.5px; padding: 3px 4px; }
+.lc-filters .lc-sel { flex: 1 1 96px; min-width: 0; font-size: 11.5px; padding: 3px 4px; }
 .lc-sec { margin: 2px 0 6px; }
 .lc-sec-head { display: flex; align-items: center; }
 .lc-sec-btn { flex: 1; text-align: left; background: none; border: 0; color: var(--ink-soft); font: inherit; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 4px 4px; cursor: pointer; }
@@ -133,13 +133,13 @@ section#local-chat { max-width: none; content-visibility: visible; padding-top: 
 .lc-modal { width: min(920px, 94vw); }
 .lc-modal-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 10px; border-top: 1px solid var(--line); }
 .lc-diffview { max-height: 60vh; white-space: pre; }
-.lc-add { color: var(--good); }
-.lc-del { color: var(--critical); }
-.lc-hunk { color: var(--accent); }
+.lc-add { color: var(--good-ink); }
+.lc-del { color: var(--critical-ink); }
+.lc-hunk { color: var(--accent-text); }
 .lc-meter { height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin: 2px 0 6px; }
 .lc-meter span { display: block; height: 100%; background: var(--accent); }
 .lc-meter span.lc-meter-hot { background: var(--warning); }
-.lc-cloud { background: var(--accent-soft); color: var(--accent); }
+.lc-cloud { background: var(--accent-soft); color: var(--accent-text); }
 .lc-digest { max-height: 180px; white-space: pre-wrap; font-size: 11px; }
 .lc-divider { margin: 10px 0 14px; text-align: center; font-size: 11.5px; color: var(--muted); }
 .lc-divider > span { display: inline-block; padding: 2px 12px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }

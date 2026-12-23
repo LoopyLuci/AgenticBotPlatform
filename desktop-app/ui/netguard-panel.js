@@ -14,8 +14,6 @@
   const send = (method, path, body) => api(path, { method, body: JSON.stringify(body || {}) });
   const when = (t) => (t ? new Date(t * 1000).toLocaleString() : '');
   const size = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b > 1024 ? Math.round(b / 1024) + ' KB' : b + ' B');
-  let timer = null;
-  let qtimer = null;
   let onlyBlocked = false;
 
   function css() {
@@ -29,7 +27,7 @@
 .ng-muted{color:var(--muted);font-size:12px}.ng-mono{font-family:var(--font-mono,monospace);font-size:12px;word-break:break-all}
 .ng-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
 .ng-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.ng-chip.on{background:var(--good-soft);color:var(--good,#1f9d55)}.ng-chip.warn{background:var(--warning-soft);color:#8a5c00}.ng-chip.bad{background:var(--danger-soft,#fde8e8);color:var(--danger,#c0392b)}
+.ng-chip.on{background:var(--good-soft);color:var(--good-ink)}.ng-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}.ng-chip.bad{background:var(--danger-soft,#fde8e8);color:var(--danger,#c0392b)}
 .ng-table{width:100%;border-collapse:collapse;font-size:12.5px}.ng-table th{text-align:left;color:var(--muted);font-weight:600;padding:5px;border-bottom:1px solid var(--line)}
 .ng-table td{padding:5px;border-bottom:1px solid var(--line);vertical-align:top}.ng-scroll{overflow:auto;max-width:100%;max-height:340px}
 .ng-pre{white-space:pre-wrap;background:var(--surface-2);border-radius:6px;padding:8px;margin:6px 0;max-height:260px;overflow:auto}
@@ -169,16 +167,8 @@
   function init() {
     const root = $('ng-root');
     if (!root) return;
-    const onHash = () => {
-      clearInterval(timer); clearInterval(qtimer); timer = qtimer = null;
-      if ((location.hash || '').replace('#', '') === 'netguard') {
-        render();
-        timer = setInterval(() => { if (!document.hidden && !root.contains(document.activeElement)) render(); }, 30000);
-        qtimer = setInterval(() => { if (!document.hidden) queries(); }, 3000);
-      }
-    };
-    window.addEventListener('hashchange', onHash);
-    onHash();
+    window.ABP.whenShown('netguard', () => render(), { every: 30000 });
+    setInterval(() => { if (!document.hidden && window.ABP.isShown('netguard')) queries(); }, 3000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

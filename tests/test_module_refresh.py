@@ -252,6 +252,11 @@ def test_api_and_tool_are_wired():
     modules_api.register(app, lambda: None, lambda: None)
     routes = {(m, r.path) for r in app.routes for m in getattr(r, "methods", ())}
     assert ("GET", "/api/modules/{mid}/refresh") in routes and ("POST", "/api/modules/{mid}/refresh") in routes
+    from fastapi.testclient import TestClient
+    client = TestClient(app)
+    for call in (client.get, client.post):
+        r = call("/api/modules/no-such-module/refresh")
+        assert r.status_code == 404 and r.json()["detail"]["code"] == "unknown_module"
     from bot.agent_runtime import toolspec
     from bot.modules import tools
     tools.register_tools()

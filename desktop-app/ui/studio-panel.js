@@ -27,13 +27,13 @@
     if ($('std-css')) return;
     const s = document.createElement('style');
     s.id = 'std-css';
-    s.textContent = `.std-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.std-tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+    s.textContent = `.std-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.std-tabs button.on{background:var(--accent-fill);color:#fff;border-color:var(--accent-fill)}
 .std-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface);min-width:0;display:grid;gap:8px;align-content:start}
 .std-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.std-muted{color:var(--muted);font-size:12px}.std-mono{font-family:var(--font-mono,monospace);font-size:12px;word-break:break-all}
 .std-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:10px}
 .std-frame{width:100%;height:72vh;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .std-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media (max-width:1100px){.std-two{grid-template-columns:1fr}}
-.std-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}.std-chip.on{background:var(--good-soft);color:var(--good,#1f9d55)}.std-chip.bad{background:var(--critical-soft);color:var(--critical)}
+.std-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}.std-chip.on{background:var(--good-soft);color:var(--good-ink)}.std-chip.bad{background:var(--critical-soft);color:var(--critical-ink)}
 #std-root input,#std-root select,#std-root textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;font-size:12.5px;max-width:100%}
 .std-editor{width:100%;min-height:60vh;font-family:var(--font-mono,monospace);font-size:12px;line-height:1.45;tab-size:2;white-space:pre}
 .std-pre{white-space:pre-wrap;max-height:40vh;overflow:auto;background:var(--surface-2);border-radius:6px;padding:8px;font-family:var(--font-mono,monospace);font-size:11.5px}
@@ -210,9 +210,7 @@ ${a.variant && !a.error ? `<div class="std-row"><button class="btn ghost" data-o
 
   function init() {
     if (!$('std-root')) return;
-    const onHash = () => { if ((location.hash || '').replace('#', '') === 'studio') render(); };
-    window.addEventListener('hashchange', onHash);
-    onHash();
+    window.ABP.whenShown('studio', render);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

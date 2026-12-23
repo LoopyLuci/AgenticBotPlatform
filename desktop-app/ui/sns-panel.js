@@ -16,7 +16,6 @@
   let data = null;
   let err = '';
   let loading = false;
-  let timer = null;
 
   function css() {
     if ($('sns-css')) return;
@@ -30,7 +29,7 @@
 .sns-table td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
 .sns-table td.n{text-align:right;font-variant-numeric:tabular-nums}
 .sns-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.sns-chip.bad{background:var(--critical-soft);color:var(--critical)}
+.sns-chip.bad{background:var(--critical-soft);color:var(--critical-ink)}
 .sns-tot{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .sns-tot div{background:var(--surface-2);border-radius:8px;padding:6px 10px;min-width:110px}
 .sns-tot b{display:block;font-size:15px}
@@ -126,13 +125,7 @@
       if (el.dataset.sns === 'kill') kill(el.dataset.cell, el.dataset.name);
       else load();
     });
-    const onHash = () => {
-      const here = (location.hash || '').replace('#', '') === 'sns';
-      if (here) { load(); if (!timer) timer = setInterval(load, 5000); }
-      else if (timer) { clearInterval(timer); timer = null; }
-    };
-    window.addEventListener('hashchange', onHash);
-    onHash();
+    window.ABP.whenShown('sns', () => load(), { every: 5000 });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

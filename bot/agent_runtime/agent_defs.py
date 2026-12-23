@@ -113,8 +113,7 @@ def _data_dir() -> Optional[Path]:
     try:
         from bot import envfile
 
-        home = getattr(envfile, "ABP_HOME_ACTIVE", None)
-        return Path(home) if home else Path(envfile.PROJECT_ROOT) / "data"
+        return envfile.data_dir()
     except Exception:  # noqa: BLE001
         return None
 

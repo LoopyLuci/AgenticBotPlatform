@@ -27,7 +27,7 @@
 .ev-table td.n{text-align:right;font-variant-numeric:tabular-nums}
 .ev-table tr.go{cursor:pointer}
 .ev-note{color:var(--muted);font-size:12px}
-.ev-bad{color:var(--critical)}
+.ev-bad{color:var(--critical-ink)}
 .ev-empty{color:var(--muted);text-align:center;padding:18px}`;
     document.head.appendChild(s);
   }
@@ -41,7 +41,7 @@
         <td class="n">${E(r.score)}%</td><td class="n">${num(r.passed)}/${num(r.measured)}</td><td class="n">${num(r.tasks_failed)}</td><td class="n">${num(r.model_calls)}</td><td class="n">${num(r.tokens)}</td><td class="n">${E(wall(r.duration_ms))}</td></tr>`).join('')
       : `<tr><td colspan="8" class="ev-empty">${list ? 'No run reports found.' : 'Loading…'}</td></tr>`;
     const cmp = comps.map((r) => `<tr class="go" data-ev="open" data-name="${E(r.name)}"><td><b>${E(r.model)}</b><br><span class="ev-note">${E(r.name)}</span></td><td>${(r.variants || []).map((v) => `${E(v.name)}: ${num(v.passed)}/${num(v.total)} (${E(v.verdict)})`).join('<br>')}</td></tr>`).join('');
-    return `<p><button data-ev="refresh">Refresh</button></p>${err ? `<p class="ev-bad">${E(err)}</p>` : ''}
+    return `<p><button type="button" class="btn" data-ev="refresh">Refresh</button></p>${err ? `<p class="ev-bad">${E(err)}</p>` : ''}
       <div class="ev-scroll"><table class="ev-table"><tr><th>Date</th><th>Model</th><th>Pass rate</th><th>Passed</th><th>Failed</th><th>Model calls</th><th>Tokens</th><th>Wall time</th></tr>${rows}</table></div>
       ${comps.length ? `<h3>Prompt comparisons</h3><div class="ev-scroll"><table class="ev-table"><tr><th>Report</th><th>Variants</th></tr>${cmp}</table></div>` : ''}`;
   }

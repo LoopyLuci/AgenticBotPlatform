@@ -350,38 +350,14 @@ def register(app: FastAPI, *, json_download: Callable) -> None:
                 })
         return rows + legacy
 
-    @app.get("/api/sessions/{session_id}", dependencies=[Depends(_require_token_or_api_key)])
-    def api_session_detail(session_id: str):
-        if session_id.startswith("legacy-"):
-            iid = int(session_id.removeprefix("legacy-"))
-            items = db.get_legacy_items(iid)
-            session = {
-                "id": session_id, "instance_id": iid, "chat_id": None,
-                "title": "Before sessions", "started_at": None, "last_activity_at": None,
-                "item_count": len(items["messages"]) + len(items["jobs"]), "legacy": True,
-            }
-        else:
-            row = db.get_session(int(session_id))
-            if row is None:
-                raise HTTPException(status_code=404, detail=f"session {session_id} not found")
-            session = dict(row)
-            items = db.get_session_items(int(session_id))
-        return {
-            "session": session,
-            "messages": [dict(r) for r in items["messages"]],
-            "jobs": [dict(r) for r in items["jobs"]],
-        }
+    def _session_number(session_id: str) -> int:
+        """The number in a session id (`12`, or `legacy-3` for a bot's "Before sessions" bucket); 404 for anything else."""
+        try:
+            return int(session_id.removeprefix("legacy-"))
+        except ValueError:
+            raise HTTPException(status_code=404, detail=f"session {session_id} not found") from None
 
-    @app.get("/api/sessions/{session_id}/export", dependencies=[Depends(_require_token_or_api_key)])
-    def api_session_export(session_id: str):
-        if session_id.startswith("legacy-"):
-            data = db.export_legacy_data(int(session_id.removeprefix("legacy-")))
-        else:
-            data = db.export_session_data(int(session_id))
-            if data is None:
-                raise HTTPException(status_code=404, detail=f"session {session_id} not found")
-        return _json_download(data, f"session-{session_id}-{_ts_stamp()}.json")
-
+    # Registered before /api/sessions/{session_id}: the first matching route wins, and "export" is not a session id.
     @app.get("/api/sessions/export", dependencies=[Depends(_require_token_or_api_key)])
     def api_sessions_export_all(instance_id: Optional[int] = None):
         # One combined file rather than one download per session — every
@@ -396,12 +372,44 @@ def register(app: FastAPI, *, json_download: Callable) -> None:
         suffix = f"-bot{instance_id}" if instance_id is not None else ""
         return _json_download({"sessions": bundle}, f"sessions-backup{suffix}-{_ts_stamp()}.json")
 
+    @app.get("/api/sessions/{session_id}", dependencies=[Depends(_require_token_or_api_key)])
+    def api_session_detail(session_id: str):
+        if session_id.startswith("legacy-"):
+            iid = _session_number(session_id)
+            items = db.get_legacy_items(iid)
+            session = {
+                "id": session_id, "instance_id": iid, "chat_id": None,
+                "title": "Before sessions", "started_at": None, "last_activity_at": None,
+                "item_count": len(items["messages"]) + len(items["jobs"]), "legacy": True,
+            }
+        else:
+            row = db.get_session(_session_number(session_id))
+            if row is None:
+                raise HTTPException(status_code=404, detail=f"session {session_id} not found")
+            session = dict(row)
+            items = db.get_session_items(_session_number(session_id))
+        return {
+            "session": session,
+            "messages": [dict(r) for r in items["messages"]],
+            "jobs": [dict(r) for r in items["jobs"]],
+        }
+
+    @app.get("/api/sessions/{session_id}/export", dependencies=[Depends(_require_token_or_api_key)])
+    def api_session_export(session_id: str):
+        if session_id.startswith("legacy-"):
+            data = db.export_legacy_data(_session_number(session_id))
+        else:
+            data = db.export_session_data(_session_number(session_id))
+            if data is None:
+                raise HTTPException(status_code=404, detail=f"session {session_id} not found")
+        return _json_download(data, f"session-{session_id}-{_ts_stamp()}.json")
+
     @app.delete("/api/sessions/{session_id}", dependencies=[Depends(_require_token_or_api_key)])
     def api_session_delete(session_id: str):
         if session_id.startswith("legacy-"):
-            count = db.clear_legacy_items(int(session_id.removeprefix("legacy-")))
+            count = db.clear_legacy_items(_session_number(session_id))
             return {"ok": True, "deleted_messages": count}
-        ok = db.delete_session(int(session_id))
+        ok = db.delete_session(_session_number(session_id))
         if not ok:
             raise HTTPException(status_code=404, detail=f"session {session_id} not found")
         return {"ok": True}

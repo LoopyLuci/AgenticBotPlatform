@@ -102,6 +102,7 @@ def get_overview() -> dict[str, Any]:
         "completed_today": completed_today,
         "failed_today": failed_today,
         "success_rate_7d": success_rate,
+        "finished_7d": succ + fail,         # 0: there is no rate to speak of
         "avg_duration_ms": round(avg_dur) if avg_dur else 0,
         "tokens_today": tokens_today,
     }

@@ -24,6 +24,8 @@ from typing import Any, Callable, Optional
 
 from fastapi import FastAPI
 
+from bot import lognews
+from bot.runtime.asgi import install_error_handlers
 from bot.runtime.dispatcher import Dispatcher, build_table
 from bot.runtime.manifest import LIVE, PREVIOUS, BranchStore, InstanceSpec, Manifest, valid_branch_name
 from bot.runtime.registries import Registries, Snapshot, deep_merge
@@ -320,6 +322,7 @@ class RuntimeEngine:
         if router is None:
             return None
         app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+        install_error_handlers(app)
         app.include_router(router)
         return app
 
@@ -373,10 +376,12 @@ class RuntimeEngine:
             if ref not in wanted.instances or ref not in degraded:
                 self._degraded.pop(ref, None)
                 self._attempts.pop(ref, None)
+                lognews.over(f"unit:{ref}")
         for ref, why in degraded.items():
             self._degraded[ref] = wanted.instances[ref]
             self._attempts[ref] = self._attempts.get(ref, 0) + 1
-            logger.warning("optional unit %s left out (attempt %d): %s", ref, self._attempts[ref], why)
+            level = logging.WARNING if lognews.news(f"unit:{ref}", why) else logging.DEBUG
+            logger.log(level, "optional unit %s left out (attempt %d): %s", ref, self._attempts[ref], why)
         if self._degraded and not self._retry_armed:
             self._retry_armed = True
             self.supervisor.spawn(RETRY_GROUP, self._retry_later, "retry-optional")

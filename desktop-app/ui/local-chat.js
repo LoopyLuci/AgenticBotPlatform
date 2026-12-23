@@ -633,7 +633,7 @@ ${(mm.next.options || []).map((o) => `<button type="button" class="btn" data-lc=
     const hub = (S.status && S.status.hub) || null;
     const down = hub && !hub.up ? `<p class="lc-warn">ModelMistress (the local model hub) is not running. Start it from <a href="#modules">Modules</a>; with autostart on, ABP restarts it by itself.</p>` : '';
     return `<div class="lc-empty"><h3>Agentic Workspace</h3>${down}<p>Chat and code with local models on ModelMistress. Nothing here needs a cloud backend or the network.</p>
-${S.catalogErr ? `<p class="lc-warn">${E(S.catalogErr)}</p>` : model ? `<p class="lc-note">New sessions start on <b>${E(shortModel(model))}</b>. Pick another in the top bar.</p>` : '<p class="lc-note">Load or download a model on ModelMistress to start.</p>'}
+${S.catalogErr && !down ? `<p class="lc-warn">${E(S.catalogErr)}</p>` : model ? `<p class="lc-note">New sessions start on <b>${E(shortModel(model))}</b>. Pick another in the top bar.</p>` : down ? '' : '<p class="lc-note">Load or download a model on ModelMistress to start.</p>'}
 <p class="lc-note">Chat: every tool on hand, conversational (edits ask first). Build: the agent works in the session's worktree (edits ask first). Plan: it proposes a plan for your approval. Review: it only reads.</p></div>`;
   }
   function renderMsgs(i) {

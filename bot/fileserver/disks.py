@@ -23,6 +23,7 @@ from typing import Any, Optional
 import psutil
 
 from bot.fileserver.store import db
+from bot.probecache import remember
 
 _NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
@@ -88,16 +89,22 @@ def _smartctl() -> list[dict]:
     return out
 
 
+# Everything asked of Windows about its drives, in one PowerShell start (each start costs one to three seconds).
+_WINDOWS_PROBE = (
+    "$p = @(Get-PhysicalDisk); [pscustomobject]@{"
+    "disks = @($p | Select-Object DeviceId,FriendlyName,SerialNumber,MediaType,BusType,Size,HealthStatus,OperationalStatus,SpindleSpeed); "
+    "counters = @($p | ForEach-Object { $c = $_ | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue; "
+    "if ($c) { [pscustomobject]@{DeviceId=$_.DeviceId; Temperature=$c.Temperature; Wear=$c.Wear; "
+    "ReadErrorsUncorrected=$c.ReadErrorsUncorrected; WriteErrorsUncorrected=$c.WriteErrorsUncorrected; "
+    "PowerOnHours=$c.PowerOnHours} } }); "
+    "parts = @(Get-Partition | Where-Object DriveLetter | Select-Object DiskNumber,DriveLetter)}")
+
+
 def _windows() -> list[dict]:
-    disks = _ps_json("Get-PhysicalDisk | Select-Object DeviceId,FriendlyName,SerialNumber,MediaType,BusType,Size,HealthStatus,"
-                     "OperationalStatus,SpindleSpeed") or []
-    rel = {}
-    for r in _ps_json("Get-PhysicalDisk | ForEach-Object { $c = $_ | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue; "
-                      "if ($c) { [pscustomobject]@{DeviceId=$_.DeviceId; Temperature=$c.Temperature; Wear=$c.Wear; "
-                      "ReadErrorsUncorrected=$c.ReadErrorsUncorrected; WriteErrorsUncorrected=$c.WriteErrorsUncorrected; "
-                      "PowerOnHours=$c.PowerOnHours} } }") or []:
-        rel[str(r.get("DeviceId"))] = r
-    parts = _ps_json("Get-Partition | Where-Object DriveLetter | Select-Object DiskNumber,DriveLetter") or []
+    probe = (_ps_json(_WINDOWS_PROBE) or [{}])[0]
+    disks = probe.get("disks") or []
+    rel = {str(r.get("DeviceId")): r for r in probe.get("counters") or []}
+    parts = probe.get("parts") or []
     letters: dict[str, list[str]] = {}
     for p in parts:
         letters.setdefault(str(p.get("DiskNumber")), []).append(f"{p.get('DriveLetter')}:")
@@ -196,10 +203,14 @@ def risk(d: dict, history: Optional[list[dict]] = None) -> dict:
             ["no health data: install smartmontools (smartctl), or run ABP elevated for Windows' reliability counters"])}
 
 
+@remember(60)
+def _drives() -> list[dict]:
+    """What the drives say about themselves. Asking takes seconds and the answer changes over days, so it is kept a minute."""
+    return _smartctl() or (_windows() if sys.platform == "win32" else _linux() if sys.platform.startswith("linux") else [])
+
+
 def inventory(record: bool = True) -> dict:
-    drives = _smartctl()
-    if not drives:
-        drives = _windows() if sys.platform == "win32" else _linux() if sys.platform.startswith("linux") else []
+    drives = _drives()
     con = _con()
     now = int(time.time())
     for d in drives:

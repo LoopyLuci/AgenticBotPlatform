@@ -39,8 +39,8 @@
 .pm-table th{text-align:left;color:var(--muted);font-weight:600;padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}
 .pm-table td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
 .pm-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.pm-chip.bad{background:var(--critical-soft);color:var(--critical)}
-.pm-chip.warn{background:var(--surface-2);color:var(--warning)}
+.pm-chip.bad{background:var(--critical-soft);color:var(--critical-ink)}
+.pm-chip.warn{background:var(--surface-2);color:var(--warning-ink)}
 .pm-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
 .pm-card pre{margin:6px 0;padding:8px;background:var(--surface-2);border-radius:6px;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:12px}
 .pm-mono{font-family:ui-monospace,monospace;word-break:break-all}

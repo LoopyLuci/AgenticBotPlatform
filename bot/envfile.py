@@ -98,6 +98,13 @@ def prepare_state_dir(state_root: Path, code_root: Path) -> None:
 if ABP_HOME_ACTIVE:
     prepare_state_dir(PROJECT_ROOT, CODE_ROOT)
 
+
+def data_dir() -> Path:
+    """Where this install keeps its state: `data` under the checkout, or under ABP_HOME when that is set. ABP_HOME_ACTIVE
+    only says WHETHER ABP_HOME is set; it is not a path."""
+    return Path(PROJECT_ROOT) / "data"
+
+
 PROJECT_ENV = PROJECT_ROOT / ".env"
 GLOBAL_ENV = Path.home() / ".claude" / ".env"
 CONFIG_PATH = PROJECT_ROOT / "config" / "backends.yaml"

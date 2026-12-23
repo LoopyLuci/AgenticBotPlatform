@@ -20,6 +20,8 @@ from urllib.parse import quote, urlparse
 
 import httpx
 
+from bot.probecache import probe_timeout
+
 DEFAULT_URL = "http://127.0.0.1:11434"
 READ_METHODS = ("GET", "HEAD")
 
@@ -53,7 +55,7 @@ def _root_of(url: str) -> str:
 
 def _version(root: str, timeout: float = 3.0) -> Optional[str]:
     try:
-        r = httpx.get(root + "/api/version", timeout=timeout)
+        r = httpx.get(root + "/api/version", timeout=probe_timeout(root, timeout))
         data = r.json() if r.status_code == 200 else None
         return str(data["version"]) if isinstance(data, dict) and data.get("version") else None
     except (httpx.HTTPError, ValueError, KeyError):

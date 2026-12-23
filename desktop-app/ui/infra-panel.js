@@ -33,7 +33,7 @@
 .infra-pre{white-space:pre-wrap;max-height:340px;overflow:auto;font-size:12px;background:var(--surface-2,#0002);padding:8px;border-radius:6px}
 .infra-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.infra-tabs button.on{outline:2px solid var(--accent,#5b8def)}
 .infra-f{display:flex;flex-direction:column;gap:3px;font-size:12px;min-width:150px}.infra-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:8px 0}
-.infra-pill{padding:1px 8px;border-radius:10px;font-size:11px;background:var(--surface-2,#0003)}.infra-ok{color:var(--good,#2fa44f)}.infra-bad{color:var(--critical,#d1453b)}
+.infra-pill{padding:1px 8px;border-radius:10px;font-size:11px;background:var(--surface-2,#0003)}.infra-ok{color:var(--good-ink)}.infra-bad{color:var(--critical-ink)}
 .infra-warn{border-left:3px solid var(--critical,#d1453b);padding:6px 10px;margin:8px 0;font-size:12.5px}`;
     document.head.appendChild(s);
   }

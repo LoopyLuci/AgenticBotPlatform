@@ -58,7 +58,7 @@
     }
     for (const id of ids) {
       const section = $(id);
-      if (section) { section.scrollIntoView({ behavior: 'smooth', block: 'start' }); return true; }
+      if (section) { window.ABP.goTo(section); return true; }
     }
     toast(`This build of ABP has no ${ids[0]} screen.`, 'error');
     return false;
@@ -392,9 +392,9 @@
           const exact = document.querySelector(`[data-rt="run"][data-id="${t}"]`);
           if (exact) { exact.click(); return; }
         }
-        const open = document.querySelector('#rt-root [data-rt="run"]');
+        const open = document.querySelector('#rtn-root [data-rt="run"]');
         if (open) { open.click(); return; }
-        const all = document.querySelectorAll('#rt-root tbody tr [data-rt="run"]');
+        const all = document.querySelectorAll('#rtn-root tbody tr [data-rt="run"]');
         if (all.length === 1) { all[0].click(); return; }
         toast('Open a routine first, or right-click one and choose Run now.', 'error');
       } },

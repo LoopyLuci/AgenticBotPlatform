@@ -124,9 +124,9 @@
 .sh-card h3{margin:0 0 4px}
 .sh-card p.sh-desc{margin:0 0 8px;color:var(--muted);font-size:12.5px}
 .sh-item{display:flex;gap:8px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line)}
-.sh-item a,.sh-item button.sh-link{font-weight:600;color:var(--accent);background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:none;white-space:nowrap}
+.sh-item a,.sh-item button.sh-link{font-weight:600;color:var(--accent-text);background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:none;white-space:nowrap}
 .sh-item span{color:var(--ink-soft);font-size:12.5px}
-.sh-missing{opacity:.55}
+.sh-missing,.sh-missing span{color:var(--muted)}
 .sh-form{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin:8px 0;font-size:12.5px}
 .sh-form select,.sh-form input{padding:4px 6px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:inherit;font-size:12.5px;min-width:0}
 .sh-note{color:var(--muted);font-size:12px}
@@ -146,7 +146,7 @@
     }
     const t = exists(target) ? target : alt && exists(alt) ? alt : target;
     const ok = exists(t);
-    const link = t.startsWith('do:') || t.startsWith('card:')
+    const link = !ok ? `<b>${E(label)}</b>` : t.startsWith('do:') || t.startsWith('card:')
       ? `<button type="button" class="sh-link" data-sh-go="${E(t)}">${E(label)}</button>`
       : `<a href="#${E(t)}" data-sh-go="${E(t)}">${E(label)}</a>`;
     return `<div class="sh-item${ok ? '' : ' sh-missing'}">${link}<span>${E(desc)}${ok ? '' : ' (not in this app)'}</span></div>`;
@@ -204,16 +204,7 @@ ${q && elsewhere.length ? `<div class="sh-card sh-else"><h3>Elsewhere in ABP</h3
 
   function scrollTo(el) {
     if (!el) return;
-    // Every section is content-visibility:auto, so scrollIntoView lands short of a far target: lay them all out first and
-    // scroll the page's scroller to a fixed offset (what the navigation links do too).
-    const sections = document.querySelectorAll('section');
-    sections.forEach((sec) => { sec.style.contentVisibility = 'visible'; });
-    void document.body.offsetHeight;
-    const scroller = document.querySelector('main');
-    if (scroller && scroller.contains(el)) {
-      scroller.scrollTo({ top: el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 70 });   // instant: a smooth jump this far outlasts the layout
-    } else el.scrollIntoView({ block: 'start' });
-    setTimeout(() => sections.forEach((sec) => { sec.style.contentVisibility = ''; }), 1500);
+    window.ABP.goTo(el);
     el.classList.remove('sh-flash');
     void el.offsetWidth;
     el.classList.add('sh-flash');

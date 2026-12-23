@@ -90,7 +90,8 @@ def test_the_users_own_file_comes_first(tmp_path, cfg, monkeypatch):
     home.mkdir()
     w(home, "AGENTS.md", "Always be brief.")
     w(tmp_path, "AGENTS.md", "Project rule.")
-    monkeypatch.setattr(envfile, "ABP_HOME_ACTIVE", home)
+    monkeypatch.setattr(envfile, "ABP_HOME_ACTIVE", True)
+    monkeypatch.setattr(envfile, "PROJECT_ROOT", home)
     cfg["user_file"] = True
     text = project_rules.load(tmp_path)
     assert text.index("your AGENTS.md") < text.index("### AGENTS.md") and "Always be brief." in text

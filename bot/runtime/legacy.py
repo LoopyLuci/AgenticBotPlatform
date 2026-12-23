@@ -377,7 +377,10 @@ def static_app() -> Any:
     if "app" not in _static:
         from fastapi import FastAPI
 
+        from bot.runtime.asgi import install_error_handlers
+
         app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+        install_error_handlers(app)
         for router in static_routers().values():
             app.include_router(router)
         _static["app"] = app

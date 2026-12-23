@@ -172,6 +172,9 @@ def test_an_open_area_page_whose_unit_is_unloaded_says_so(real_app, browser, whi
     _wait_socket(page)
     page.locator(NAV.format("hosting")).click()
     page.wait_for_function("location.hash === '#hosting'", timeout=5_000)
+    filled = "document.getElementById('hsp-root').querySelector('.hsp-tabs, .hsp-card, button') !== null"
+    page.wait_for_function(filled, timeout=20_000)      # a sidebar click loads the page, and only then is it open
+    page.evaluate("document.getElementById('hsp-root').textContent = 'stale'")
     assert app.unload("hosting").json()["ok"]
     page.wait_for_function(
         "document.body.textContent.indexOf('This module was unloaded') >= 0", timeout=3_000)
@@ -179,6 +182,7 @@ def test_an_open_area_page_whose_unit_is_unloaded_says_so(real_app, browser, whi
     assert app.load("hosting").json()["ok"]
     _wait_shown(page, "hosting", True)
     page.wait_for_function("document.querySelector('[data-module-unloaded-note]') === null", timeout=3_000)
+    page.wait_for_function(filled, timeout=20_000)      # and it is filled in again, not left as it was
     assert not errors, errors
 
 

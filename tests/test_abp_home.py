@@ -157,3 +157,17 @@ def test_a_fresh_process_writes_all_state_under_abp_home_and_nothing_into_the_re
     assert (home / "logs").is_dir()
     # the repo's own .env (this machine's real secrets) was neither read nor written
     assert (repo_env.stat().st_mtime_ns if repo_env.exists() else None) == before
+
+
+def test_every_store_follows_abp_home(tmp_path):
+    """ABP_HOME_ACTIVE says whether ABP_HOME is set; six modules used it as the folder itself and failed on Path(True)."""
+    probe = ("from bot import custom_commands, envfile, skill_packs, state_backup; "
+             "from bot.agent_runtime import agent_defs, trash; from bot.context_vault import settings; "
+             "print('\\n'.join(map(str, [envfile.data_dir(), trash.trash_root(), settings.data_dir(), state_backup._defaults()[0], "
+             "custom_commands._data_dir(), agent_defs._data_dir(), skill_packs.user_root()])))")
+    env = {**os.environ, "ABP_HOME": str(tmp_path / "home"), "PYTHONPATH": str(REPO)}
+    out = subprocess.run([sys.executable, "-c", probe], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    data = (tmp_path / "home" / "data").resolve()
+    got = [Path(line).resolve() for line in out.stdout.strip().splitlines()[-7:]]
+    assert got == [data, data / "trash", data, data, data, data, data / "skill_packs"]

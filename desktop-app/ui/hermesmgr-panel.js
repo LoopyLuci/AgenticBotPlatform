@@ -40,7 +40,7 @@
 .hmp-muted{color:var(--muted);font-size:12px}.hmp-mono{font-family:var(--font-mono,monospace);font-size:12px;word-break:break-all}
 .hmp-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .hmp-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.hmp-chip.on{background:var(--good-soft);color:var(--good,#1f9d55)}.hmp-chip.warn{background:var(--warning-soft);color:#8a5c00}.hmp-chip.bad{background:var(--danger-soft,#fde8e8);color:var(--danger,#c0392b)}
+.hmp-chip.on{background:var(--good-soft);color:var(--good-ink)}.hmp-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}.hmp-chip.bad{background:var(--danger-soft,#fde8e8);color:var(--danger,#c0392b)}
 .hmp-pre{white-space:pre-wrap;max-height:50vh;overflow:auto;background:var(--surface-2);border-radius:6px;padding:8px;font-family:var(--font-mono,monospace);font-size:11.5px}
 .hmp-form{display:grid;gap:8px}.hmp-form label{display:grid;gap:3px;font-size:12px;color:var(--ink-soft)}.hmp-form label.chk{display:flex;gap:6px;align-items:center}
 #hmp-root input,#hmp-root select,#hmp-root textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;font-size:12.5px;max-width:100%}

@@ -17,6 +17,7 @@ import argparse
 import asyncio
 import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -126,17 +127,20 @@ async def amain(args) -> int:
     root = Path(tempfile.mkdtemp(prefix="abp-acp-"))
     lines = StdioLines()
     lines.start(asyncio.get_running_loop())
-    with core.ephemeral_environment(root, "ask"):
-        server = AcpServer(lines.read_line, lines.write_line, make_runner(args.model.strip(), args.permission_mode))
-        try:
-            await server.serve()
-        finally:
-            from bot.agent_runtime import browser, code_intel
+    try:
+        with core.ephemeral_environment(root, "ask"):
+            server = AcpServer(lines.read_line, lines.write_line, make_runner(args.model.strip(), args.permission_mode))
+            try:
+                await server.serve()
+            finally:
+                from bot.agent_runtime import browser, code_intel
 
-            # Language servers and the browser the agent's tools opened are processes outside this
-            # server's control: neither may outlive it.
-            await code_intel.shutdown_all()
-            await browser.shutdown_all()
+                # Language servers and the browser the agent's tools opened are processes outside this
+                # server's control: neither may outlive it.
+                await code_intel.shutdown_all()
+                await browser.shutdown_all()
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
     return 0
 
 

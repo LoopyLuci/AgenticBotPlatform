@@ -37,7 +37,7 @@
     if ($('hsp-css')) return;
     const s = document.createElement('style');
     s.id = 'hsp-css';
-    s.textContent = `.hsp-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.hsp-tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+    s.textContent = `.hsp-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.hsp-tabs button.on{background:var(--accent-fill);color:#fff;border-color:var(--accent-fill)}
 .hsp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
 .hsp-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface);min-width:0;display:grid;gap:8px;align-content:start}
 .hsp-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.hsp-muted{color:var(--muted);font-size:12px}
@@ -45,7 +45,7 @@
 .hsp-mono{font-family:var(--font-mono,monospace);font-size:12px;white-space:pre-wrap;word-break:break-word}
 .hsp-log{font-family:var(--font-mono,monospace);font-size:12px;white-space:pre-wrap;background:var(--surface-2);border-radius:8px;padding:8px;max-height:280px;overflow:auto}
 .hsp-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.hsp-chip.ok{background:var(--good-soft);color:var(--good,#1f9d55)}.hsp-chip.bad{background:var(--bad-soft,#fde8e8);color:var(--bad,#c53030)}
+.hsp-chip.ok{background:var(--good-soft);color:var(--good-ink)}.hsp-chip.bad{background:var(--bad-soft,#fde8e8);color:var(--bad,#c53030)}
 .hsp-form{display:grid;grid-template-columns:minmax(120px,170px) 1fr;gap:6px 10px;align-items:center}@media (max-width:640px){.hsp-form{grid-template-columns:1fr}}
 .hsp-form label{font-size:12.5px;color:var(--ink-soft)}
 #hsp-root input,#hsp-root select,#hsp-root textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;font-size:12.5px;max-width:100%;min-width:0}
@@ -366,9 +366,7 @@ ${size ? `<label class="hsp-row"><input type="checkbox" id="hsp-v-ok"> I underst
 
   function init() {
     if (!$('hsp-root')) return;
-    const onHash = () => { if ((location.hash || '').replace('#', '') === 'hosting') { st.data = null; render(); } };
-    window.addEventListener('hashchange', onHash);
-    onHash();
+    window.ABP.whenShown('hosting', () => { st.data = null; render(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

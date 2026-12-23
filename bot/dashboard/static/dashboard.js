@@ -100,56 +100,8 @@ async function api(path, opts = {}) {
       const target = document.getElementById(a.getAttribute('href').slice(1));
       if (!target) return; // no matching section — let the default (no-op) happen
       e.preventDefault();
-      // Every <section> is `content-visibility:auto` with a placeholder
-      // contain-intrinsic-size (900px) until it's actually been on
-      // screen — real perf win for a page this long, but it means the
-      // browser computes a hash-jump's scroll offset using that FAKE
-      // height for every not-yet-visited section between here and the
-      // target, landing short (or past) the real one depending how many
-      // sit in between. Force every section to its real layout right
-      // before scrolling, then let content-visibility:auto resume
-      // optimizing off-screen ones once we've actually arrived.
-      const sections = document.querySelectorAll('section');
-      sections.forEach(function (sec) { sec.style.contentVisibility = 'visible'; });
-      // Toggling a style property doesn't force the browser to actually
-      // recompute layout before the next line runs — without reading a
-      // layout-dependent property here first, the position computed
-      // below still saw the STALE (pre-toggle) placeholder heights and
-      // landed just as short as before this fix. Confirmed live: adding
-      // this one line was the difference between landing ~30000px short
-      // on a distant section and landing exactly on it.
-      void document.body.offsetHeight;
-      // Deliberately NOT target.scrollIntoView() — confirmed live that
-      // it still lands thousands of pixels short even with the reflow
-      // fix above and every content-visibility timing fix tried. It
-      // must keep re-resolving the target's position as the smooth
-      // animation progresses rather than committing to one pixel offset
-      // up front, so it's still vulnerable to layout shifting under it.
-      // Computing the target position ONCE, up front, and handing a
-      // plain fixed number to scrollTo() is immune to that — verified
-      // live to land within a fraction of a pixel of scroll-margin-top
-      // on a 75000px-tall page, every time.
-      const marginTop = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
-      // main (not the window) is the scroller now — measure against it.
-      const scroller = document.querySelector('main');
-      const destination = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - marginTop;
-      scroller.scrollTo({ top: destination, behavior: 'smooth' });
+      window.ABP.goTo(target);
       history.replaceState(null, '', a.getAttribute('href'));
-      // Reverting content-visibility back to 'auto' too early (a fixed
-      // short timeout) re-collapses any section that scrolls back
-      // off-screen WHILE the smooth-scroll animation is still mid-flight
-      // — confirmed live, a huge jump (this page can be 75000px+ tall)
-      // took ~2.6-3.2s to settle. Waiting for the real 'scrollend' event
-      // (with a generous fallback timeout for browsers that predate it)
-      // reverts only once the browser itself says the scroll is done.
-      let settled = false;
-      const revert = function () {
-        if (settled) return;
-        settled = true;
-        sections.forEach(function (sec) { sec.style.contentVisibility = ''; });
-      };
-      document.querySelector('main').addEventListener('scrollend', revert, { once: true });
-      setTimeout(revert, 4000);
     });
   }
   side.querySelectorAll('nav.sidenav a[href^="#"]').forEach(wireNavLink);
@@ -371,7 +323,7 @@ async function refreshOverview() {
   document.getElementById('k-running').textContent = ov.jobs_running;
   document.getElementById('k-queued-note').textContent = ov.jobs_queued + ' queued';
   document.getElementById('k-completed').textContent = ov.completed_today;
-  document.getElementById('k-success-rate').textContent = ov.success_rate_7d + '% success (7d)';
+  document.getElementById('k-success-rate').textContent = ov.finished_7d === 0 ? 'no jobs in 7 days' : ov.success_rate_7d + '% success (7d)';
   document.getElementById('k-failed').textContent = ov.failed_today;
   document.getElementById('k-duration').textContent = fmtMs(ov.avg_duration_ms);
   document.getElementById('k-dbsize').textContent = ov.db_size_mb + ' MB';
@@ -1624,7 +1576,7 @@ async function refreshHooks() {
       <td><span class="pill"><span class="dot ${h.enabled ? 'good' : ''}"></span>${h.enabled ? 'Enabled' : 'Disabled'}</span></td>
       <td>
         <button class="btn" data-hook-toggle="${h.id}" data-hook-enabled="${h.enabled ? '1' : '0'}" style="padding:3px 8px; font-size:11px;">${h.enabled ? 'Disable' : 'Enable'}</button>
-        <button class="btn" data-hook-remove="${h.id}" style="padding:3px 8px; font-size:11px; color:var(--critical);">Remove</button>
+        <button class="btn" data-hook-remove="${h.id}" style="padding:3px 8px; font-size:11px; color:var(--critical-ink);">Remove</button>
       </td>
     </tr>`).join('') : '<tr class="emptyrow"><td colspan="6">No hooks configured.</td></tr>';
 
@@ -2156,7 +2108,7 @@ async function refreshKnowledgeModules() {
       <td><b>${esc(m.display_name)}</b><div class="cardnote">${esc(m.description || '')}</div></td>
       <td class="mono" style="font-size:11px;">${(m.intents || []).length}</td>
       <td class="mono" style="font-size:11px;">${m.version ? esc(m.version.slice(0, 14)) + '…' : 'never trained'}</td>
-      <td><input type="checkbox" data-module-enabled="${esc(id)}" ${m.enabled ? 'checked' : ''} ${m.unloadable === false ? 'disabled title="always-resident"' : ''}></td>
+      <td><input type="checkbox" aria-label="${esc(m.display_name)} enabled" data-module-enabled="${esc(id)}" ${m.enabled ? 'checked' : ''} ${m.unloadable === false ? 'disabled title="always-resident"' : ''}></td>
       <td><button class="btn" data-module-retrain="${esc(id)}" style="padding:3px 8px; font-size:11px;">Retrain</button></td>
     </tr>`;
   }).join('') : '<tr class="emptyrow"><td colspan="5">No Knowledge Modules registered.</td></tr>';
@@ -2442,7 +2394,7 @@ function _loadBotIntoForm(bot) {
   renderCanTargetCheckboxes(bot.id, bot.can_target || []);
   if (window.abpBotAgentForm) window.abpBotAgentForm.load(bot.id);
   document.getElementById('btn-bot-create').textContent = 'Save changes';
-  document.getElementById('bots').scrollIntoView({ behavior: 'smooth' });
+  window.ABP.goTo(document.getElementById('bots'));
 }
 
 let kanbanBotPopulated = false;
@@ -3220,7 +3172,7 @@ function _loadSwarmIntoForm(swarm) {
   document.getElementById('swarm-new-strategy').value = swarm.strategy;
   document.getElementById('swarm-new-config').value = JSON.stringify(swarm.config, null, 2);
   document.getElementById('btn-swarm-create').textContent = 'Save changes';
-  document.getElementById('swarms').scrollIntoView({ behavior: 'smooth' });
+  window.ABP.goTo(document.getElementById('swarms'));
 }
 
 async function refreshSwarmInstanceLegend() {
@@ -3336,7 +3288,7 @@ async function _loadContextDocIntoForm(name) {
   document.getElementById('context-doc-content').value = doc.content;
   document.getElementById('btn-context-doc-save').textContent = 'Save changes';
   document.getElementById('btn-context-doc-cancel').style.display = '';
-  document.getElementById('swarms').scrollIntoView({ behavior: 'smooth' });
+  window.ABP.goTo(document.getElementById('swarms'));
 }
 
 async function refreshContextDocs() {
@@ -4684,7 +4636,7 @@ document.getElementById('btn-serverchat-bulk').onclick = () => {
     const direct = serverChatState.conversations.filter(c => c.kind !== 'group');
     panel.innerHTML = direct.length
       ? direct.map(c => `<label style="display:block"><input type="checkbox" class="sc-bulk" value="${c.id}"> ${esc(c.title)}</label>`).join('')
-        + '<button class="btn" id="btn-sc-bulk-clear">Clear history of selected</button> <button class="btn" id="btn-sc-bulk-del" style="color:var(--critical);">Delete selected</button>'
+        + '<button class="btn" id="btn-sc-bulk-clear">Clear history of selected</button> <button class="btn" id="btn-sc-bulk-del" style="color:var(--critical-ink);">Delete selected</button>'
       : 'No deletable conversations (the group room is permanent).';
     const run = async (full) => {
       const picked = [...panel.querySelectorAll('.sc-bulk:checked')].map(i => Number(i.value));
@@ -5005,7 +4957,7 @@ function renderSessionsList() {
       <div class="sm" style="display:flex; align-items:center; gap:10px;">
         ${esc(fmtSessionTime(s.last_activity_at))}
         <button class="btn small" data-session-row-export="${esc(String(s.id))}" title="Download this session as JSON">⬇</button>
-        <button class="btn small" data-session-row-delete="${esc(String(s.id))}" title="Delete this session permanently" style="color:var(--critical);">🗑</button>
+        <button class="btn small" data-session-row-delete="${esc(String(s.id))}" title="Delete this session permanently" style="color:var(--critical-ink);">🗑</button>
       </div>
     </div>
   `).join('');
@@ -5110,7 +5062,7 @@ async function openSession(sessionId) {
   document.getElementById('btn-session-continue').onclick = () => {
     const instanceId = detail.session.instance_id;
     if (!instanceId) return;
-    document.getElementById('chat').scrollIntoView({ behavior: 'smooth' });
+    window.ABP.goTo(document.getElementById('chat'));
     switchToInstance(instanceId);
     const lastMsg = detail.messages[detail.messages.length - 1];
     if (lastMsg) {
@@ -5166,7 +5118,7 @@ async function refreshPlatforms() {
               <label>${esc(f.label)}</label>
               <div class="help">${esc(f.help)}</div>
               <div class="row">
-                <input type="text" data-field="${fkey}" placeholder="${f.present ? 'already set — leave blank to keep' : ''}" autocomplete="off" spellcheck="false">
+                <input type="text" data-field="${fkey}" aria-label="${esc(f.label)}" placeholder="${f.present ? 'already set — leave blank to keep' : ''}" autocomplete="off" spellcheck="false">
               </div>
               ${f.present ? `<div class="msg ${f.valid ? 'good' : 'bad'}">${esc(f.message)}</div>` : ''}
             </div>`).join('')}
@@ -5368,7 +5320,7 @@ async function refreshFileRoots(selectRoot) {
   } catch (_e) { return; }
   const names = Object.keys(roots).sort();
   select.innerHTML = names.length
-    ? names.map(n => `<option value="${esc(n)}" ${!roots[n].exists ? 'style="color:var(--warning);"' : ''}>${esc(n)}${roots[n].exists ? '' : ' (missing)'}</option>`).join('')
+    ? names.map(n => `<option value="${esc(n)}" ${!roots[n].exists ? 'style="color:var(--warning-ink);"' : ''}>${esc(n)}${roots[n].exists ? '' : ' (missing)'}</option>`).join('')
     : '<option value="">No folders added yet</option>';
   const target = selectRoot && names.includes(selectRoot) ? selectRoot : (names.includes(filesState.root) ? filesState.root : names[0]);
   select.value = target || '';
@@ -5737,7 +5689,7 @@ function renderWizardFields(status) {
         <label>${esc(f.label)}${f.required ? '' : ' <span class="optional-tag">optional</span>'}</label>
         <div class="help">${esc(f.help)}</div>
         <div class="row">
-          <input type="text" data-field="${key}" placeholder="${esc(placeholder)}" autocomplete="off" spellcheck="false">
+          <input type="text" data-field="${key}" aria-label="${esc(key)}" placeholder="${esc(placeholder)}" autocomplete="off" spellcheck="false">
           ${extraBtn}
         </div>
         ${msgText ? `<div class="msg ${msgClass}">${esc(msgText)}</div>` : ''}

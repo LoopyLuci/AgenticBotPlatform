@@ -444,3 +444,33 @@ def test_auto_with_nothing_configured_fails_with_the_routers_reason(monkeypatch)
     monkeypatch.setattr(model_router, "candidate_models", lambda: [])
     with pytest.raises(core.RunError, match="no free model available"):
         acp_main.resolve_auto("anything")
+
+
+def test_a_run_leaves_no_folder_behind(tmp_path):
+    """A tool that used the database from a worker thread left its connection open, and Windows then kept the folder: 254 of
+    them had piled up in TEMP."""
+    import shutil
+    import threading
+
+    from abp_run import core
+    from bot import db
+
+    root = tmp_path / "run"
+    root.mkdir()
+    held = threading.Event()
+    done = threading.Event()
+
+    def worker():
+        db.get_conn().execute("SELECT 1")
+        held.set()
+        done.wait(30)                    # the pool thread outlives the run, as asyncio's do
+
+    thread = threading.Thread(target=worker)
+    with core.ephemeral_environment(root, "deny"):
+        thread.start()
+        assert held.wait(30)
+    shutil.rmtree(root, ignore_errors=True)
+    left = root.exists()
+    done.set()
+    thread.join()
+    assert not left

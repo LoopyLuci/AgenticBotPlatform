@@ -23,6 +23,9 @@ from typing import Any, Callable, Optional
 from fastapi import Body, Depends, FastAPI, HTTPException, Query
 
 
+BUILD_WAIT_S = 20.0
+
+
 def register(app: FastAPI, auth: Callable) -> None:
     from bot.codeintel import indexer, roots, tools
 
@@ -34,9 +37,25 @@ def register(app: FastAPI, auth: Callable) -> None:
         except roots.RootNotAllowed as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
 
-    async def run(fn, *args, **kwargs) -> dict[str, Any]:
+    building: dict[str, asyncio.Task] = {}
+
+    async def fresh(root) -> None:
+        """Bring the index up to date. The first build of a large repository takes minutes: it goes on in the background,
+        once per folder, and a request that has waited long enough is told so instead of hanging."""
+        key = str(root)
+        task = building.get(key)
+        if task is None or task.done():
+            task = building[key] = asyncio.create_task(asyncio.to_thread(tools.ensure, root))
+        done, _ = await asyncio.wait({task}, timeout=BUILD_WAIT_S)
+        if not done:
+            raise HTTPException(status_code=503, headers={"Retry-After": "15"}, detail=(
+                "the code index is still being built (the first time takes a few minutes for a large folder); try again shortly"))
+        task.result()
+
+    async def run(fn, root, *args, **kwargs) -> dict[str, Any]:
         try:
-            res = await asyncio.to_thread(fn, *args, **kwargs)
+            await fresh(root)
+            res = await asyncio.to_thread(fn, root, *args, **kwargs)
         except tools.CodeIntelError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"text": res.text, "tokens": res.tokens, "truncated": res.truncated, "data": res.data}

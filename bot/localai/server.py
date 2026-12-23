@@ -774,6 +774,9 @@ def main(argv=None) -> int:
     import atexit
 
     import uvicorn
+
+    from bot import accept_guard
+    accept_guard.install()
     ap = argparse.ArgumentParser(prog="python -m bot.localai.server", description="ABP's Ollama-compatible model server")
     st = engine.settings()
     ap.add_argument("--port", type=int, default=int(st.get("port", 11436)))

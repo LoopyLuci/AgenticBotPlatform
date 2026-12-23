@@ -23,7 +23,7 @@
     const s = document.createElement('style');
     s.id = 'ul-css';
     s.textContent = `.ul-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px}
-.ul-bar .on{background:var(--accent,#4a7);color:#fff}
+.ul-bar .on{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff}
 .ul-note{color:var(--muted);font-size:12px}
 .ul-scroll{overflow-x:auto}
 .ul-table{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -31,7 +31,7 @@
 .ul-table td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
 .ul-table td.n{text-align:right;font-variant-numeric:tabular-nums}
 .ul-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.ul-chip.critical{background:var(--critical-soft);color:var(--critical)}
+.ul-chip.critical{background:var(--critical-soft);color:var(--critical-ink)}
 .ul-limit{margin:0 0 6px;min-width:220px}
 .ul-limit .t{display:flex;justify-content:space-between;gap:10px;font-size:11.5px}
 .ul-track{height:7px;border-radius:4px;background:var(--surface-2);overflow:hidden;margin:2px 0}

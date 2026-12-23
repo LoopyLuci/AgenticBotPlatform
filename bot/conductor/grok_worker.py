@@ -28,6 +28,8 @@ import tempfile
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Optional
 
+from bot import lognews
+
 logger = logging.getLogger("bot.conductor.grok")
 
 MODES = ("off", "advisor", "confined", "auto")
@@ -102,7 +104,8 @@ def resolve_mode(gcfg: dict) -> str:
         return "confined"
     if mode == "confined":
         raise GrokUnavailable(f"confined Grok cannot run: {why}")
-    logger.info("grok worker: advisor mode (%s)", why)
+    if lognews.news("grok worker", why):
+        logger.info("grok worker: advisor mode (%s)", why)
     return "advisor"
 
 

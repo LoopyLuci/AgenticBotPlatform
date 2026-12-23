@@ -76,7 +76,7 @@ def _enabled_by_default() -> bool:
 # each entry (several were found only by grepping every candidate file
 # for module-level mutable containers, not by inspection alone).
 DENYLIST: frozenset[str] = frozenset({
-    "bot.main", "bot.router", "bot.db", "bot.config", "bot.dashboard.server", "bot.dashboard.cicd_api", "bot.dashboard.agent_security_api", "bot.dashboard.models_info_api", "bot.dashboard.traces_api", "bot.dashboard.coordination_api", "bot.dashboard.capacity_api", "bot.dashboard.conductor_api", "bot.dashboard.manager_api", "bot.dashboard.evals_api", "bot.dashboard.vault_api", "bot.dashboard.approvals_api", "bot.dashboard.channels_api", "bot.dashboard.agent_config_api", "bot.dashboard.tailscale_api", "bot.dashboard.infra_api", "bot.dashboard.browser_api", "bot.dashboard.browser_gateway_api", "bot.browser_gateway",
+    "bot.main", "bot.accept_guard", "bot.router", "bot.db", "bot.config", "bot.dashboard.server", "bot.runtime.asgi", "bot.dashboard.cicd_api", "bot.dashboard.agent_security_api", "bot.dashboard.models_info_api", "bot.dashboard.traces_api", "bot.dashboard.coordination_api", "bot.dashboard.capacity_api", "bot.dashboard.conductor_api", "bot.dashboard.manager_api", "bot.dashboard.evals_api", "bot.dashboard.vault_api", "bot.dashboard.approvals_api", "bot.dashboard.channels_api", "bot.dashboard.agent_config_api", "bot.dashboard.tailscale_api", "bot.dashboard.infra_api", "bot.dashboard.browser_api", "bot.dashboard.browser_gateway_api", "bot.browser_gateway",
     # Extensions (ABP_PRIVATE_DIR): the loader is loaded once and caches what it found, and its
     # routes are registered on the live app at build time - same reason bot.config is here.
     "bot.extensions", "bot.dashboard.extensions_api",
@@ -386,6 +386,7 @@ PLATFORM_MODULES: dict[str, str] = {
 # already re-executed `from X import y` this cycle never gets stuck
 # holding X's pre-reload value for the rest of the cycle.
 _TIER3_LEAVES: tuple[str, ...] = (
+    "bot.lognews",  # imports nothing; a reload only makes a standing problem news again
     "bot.effort",  # pure, stateless mapping functions, zero bot-internal deps — must precede hermes_config/the two transports, which import it
     "bot.device_tiers",  # pure, stateless rank-comparison functions, zero bot-internal deps
     "bot.support_bot.model_io",  # pure save/load functions, no module-level mutable state
@@ -423,6 +424,7 @@ _TIER3_LEAVES: tuple[str, ...] = (
     "bot.storage_tiering",  # stateless: every call takes the state root and settings, the index is opened per call
     "bot.peers",
     "bot.cache",  # CacheIt's client: a reload only drops its pooled connection and its cached hub address
+    "bot.probecache",  # the remembered answers of slow machine probes: a reload would drop them and the decorated functions keep the old module
     "bot.hotcache",  # the hot paths' hit/miss counters (in-process); a reload would zero them
     "bot.tailscale_mgr",
     "bot.browser_policy",

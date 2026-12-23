@@ -330,6 +330,44 @@ async def _start_dashboard(
     return None, None
 
 
+def _is_listening(server) -> bool:
+    """Whether a started uvicorn server still has an open listening socket."""
+    return any(sock.fileno() != -1 for srv in getattr(server, "servers", []) for sock in srv.sockets)
+
+
+async def _supervise_dashboard(dash_app, host: str, port: int, stop_event: asyncio.Event, state: dict,
+                               *, check_s: float = 10.0, retry_s: float = 30.0) -> None:
+    """Keep the dashboard reachable until ABP stops.
+
+    _start_dashboard()'s own max_attempts is a bounded initial burst (fast retries for the common case: something
+    releases the port within a few seconds). If whatever holds the port sticks around much longer, this keeps trying at
+    a slower interval instead of requiring the user to notice and restart the app. And if a listening socket ever closes
+    while the server runs, the process would look healthy and answer nobody: that is noticed here and opened again."""
+    first = True
+    while not stop_event.is_set():
+        server, task = state["server"], state["task"]
+        if server is not None and (task.done() or not _is_listening(server)):
+            logger.error("the dashboard stopped listening on %s:%s; starting it again", host, port)
+            server.should_exit = True
+            await asyncio.wait({task}, timeout=5)
+            if not task.done():
+                server.force_exit = True
+                await asyncio.wait({task}, timeout=5)
+            state.update(server=None, task=None)
+            server = None
+        if server is None:
+            server, task = await (_start_dashboard(dash_app, host, port) if first else _start_dashboard(
+                dash_app, host, port, max_attempts=1, giveup_is_critical=False))
+            first = False
+            state.update(server=server, task=task)
+            if server is not None:
+                logger.info("Dashboard listening on http://%s:%s", host, port)
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=retry_s if server is None else check_s)
+        except asyncio.TimeoutError:
+            pass
+
+
 def _log_build_provenance() -> None:
     """Say which commit this process is actually running, at boot, and shout
     when it is not the checkout's.
@@ -443,39 +481,14 @@ async def run() -> None:
             pass  # Windows doesn't support add_signal_handler for SIGTERM
 
     # Holds whatever _start_dashboard() last returned, read by the
-    # shutdown path below — a plain dict since dashboard_supervisor()
+    # shutdown path below — a plain dict since _supervise_dashboard()
     # reassigns it from inside a background task, and shutdown needs to
     # see whatever the CURRENT values are at that point, not whatever
     # they were at the moment this task was created.
     dashboard_state: dict[str, object] = {"server": None, "task": None}
 
-    async def dashboard_supervisor() -> None:
-        """_start_dashboard()'s own max_attempts is a bounded initial
-        burst (fast retries for the common case: something releases the
-        port within a few seconds). If that's genuinely not enough —
-        whatever's holding the port sticks around much longer — keep
-        trying indefinitely in the background at a much slower interval
-        instead of requiring the user to notice and manually restart the
-        whole app once it clears on its own. Exits as soon as either a
-        bind succeeds or the process is shutting down."""
-        server, task = await _start_dashboard(dash_app, host, port)
-        while server is None and not stop_event.is_set():
-            try:
-                await asyncio.wait_for(stop_event.wait(), timeout=30)
-                break  # stop_event fired while waiting — shutting down, stop trying
-            except asyncio.TimeoutError:
-                pass
-            if stop_event.is_set():
-                break
-            server, task = await _start_dashboard(
-                dash_app, host, port, max_attempts=1, giveup_is_critical=False,
-            )
-        dashboard_state["server"] = server
-        dashboard_state["task"] = task
-        if server is not None:
-            logger.info("Dashboard listening on http://%s:%s", host, port)
-
-    dashboard_supervisor_task = asyncio.create_task(dashboard_supervisor())
+    dashboard_supervisor_task = asyncio.create_task(
+        _supervise_dashboard(dash_app, host, port, stop_event, dashboard_state))
 
     # The Support Bot's neural net trains on first use if there is no saved model (see nn_model.py). Do that now, in a
     # thread, so it neither delays the dashboard nor makes the first Support Bot message wait for it.
@@ -792,6 +805,9 @@ def main(argv: Optional[list[str]] = None) -> None:
     from bot import editor_integrations
 
     editor_integrations.register_install()
+    from bot import accept_guard
+
+    accept_guard.install()      # before anything listens: see its docstring
     try:
         asyncio.run(run())
     except KeyboardInterrupt:

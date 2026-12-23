@@ -35,6 +35,7 @@ from typing import Callable, Optional
 import numpy as np
 import psutil
 
+from bot import lognews
 from bot.localai.paths import CPU_THREADS, LocalAIError
 from bot.neurallab import lab, spec as specs, telemetry
 
@@ -543,7 +544,8 @@ def tick(log: Log = lambda m: None) -> list[str]:
                 train_model(kind, log)
                 done.append(f"{kind}: retraining on {n} measurements")
             except LocalAIError as e:
-                log(str(e))
+                if lognews.news("systune", e):
+                    log(str(e))
             break
     return done
 

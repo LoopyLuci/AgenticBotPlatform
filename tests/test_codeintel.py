@@ -707,3 +707,29 @@ def test_repo_map_and_code_search_still_work_on_the_same_workspace(repo):
 
     indexer.update(repo, chunks=True)
     assert search_index.search_code_ex(repo, "Engine run helper", 3)[0]
+
+
+def test_a_request_does_not_hang_on_the_first_index_build(repo, monkeypatch):
+    import threading
+
+    from bot.config import config
+    from bot.dashboard import codeintel_api
+    from bot.dashboard.server import build_app
+
+    go, builds = threading.Event(), []
+
+    def slow_ensure(root, **_):
+        builds.append(root)
+        go.wait(20)
+
+    monkeypatch.setenv("DASHBOARD_TOKEN", "test-token")
+    monkeypatch.setitem(config._data, "native_agent", {"codeintel": {"roots": [str(repo)]}})
+    monkeypatch.setattr(codeintel_api, "BUILD_WAIT_S", 0.05)
+    monkeypatch.setattr(tools, "ensure", slow_ensure)
+    with TestClient(build_app()) as client:
+        params, h = {"path": "pkg/core.py", "root": str(repo)}, {"X-Dashboard-Token": "test-token"}
+        for _ in range(2):
+            r = client.get("/api/codeintel/outline", params=params, headers=h)
+            assert r.status_code == 503 and "still being built" in r.json()["detail"] and r.headers["retry-after"]
+        assert len(builds) == 1        # the second request waited for the same build
+        go.set()

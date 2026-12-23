@@ -9,12 +9,12 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from bot import integrations
+from bot.runtime.asgi import HttpGate
 
 
 def register(app: FastAPI, require_desktop: Callable, identify_caller: Callable) -> None:
 
-    @app.middleware("http")
-    async def integration_gate(request: Request, call_next):
+    async def integration_gate(request: Request):
         token = request.headers.get("x-dashboard-token") or ""
         auth = request.headers.get("authorization") or ""
         if not token and auth.lower().startswith("bearer "):
@@ -24,7 +24,9 @@ def register(app: FastAPI, require_desktop: Callable, identify_caller: Callable)
             if scopes is not None and not integrations.allows(scopes, request.method, request.url.path):
                 return JSONResponse({"detail": f"this integration key cannot call {request.method} {request.url.path} "
                                                f"(its scopes: {', '.join(scopes)})"}, status_code=403)
-        return await call_next(request)
+        return None
+
+    app.add_middleware(HttpGate, check=integration_gate)
 
     @app.get("/api/integrations", dependencies=[Depends(require_desktop)])
     async def integrations_overview():

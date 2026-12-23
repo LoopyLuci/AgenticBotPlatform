@@ -32,6 +32,8 @@ import threading
 import time
 from typing import Any, Optional
 
+from bot.probecache import remember
+
 log = logging.getLogger("abp.power")
 
 MODES = ("off", "always", "while_busy")
@@ -189,10 +191,26 @@ def _run(cmd: list[str], timeout: float = 20) -> str:
         return ""
 
 
-def info() -> dict:
-    """This machine's wired and wireless cards: MAC, IPv4 and subnet broadcast, and (on Windows) whether wake is on."""
+@remember(300)
+def _wake_settings() -> dict[str, str]:
+    """Per network card, whether Windows lets a magic packet wake the machine (a PowerShell start: two seconds)."""
     import json
 
+    out = _run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                "Get-NetAdapterPowerManagement -ErrorAction SilentlyContinue | "
+                "Select-Object Name,WakeOnMagicPacket,DeviceSleepOnDisconnect | ConvertTo-Json -Compress"])
+    # ConvertTo-Json writes the enum as its number: 0 Unsupported, 1 Disabled, 2 Enabled.
+    names = {"0": "Unsupported", "1": "Disabled", "2": "Enabled"}
+    try:
+        data = json.loads(out) if out.strip() else []
+        return {d["Name"]: names.get(str(d.get("WakeOnMagicPacket")), str(d.get("WakeOnMagicPacket")))
+                for d in (data if isinstance(data, list) else [data])}
+    except (ValueError, KeyError):
+        return {}
+
+
+def info() -> dict:
+    """This machine's wired and wireless cards: MAC, IPv4 and subnet broadcast, and (on Windows) whether wake is on."""
     import psutil
     cards = []
     stats = psutil.net_if_stats()
@@ -217,20 +235,10 @@ def info() -> dict:
                       "physical": not virtual and not a.address.startswith("169.254.") and up,
                       "tailscale": a.address.startswith("100.") and "tailscale" in name.lower()})
     if sys.platform == "win32":
-        out = _run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
-                    "Get-NetAdapterPowerManagement -ErrorAction SilentlyContinue | "
-                    "Select-Object Name,WakeOnMagicPacket,DeviceSleepOnDisconnect | ConvertTo-Json -Compress"])
-        try:
-            data = json.loads(out) if out.strip() else []
-            data = data if isinstance(data, list) else [data]
-            # ConvertTo-Json writes the enum as its number: 0 Unsupported, 1 Disabled, 2 Enabled.
-            names = {"0": "Unsupported", "1": "Disabled", "2": "Enabled"}
-            wol = {d["Name"]: names.get(str(d.get("WakeOnMagicPacket")), str(d.get("WakeOnMagicPacket"))) for d in data}
-            for c in cards:
-                if c["name"] in wol:
-                    c["wake_on_magic_packet"] = wol[c["name"]]
-        except (ValueError, KeyError):
-            pass
+        wol = _wake_settings()
+        for c in cards:
+            if c["name"] in wol:
+                c["wake_on_magic_packet"] = wol[c["name"]]
     return {"hostname": socket.gethostname(), "cards": [c for c in cards if not c["tailscale"]], "platform": sys.platform}
 
 

@@ -28,6 +28,7 @@ from fastapi.staticfiles import StaticFiles
 
 from bot import db, envfile
 from bot import tasks as bg
+from bot.runtime.asgi import DefaultHeaders, install_error_handlers
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 # Serves the desktop app's own UI source fresh from disk (see
@@ -752,6 +753,7 @@ def build_app() -> FastAPI:
             hw_monitor.stop()
 
     app = FastAPI(title="Bot Control Dashboard API", lifespan=_lifespan)
+    install_error_handlers(app)
 
     # Unit runtime: a feature area's routes are its unit's contributions, served by the runtime's dispatcher (404
     # unit_unavailable while the unit is off); the OpenAPI document merges them back in (see _openapi below).
@@ -797,8 +799,7 @@ def build_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    @app.middleware("http")
-    async def _security_headers(request: Request, call_next):
+    def _security_headers() -> dict[str, str]:
         """Baseline hardening headers on every response. Deliberately NOT a
         script-src policy: the dashboard is one large page of inline
         script/handlers, so a script-src that blocks inline would break it
@@ -808,14 +809,13 @@ def build_app() -> FastAPI:
         site (clickjacking), no <base>/<object> injection, and no Referer
         leaking the URL (which can carry a WebSocket token) to other hosts.
         The real XSS defence is escaping at each sink."""
-        response = await call_next(request)
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("Referrer-Policy", "no-referrer")
-        response.headers.setdefault(
-            "Content-Security-Policy",
-            f"object-src 'none'; base-uri 'self'; frame-ancestors {_with_self(_integrations().frame_ancestors())}",
-        )
-        return response
+        return {
+            "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+            "Content-Security-Policy":
+                f"object-src 'none'; base-uri 'self'; frame-ancestors {_with_self(_integrations().frame_ancestors())}",
+        }
+
+    app.add_middleware(DefaultHeaders, headers=_security_headers)
 
     async def _presence_broadcaster():
         """Periodically diffs the device-presence snapshot and pushes it to

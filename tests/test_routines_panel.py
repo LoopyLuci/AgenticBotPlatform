@@ -263,7 +263,7 @@ def test_both_pages_mount_the_routines_screen_and_navigate_to_it():
     screen nobody can reach is worse - the nav link is what makes it a page of its own."""
     for page in ("bot/dashboard/static/dashboard.html", "desktop-app/ui/index.html"):
         text = (ROOT / page).read_text(encoding="utf-8")
-        assert 'id="rt-root"' in text, f"{page} has no place to draw the screen"
+        assert 'id="rtn-root"' in text, f"{page} has no place to draw the screen"
         assert '<section id="routines">' in text, f"{page} has no Routines section"
         assert 'href="#routines"' in text, f"{page} cannot navigate to the Routines screen"
         assert re.search(r'<script src="(/static/)?routines-panel\.js"></script>', text), f"{page} never loads the panel"

@@ -30,7 +30,7 @@
     if ($('stp-css')) return;
     const s = document.createElement('style');
     s.id = 'stp-css';
-    s.textContent = `.stp-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.stp-tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+    s.textContent = `.stp-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.stp-tabs button.on{background:var(--accent-fill);color:#fff;border-color:var(--accent-fill)}
 .stp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
 .stp-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface);min-width:0;display:grid;gap:8px;align-content:start}
 .stp-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.stp-muted{color:var(--muted);font-size:12px}
@@ -38,7 +38,7 @@
 .stp-mono{font-family:var(--font-mono,monospace);font-size:12px;white-space:pre-wrap;word-break:break-word}
 .stp-log{font-family:var(--font-mono,monospace);font-size:12px;white-space:pre-wrap;background:var(--surface-2);border-radius:8px;padding:8px;max-height:260px;overflow:auto}
 .stp-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.stp-chip.ok{background:var(--good-soft);color:var(--good,#1f9d55)}.stp-chip.warn{background:#fff4d6;color:#8a6100}.stp-chip.bad{background:var(--bad-soft,#fde8e8);color:var(--bad,#c53030)}
+.stp-chip.ok{background:var(--good-soft);color:var(--good-ink)}.stp-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}.stp-chip.bad{background:var(--bad-soft,#fde8e8);color:var(--bad,#c53030)}
 .stp-form{display:grid;grid-template-columns:minmax(120px,170px) 1fr;gap:6px 10px;align-items:center}@media (max-width:640px){.stp-form{grid-template-columns:1fr}}
 #stp-root input,#stp-root select,#stp-root textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;font-size:12.5px;max-width:100%;min-width:0}
 .stp-meter{height:7px;background:var(--surface-2);border-radius:4px;overflow:hidden}.stp-meter i{display:block;height:100%;background:var(--accent)}`;
@@ -326,9 +326,7 @@ ${(run.unlisted || []).length ? `<div>${chip('warn', `${run.unlisted.length} dat
 
   function init() {
     if (!$('stp-root')) return;
-    const onHash = () => { if ((location.hash || '').replace('#', '') === 'storage') { st.o = null; render(); } };
-    window.addEventListener('hashchange', onHash);
-    onHash();
+    window.ABP.whenShown('storage', () => { st.o = null; render(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

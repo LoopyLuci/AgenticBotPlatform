@@ -22,7 +22,6 @@
   let cond = null;      // {queue, escalations, integrations} from /api/conductor/status
   let loading = false;
   let err = '';
-  let timer = null;
 
   function css() {
     if ($('co-css')) return;
@@ -35,8 +34,8 @@
 .co-table th{text-align:left;color:var(--muted);font-weight:600;padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}
 .co-table td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
 .co-chip{display:inline-block;padding:1px 8px;margin:1px 2px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.co-chip.bad{background:var(--critical-soft);color:var(--critical)}
-.co-chip.run{background:var(--surface-2);color:var(--warning)}
+.co-chip.bad{background:var(--critical-soft);color:var(--critical-ink)}
+.co-chip.run{background:var(--surface-2);color:var(--warning-ink)}
 .co-card{background:var(--surface-2);border-radius:8px;padding:10px 12px;margin:8px 0}
 .co-mono{font-family:ui-monospace,monospace;word-break:break-all}
 .co-empty{color:var(--muted);text-align:center;padding:18px}`;
@@ -171,13 +170,7 @@
       if (el.dataset.co === 'apply') f = { board: ($('co-board') || {}).value || '', state: ($('co-state') || {}).value || '' };
       load();
     });
-    const onHash = () => {
-      const on = (location.hash || '').replace('#', '') === 'coordination';
-      if (on) { load(); if (!timer) timer = setInterval(load, 5000); }
-      else if (timer) { clearInterval(timer); timer = null; }
-    };
-    window.addEventListener('hashchange', onHash);
-    onHash();
+    window.ABP.whenShown('coordination', () => load(), { every: 5000 });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

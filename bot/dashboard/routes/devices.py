@@ -10,7 +10,6 @@ import os
 from typing import Optional
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse
 
 from bot import db
 
@@ -102,6 +101,3 @@ def register(app: FastAPI) -> None:
         db.upsert_push_token(api_key_id, fcm_token)
         return {"ok": True}
 
-    @app.exception_handler(Exception)
-    async def unhandled(_request, exc: Exception):
-        return JSONResponse(status_code=500, content={"detail": str(exc)})

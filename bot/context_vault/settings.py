@@ -62,8 +62,7 @@ def enabled(raw: Optional[dict] = None) -> bool:
 def data_dir() -> Path:
     from bot import envfile
 
-    home = getattr(envfile, "ABP_HOME_ACTIVE", None)
-    return Path(home) if home else Path(envfile.PROJECT_ROOT) / "data"
+    return envfile.data_dir()
 
 
 def default_store_dir() -> Path:

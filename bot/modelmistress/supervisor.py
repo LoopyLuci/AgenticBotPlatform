@@ -14,6 +14,7 @@ import threading
 import time
 from typing import Callable, Optional
 
+from bot import lognews
 from bot.modelmistress import client, guard
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,8 @@ def _mark(up: bool) -> None:
         if _state["up"] is up:
             return
         _state["up"], _state["since"] = up, time.time()
+    if up:
+        lognews.over("modelmistress")
     logger.info("ModelMistress hub is %s", "up" if up else "down")
 
 
@@ -117,7 +120,8 @@ def ensure(*, refresh: bool = False, wait_s: float = 45.0) -> Optional[client.Hu
         _state["unreachable"] = (frozenset(running), time.time())
         _state["last_error"] = (f"a hub (pid {', '.join(map(str, running))}) already runs for {client.mm_home()} but this process "
                                 f"cannot reach it" + (f": {why}" if why else " (its control file is missing or stale)"))
-        logger.warning("ModelMistress: %s - not starting a second hub", _state["last_error"])
+        if lognews.news("modelmistress", _state["last_error"]):
+            logger.warning("ModelMistress: %s - not starting a second hub", _state["last_error"])
         return None
     with _lock:
         if time.time() - _state["last_start"] < 5:        # a start is already in flight
@@ -128,7 +132,8 @@ def ensure(*, refresh: bool = False, wait_s: float = 45.0) -> Optional[client.Hu
         _state["last_error"] = ""
     except Exception as e:  # noqa: BLE001
         _state["last_error"] = str(e)[:300]
-        logger.warning("could not start the ModelMistress hub: %s", e)
+        if lognews.news("modelmistress", _state["last_error"]):
+            logger.warning("could not start the ModelMistress hub: %s", e)
         return None
     deadline = time.time() + wait_s
     while time.time() < deadline:
@@ -240,7 +245,7 @@ def tick() -> None:
         _state["backoff_s"] = min(_state["backoff_s"] * 2, BACKOFF_MAX_S)
     if ensure(refresh=True):
         _mark(True)
-    else:
+    elif lognews.news("modelmistress", _state["last_error"]):
         logger.warning("ModelMistress hub is down and could not be restarted (%s)", _state["last_error"])
 
 

@@ -7,7 +7,6 @@
   if (typeof api !== 'function') return;
   const $ = (id) => document.getElementById(id);
   const E = (s) => (typeof esc === 'function' ? esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
-  let timer = null;
 
   function render(root, data, err) {
     if (err) { root.innerHTML = `<p class="cardnote">${E(err)}</p>`; return; }
@@ -34,13 +33,7 @@
     if (!root) return;
     const btn = $('btn-kb-wb-refresh');
     if (btn) btn.onclick = load;
-    const onHash = () => {
-      const on = (location.hash || '').replace('#', '') === 'kanban';
-      if (on) { load(); if (!timer) timer = setInterval(load, 10000); }
-      else if (timer) { clearInterval(timer); timer = null; }
-    };
-    window.addEventListener('hashchange', onHash);
-    onHash();
+    window.ABP.whenShown('kanban', () => load(), { every: 10000 });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

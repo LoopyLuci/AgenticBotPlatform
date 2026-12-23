@@ -28,15 +28,16 @@
     if ($('aip-css')) return;
     const s = document.createElement('style');
     s.id = 'aip-css';
-    s.textContent = `.aip-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.aip-tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+    s.textContent = `.aip-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.aip-tabs button.on{background:var(--accent-fill);color:#fff;border-color:var(--accent-fill)}
 .aip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.aip-grid+.aip-grid{margin-top:12px}
 .aip-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface);min-width:0;display:grid;gap:8px;align-content:start}
 .aip-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.aip-muted{color:var(--muted);font-size:12px}
 .aip-table{width:100%;border-collapse:collapse;font-size:12.5px}.aip-table td,.aip-table th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .aip-wrap{overflow-x:auto}.aip-mono{font-family:var(--font-mono,monospace);font-size:12px;white-space:pre-wrap;word-break:break-word}
 .aip-log{font-family:var(--font-mono,monospace);font-size:12px;white-space:pre-wrap;background:var(--surface-2);border-radius:8px;padding:8px;max-height:260px;overflow:auto}
 .aip-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
-.aip-chip.ok{background:var(--good-soft);color:var(--good,#1f9d55)}.aip-chip.warn{background:#fff4d6;color:#8a6100}.aip-chip.bad{background:var(--bad-soft,#fde8e8);color:var(--bad,#c53030)}
+.aip-chip.ok{background:var(--good-soft);color:var(--good-ink)}.aip-chip.warn{background:var(--warning-soft);color:var(--warning-ink)}.aip-chip.bad{background:var(--bad-soft,#fde8e8);color:var(--bad,#c53030)}
 .aip-form{display:grid;grid-template-columns:minmax(110px,160px) 1fr;gap:6px 10px;align-items:center}@media (max-width:640px){.aip-form{grid-template-columns:1fr}}
 #aip-root input,#aip-root select,#aip-root textarea,#lab-root input,#lab-root select,#lab-root textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;font-size:12.5px;max-width:100%;min-width:0}
 #lab-root textarea{width:100%;min-height:260px;font-family:var(--font-mono,monospace);font-size:12px}
@@ -94,9 +95,9 @@ ${(m.models || []).map((x) => `<tr><td class="aip-mono">${E(x.name)}</td><td>${E
 <div class="aip-row"><button class="btn ghost" id="aip-eng">${e ? 'Update engine' : 'Install engine'}</button></div><div class="aip-log" id="aip-eng-log" style="display:none"></div></div>
 <div class="aip-card"><b>Loaded now</b>${o.running.length ? `<table class="aip-table">${o.running.map((m) => `<tr><td>${E(m.name)}</td><td>${human(m.size_vram || m.size)}</td><td class="aip-muted">until ${E((m.expires_at || '').slice(11, 19))}</td></tr>`).join('')}</table>` : '<div class="aip-muted">nothing loaded (models load on first use)</div>'}</div>
 <div class="aip-card"><b>Settings</b><div class="aip-form">
-<span>Keep loaded (s)</span><input id="aip-ka" type="number" value="${E(o.settings.keep_alive_s)}">
-<span>Default context</span><input id="aip-ctx" type="number" value="${E(o.settings.default_ctx)}">
-<span>Models at once</span><input id="aip-max" type="number" value="${E(o.settings.max_loaded)}"></div>
+<span>Keep loaded (s)</span><input id="aip-ka" type="number" aria-label="Keep loaded (seconds)" value="${E(o.settings.keep_alive_s)}">
+<span>Default context</span><input id="aip-ctx" type="number" aria-label="Default context (tokens)" value="${E(o.settings.default_ctx)}">
+<span>Models at once</span><input id="aip-max" type="number" aria-label="Models at once" value="${E(o.settings.max_loaded)}"></div>
 <div class="aip-row"><button class="btn ghost" id="aip-save">Save</button><span class="aip-muted">Store: ${E(o.home)}</span></div></div></div>`
       + aiMesh(o);
   }
@@ -192,7 +193,7 @@ ${t.runs.map((r) => `<tr><td class="aip-mono">${E(r.id)}</td><td>${chip(r.state 
     ai.busy = false;
     if (o) wireAi(root, o);
     clearTimeout(aiTimer);
-    if (o && ai.tab === 'train' && (o.runs || []).some((r) => ACTIVE.includes(r.state)) && location.hash === '#localai') aiTimer = setTimeout(renderAi, 4000);
+    if (o && ai.tab === 'train' && (o.runs || []).some((r) => ACTIVE.includes(r.state)) && window.ABP.isShown('localai')) aiTimer = setTimeout(renderAi, 4000);
   }
 
   // ================= Neural Lab =================
@@ -293,13 +294,12 @@ ${last ? `<div>CPU ${E(last.cpu)}% (busiest core ${E(last.cpu_max)}%) · ${E(las
     lab.busy = false;
     wireLab(root);
     clearTimeout(labTimer);
-    if (o && location.hash === '#lab' && ((lab.tab === 'runs' && o.runs.some((r) => ACTIVE.includes(r.state))) || lab.tab === 'telemetry')) labTimer = setTimeout(renderLab, 5000);
+    if (o && window.ABP.isShown('lab') && ((lab.tab === 'runs' && o.runs.some((r) => ACTIVE.includes(r.state))) || lab.tab === 'telemetry')) labTimer = setTimeout(renderLab, 5000);
   }
 
   function init() {
-    const onHash = () => { const h = (location.hash || '').replace('#', ''); if (h === 'localai') renderAi(); if (h === 'lab') renderLab(); };
-    window.addEventListener('hashchange', onHash);
-    onHash();
+    window.ABP.whenShown('localai', renderAi, { stop: () => clearTimeout(aiTimer) });
+    window.ABP.whenShown('lab', renderLab, { stop: () => clearTimeout(labTimer) });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);
