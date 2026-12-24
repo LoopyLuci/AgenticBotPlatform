@@ -37,9 +37,10 @@ import secrets
 import shutil
 import sys
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 
 import yaml
 
@@ -315,6 +316,31 @@ def get_var(key: str) -> Optional[str]:
     return None
 
 
+@contextmanager
+def _edit_lock(wait_s: float = 15.0) -> Iterator[None]:
+    """One read-then-write of the .env at a time across processes: an OS lock, so a process that dies lets go of it. If it cannot
+    be had (a read-only data folder, a holder that hangs) the edit goes on without it: a start must not fail over this."""
+    from bot import lease
+
+    fd = None
+    try:
+        folder = data_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        fd = os.open(folder / "env-edit.lock", os.O_RDWR | os.O_CREAT, 0o600)
+    except OSError:
+        pass
+    locked, deadline = False, time.monotonic() + wait_s
+    while fd is not None and not (locked := lease._lock(fd)) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    try:
+        yield
+    finally:
+        if fd is not None:
+            if locked:
+                lease._unlock(fd)
+            os.close(fd)
+
+
 def set_var(key: str, value: str, actor: str = "dashboard") -> None:
     """Sets a single KEY=value in the .env, replacing an existing line for
     that key or appending a new one — without ever reading the rest of the
@@ -327,15 +353,16 @@ def set_var(key: str, value: str, actor: str = "dashboard") -> None:
         raise ValueError("env value cannot contain newlines")
 
     pattern = re.compile(rf"^{re.escape(key)}=.*$")
-    lines = read_content().splitlines()
-    new_line = f"{key}={value}"
-    for i, line in enumerate(lines):
-        if pattern.match(line.strip()):
-            lines[i] = new_line
-            break
-    else:
-        lines.append(new_line)
-    write_content("\n".join(lines) + "\n", actor=actor)
+    with _edit_lock():
+        lines = read_content().splitlines()
+        new_line = f"{key}={value}"
+        for i, line in enumerate(lines):
+            if pattern.match(line.strip()):
+                lines[i] = new_line
+                break
+        else:
+            lines.append(new_line)
+        write_content("\n".join(lines) + "\n", actor=actor)
 
 
 def ensure_dashboard_token() -> str:
@@ -349,6 +376,13 @@ def ensure_dashboard_token() -> str:
     existing = get_var("DASHBOARD_TOKEN")
     if existing:
         return existing
+    with _edit_lock():
+        # Processes that start together on a fresh install all get here; the first one makes the token and the others read it.
+        # Without the lock each made its own, and the ones whose write lost ran with a token the .env does not have.
+        return get_var("DASHBOARD_TOKEN") or _generate_dashboard_token()
+
+
+def _generate_dashboard_token() -> str:
     token = secrets.token_hex(24)
     content = read_content()
     # .env.example / the setup wizard ship a blank `DASHBOARD_TOKEN=`. Fill

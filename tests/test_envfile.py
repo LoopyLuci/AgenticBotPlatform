@@ -7,6 +7,11 @@ bot/main.py's boot sequence, which calls it right after load_dotenv()).
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 from bot import envfile
 
 
@@ -100,3 +105,25 @@ def test_ensure_dashboard_token_works_on_a_brand_new_install_with_no_env_file(tm
     assert token
     assert env_path.exists()
     assert f"DASHBOARD_TOKEN={token}" in env_path.read_text(encoding="utf-8")
+
+
+def test_processes_starting_together_on_a_fresh_install_agree_on_one_token(tmp_path):
+    env = {**os.environ, "ABP_HOME": str(tmp_path / "home")}
+    env.pop("DASHBOARD_TOKEN", None)
+    (tmp_path / "home").mkdir()
+    go = tmp_path / "go"
+    code = ("import time\nfrom pathlib import Path\nfrom bot import envfile, lease\nprint('ready', flush=True)\n"
+            f"while not Path({str(go)!r}).exists(): time.sleep(0.001)\n"
+            "print(envfile.ensure_dashboard_token(), flush=True)\n")
+    root = Path(envfile.__file__).resolve().parents[1]
+    procs = [subprocess.Popen([sys.executable, "-c", code], cwd=root, env=env, stdout=subprocess.PIPE, text=True) for _ in range(6)]
+    try:
+        for p in procs:
+            assert p.stdout.readline().strip() == "ready"
+        go.write_text("x")
+        tokens = {p.communicate(timeout=60)[0].strip() for p in procs}
+    finally:
+        for p in procs:
+            p.kill()
+    assert len(tokens) == 1 and tokens != {""}
+    assert (tmp_path / "home" / ".env").read_text(encoding="utf-8").count("DASHBOARD_TOKEN=") == 1
