@@ -7,13 +7,17 @@ database's table row counts, what was left out on purpose, and every *.db that n
 Stores. Every path is resolved at run time; nothing is written for a particular machine:
     config     config/backends.yaml and config/providers.yaml
     private    <ABP_PRIVATE_DIR>/config/*.yaml (the owner's overlays, where the secrets live)
-    databases  bot.db, the context-vault index, the storage-tiering index, every File Server database
+    databases  bot.db, the providers, the context-vault and storage-tiering indexes, the task board, video jobs, the Neural
+               Lab's telemetry, every File Server database, and any other *.db under data (as unlisted/<path>, reported)
+    agent      what agents and Local Chat keep under data/agent: conversations, plans, memory, router and usage history,
+               and small records (approvals, tool pins, drafts)
     vault      vault.enc (ciphertext). vault.key is NOT staged: it is listed as excluded
     tiers      every context-vault tier folder of kind "dir", wherever it lives (it may sit outside the data folder)
     runtime    the unit runtime's manifest, when the engine is reachable
 
 Left out on purpose: snapshots and this module's own folders (they are backups already), trash (its own store, C3),
-checkpoint_store (git history of agent workspaces), and data/agent (rebuildable indexes and worktrees).
+checkpoint_store (git history of agent workspaces), and the rebuildable parts of data/agent (code indexes, worktrees,
+browser profiles, caches).
 
 The drill restores the newest state backup into a temporary folder under the data folder and checks every SHA-256,
 every SQLite integrity_check, and every recorded row count. It never touches the live stores.
@@ -24,7 +28,10 @@ every SQLite integrity_check, and every recorded row count. It never touches the
     python -m bot.state_backup plain --dest <folder>     (no password: an unencrypted copy, see plain_copy)
     python -m bot.state_backup prune --dest <folder> [--dry-run]   (the plain copies' keep rules, see prune_plain_copies)
 
-The repository password is never stored. Without the environment variable it is asked for at the terminal.
+The Storage page's Recovery tab does the same with buttons, and can run it every day. The commands never store the
+repository password (without the environment variable it is asked for at the terminal). The page keeps it only when it is
+saved there, sealed with this machine's vault key, so that the daily backup can run. That key is not in the backup: after a
+disk is lost only the person's own copy of the password opens it.
 
 The plain copy is for a drive the owner keeps private. It never carries a live credential: the configuration files are
 left out, credential columns are blanked in every copied database, key-shaped text is redacted, and the copy is checked
@@ -43,6 +50,7 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -55,7 +63,15 @@ CONFIG_FILES = ("config/backends.yaml", "config/providers.yaml")
 # Folders under the data folder that are never walked for *.db (own stores, backups, rebuildable state).
 SKIP_DIRS = frozenset({"snapshots", "state_backup", "trash", "checkpoint_store", "agent"})
 # The databases every ABP install has, relative to the data folder. Anything else found under data is "unlisted".
-KNOWN_DBS = ("bot.db", "storage_tiering.db", "context_vault/index.db")
+KNOWN_DBS = ("bot.db", "provider_store.db", "storage_tiering.db", "context_vault/index.db", "coordination/board.db", "video/video.db",
+             "localai/lab/telemetry.db")
+# Under data/agent: the databases at the top and one folder down are kept, except in folders that hold only what ABP can
+# make again (or, for browser profiles, live sign-ins). Small records that are not databases are named one by one.
+AGENT_PREFIX = "agent/"
+OWN_BACKUPS = "backups/"
+AGENT_REBUILDABLE = frozenset({"code_index", "worktrees", "lcwt", "browser", "difflint", "imports", "skill_quarantine"})
+AGENT_REBUILDABLE_DBS = frozenset({"session_index.db"})
+AGENT_RECORDS = ("*.json", "localchat/*.json", "manager/*.json", "todos/*.json", "canvas/**/*", "skill_drafts/**/*")
 DEFAULT_PASSWORD_ENV = "ABP_STATE_BACKUP_PASSWORD"
 # How many plain copies the owner keeps: the newest per day, ISO week and month (grandfather-father-son), see prune_plain_copies.
 KEEP_DAILY, KEEP_WEEKLY, KEEP_MONTHLY = 7, 4, 6
@@ -129,6 +145,13 @@ def collect(*, data: Path, project_root: Path, private_dir: Optional[Path], tier
         for src in sorted(fs_dir.glob("*.db")):
             known.add(src)
             plan.sqlite.append((f"db/fileserver/{src.name}", src))
+    agent = data / "agent"
+    for src in sorted([*agent.glob("*.db"), *agent.glob("*/*.db")]):
+        rel = src.relative_to(agent)
+        if rel.parts[0] not in AGENT_REBUILDABLE and src.name not in AGENT_REBUILDABLE_DBS and src.is_file():
+            plan.sqlite.append((f"db/agent/{rel.as_posix()}", src))
+    records = {src for pattern in AGENT_RECORDS for src in agent.glob(pattern) if src.is_file() and src.suffix != ".db"}
+    plan.files += [(f"{AGENT_PREFIX}{src.relative_to(agent).as_posix()}", src) for src in sorted(records)]
     vault = data / "vault.enc"
     if vault.is_file():
         plan.files.append(("vault/vault.enc", vault))
@@ -253,6 +276,11 @@ def run(*, repo: Path, password: str, data: Path, project_root: Path, private_di
 
     plan = collect(data=data, project_root=project_root, private_dir=private_dir, tier_dirs=tier_dirs,
                    fileserver_dir=fileserver_dir)
+    older = [rel for rel in plan.unlisted if rel.startswith(OWN_BACKUPS)]
+    if older:
+        plan.excluded.append({"label": f"{len(older)} database(s) in {OWN_BACKUPS}", "path": OWN_BACKUPS, "reason": "ABP's own earlier backups"})
+        plan.unlisted = [rel for rel in plan.unlisted if rel not in older]
+    plan.sqlite += [(f"unlisted/{rel}", data / rel) for rel in plan.unlisted]      # no store claims them: reported, and kept
     staging = data / "state_backup" / "staging" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     try:
         manifest = stage(plan, staging, runtime=_runtime_part())
@@ -349,7 +377,7 @@ CREDENTIAL_COLUMNS = (
 KEY_SHAPED = (
     re.compile(r"sk-[A-Za-z0-9_-]{20,}"), re.compile(r"ghp_[A-Za-z0-9]{30,}"), re.compile(r"AKIA[0-9A-Z]{16}"),
     re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}"),
-    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S),
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S),      # a cut-off one too
 )
 KEY_SHAPED_BYTES = re.compile(rb"sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}"
                               rb"|-----BEGIN [A-Z ]*PRIVATE KEY-----")
@@ -378,10 +406,11 @@ def _live_credentials(sources: list[Path]) -> set[bytes]:
     return values
 
 
-def _scrub_copy(db: Path) -> dict[str, int]:
-    """Blank the credential columns of one copy, redact key-shaped text in its text columns, then rebuild it so no old
-    value survives in free pages (secure_delete, then VACUUM). Returns how many values changed, per column."""
+def _scrub_copy(db: Path, values: set[bytes] = frozenset()) -> dict[str, int]:
+    """Blank the credential columns of one copy, redact key-shaped text and the live credential `values` (one pasted into a
+    chat, say) in its text columns, then rebuild it so no old value survives in free pages (secure_delete, then VACUUM). Returns how many values changed, per column."""
     changed: dict[str, int] = {}
+    live = [v.decode("utf-8", "ignore") for v in values if len(v) >= MIN_SECRET_LEN]
     conn = sqlite3.connect(db)
     try:
         conn.execute("PRAGMA secure_delete = ON")
@@ -403,6 +432,8 @@ def _scrub_copy(db: Path) -> dict[str, int]:
                     new = value
                     for pattern in KEY_SHAPED:
                         new = pattern.sub("[redacted]", new)
+                    for secret in live:
+                        new = new.replace(secret, "[redacted]") if secret else new
                     if new != value:
                         conn.execute(f'UPDATE "{table}" SET "{col}" = ? WHERE rowid = ?', (new, rowid))
                         n += 1
@@ -469,6 +500,8 @@ def plain_copy(*, dest_root: Path, data: Path, project_root: Path, private_dir: 
     for rel, src in plan.files:
         if rel.startswith(SECRET_CONFIG_PREFIXES):
             plan.excluded.append({"label": rel, "path": rel, "reason": "secret-bearing config: never copied unencrypted"})
+        elif rel.startswith(AGENT_PREFIX):
+            plan.excluded.append({"label": rel, "path": rel, "reason": "a loose record that cannot be checked for keys: only in the encrypted backup"})
         else:
             kept.append((rel, src))
     plan.files = kept
@@ -478,7 +511,7 @@ def plain_copy(*, dest_root: Path, data: Path, project_root: Path, private_dir: 
     log(f"plain copy: {len(plan.files)} file(s), {len(plan.sqlite)} database(s) -> {dest}")
     stage(plan, dest)
     try:
-        changed = {rel: _scrub_copy(dest / rel) for rel, _ in plan.sqlite}
+        changed = {rel: _scrub_copy(dest / rel, values) for rel, _ in plan.sqlite}
         _refresh_manifest(dest)
         check = _leak_check(dest, values)
         report = verify(dest)
@@ -569,6 +602,159 @@ def run_scheduled() -> dict:
     if not sched["enabled"]:
         raise StateBackupError("the daily plain copy is off")
     return run_plain(Path(sched["dest"]))
+
+
+# ---- the encrypted backup from the Storage page: a remembered repository, a sealed password, a daily run -----------------
+SCHEDULED_EVERY_H = 20.0        # ABP's daily pass also runs at every start: one that ran this recently is not repeated
+_encrypted_lock = threading.Lock()
+
+
+def _encrypted_path() -> Path:
+    return _defaults()[0] / "state_backup" / "encrypted.json"
+
+
+def _encrypted_stored() -> dict:
+    try:
+        d = json.loads(_encrypted_path().read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def encrypted() -> dict:
+    """What the page shows of it: the folder, whether it runs every day, whether a password is saved (never the password)."""
+    d = _encrypted_stored()
+    repo = str(d.get("repo") or "")
+    return {"repo": repo, "enabled": bool(d.get("enabled")), "password_saved": bool(d.get("password")),
+            "exists": bool(repo) and (Path(repo) / "config.json").is_file()}
+
+
+def _check_repo_folder(repo: Path) -> None:
+    if not str(repo).strip() or not repo.is_absolute():
+        raise StateBackupError("the backup folder must be a full path, best on another drive")
+    data, project, private, tiers = _defaults()
+    here = repo.resolve()
+    for own in [data, project, *([private] if private else []), *(folder for _, folder in tiers)]:
+        if here == own.resolve() or here.is_relative_to(own.resolve()):
+            raise StateBackupError(f"the backup folder must be outside what it backs up ({own})")
+    if repo.exists() and not (repo / "config.json").is_file() and any(repo.iterdir()):
+        raise StateBackupError(f"{repo} holds other files: choose an empty or new folder")
+
+
+def _open_encrypted(repo: Path, password: str, again: str, *, create: bool):
+    """(repository, password). An empty password means the saved one. A new repository needs it twice: a typing mistake would
+    lock the owner out of every backup in it."""
+    from bot import vault
+    from bot.fileserver.store import FsError
+
+    d = _encrypted_stored()
+    if not password and d.get("password"):
+        if Path(str(d.get("repo") or "")) != repo:
+            raise StateBackupError("the saved password belongs to another folder: type the password of this one")
+        try:
+            password = again = vault.unseal(d["password"])
+        except vault.VaultError as exc:
+            raise StateBackupError(f"the saved password cannot be read ({exc}): type it again") from exc
+    if not password:
+        raise StateBackupError("type the backup password")
+    if not (repo / "config.json").is_file() and create and password != again:
+        raise StateBackupError("the two passwords are not the same")
+    try:
+        return _repo(repo, password, create=create), password
+    except FsError as exc:
+        raise StateBackupError(str(exc)) from exc
+
+
+def set_encrypted(*, repo: str, enabled: bool, password: str = "", again: str = "", forget_password: bool = False) -> dict:
+    """Save the folder and the daily run. A password that is given is proved against the repository (a new one is created with
+    it) and kept sealed; the daily run needs one."""
+    from bot import vault
+
+    folder = Path(repo.strip())
+    d = _encrypted_stored()
+    if forget_password:
+        d.pop("password", None)
+        enabled = False
+    elif not repo.strip():
+        if enabled:
+            raise StateBackupError("choose the backup folder first")
+        d = {}
+    else:
+        _check_repo_folder(folder)
+        if password or enabled:
+            _, password = _open_encrypted(folder, password, again, create=True)
+            d["password"] = vault.seal(password)
+        elif Path(str(d.get("repo") or "")) != folder:
+            d.pop("password", None)
+        d["repo"] = str(folder)
+    d["enabled"] = bool(enabled)
+    path = _encrypted_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".part")
+    tmp.write_text(json.dumps(d, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+    return encrypted()
+
+
+def _one_at_a_time(fn: Callable[[], dict]) -> dict:
+    if not _encrypted_lock.acquire(blocking=False):
+        raise StateBackupError("a state backup, check or restore is already running")
+    try:
+        return fn()
+    finally:
+        _encrypted_lock.release()
+
+
+def run_encrypted(repo: Path, password: str = "", again: str = "", log: Log = lambda m: None) -> dict:
+    def go() -> dict:
+        _check_repo_folder(repo)
+        _, pw = _open_encrypted(repo, password, again, create=True)
+        data, project, private, tiers = _defaults()
+        return run(repo=repo, password=pw, data=data, project_root=project, private_dir=private, tier_dirs=tiers, log=log)
+    return _one_at_a_time(go)
+
+
+def check_encrypted(repo: Path, password: str = "", log: Log = lambda m: None) -> dict:
+    def go() -> dict:
+        _, pw = _open_encrypted(repo, password, "", create=False)
+        return drill(repo=repo, password=pw, data=_defaults()[0], log=log)
+    return _one_at_a_time(go)
+
+
+def restore_encrypted(repo: Path, target: Path, password: str = "", log: Log = lambda m: None) -> dict:
+    """The newest state backup into an empty or new folder, checked. Never over live files."""
+    def go() -> dict:
+        from bot.fileserver import backup as fs_backup
+
+        if not str(target).strip() or not target.is_absolute():
+            raise StateBackupError("the folder to restore into must be a full path")
+        if target.exists() and (not target.is_dir() or any(target.iterdir())):
+            raise StateBackupError(f"{target} is not empty: choose an empty or new folder")
+        r, _ = _open_encrypted(repo, password, "", create=False)
+        snaps = [s for s in r.snapshots() if TAG in s.get("tags", [])]
+        if not snaps:
+            raise StateBackupError("this repository holds no state backup yet")
+        restored = fs_backup.restore(r, snaps[-1]["id"], str(target), log=log)
+        return {"folder": str(target), "restored_files": restored["files"], "ok": bool(verify(target).get("ok"))}
+    return _one_at_a_time(go)
+
+
+def run_encrypted_scheduled(now: Optional[datetime] = None) -> Optional[dict]:
+    """The daily pass: None when it is off or one ran in the last hours. A failure is kept for the page, then raised."""
+    d = encrypted()
+    if not d["enabled"]:
+        return None
+    data = _defaults()[0]
+    last = (status(data).get("last_run") or {}).get("at")
+    if last:
+        age = ((now or datetime.now(timezone.utc)) - datetime.fromisoformat(last)).total_seconds() / 3600
+        if 0 <= age < SCHEDULED_EVERY_H:
+            return None
+    try:
+        return run_encrypted(Path(d["repo"]))
+    except Exception as exc:
+        _write_status(data, {"last_failure": {"at": _now(), "error": f"{exc}"[:300]}})
+        raise
 
 
 # ---- prune: the owner's keep rules for the plain copies (grandfather-father-son) ---------------------------------------

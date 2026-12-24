@@ -88,6 +88,20 @@ async def run_state_backup_once() -> None:
         logger.exception("pruning the plain state copies failed")
 
 
+async def run_encrypted_backup_once() -> None:
+    """The daily encrypted state backup, when the owner has turned it on (bot/state_backup.py set_encrypted)."""
+    from bot import state_backup
+
+    try:
+        summary = await asyncio.to_thread(state_backup.run_encrypted_scheduled)
+        if summary:
+            logger.info("daily encrypted state backup: snapshot %s, %d file(s)", summary["snapshot"], summary["files"])
+    except state_backup.StateBackupError as exc:
+        logger.warning("daily encrypted state backup refused: %s", exc)
+    except Exception:
+        logger.exception("daily encrypted state backup failed")
+
+
 async def run_forever(stop_event: asyncio.Event) -> None:
     logger.info("retention pruning started (every %ds, config-driven)", RUN_INTERVAL_S)
     while not stop_event.is_set():
@@ -96,6 +110,7 @@ async def run_forever(stop_event: asyncio.Event) -> None:
         except Exception:
             logger.exception("retention pruning pass failed")
         await run_state_backup_once()
+        await run_encrypted_backup_once()
         try:
             await asyncio.wait_for(stop_event.wait(), timeout=RUN_INTERVAL_S)
         except asyncio.TimeoutError:

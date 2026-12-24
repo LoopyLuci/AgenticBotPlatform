@@ -92,7 +92,7 @@ def test_the_live_databases_are_read_never_written(live, tmp_path):
 
 def test_a_copy_that_still_holds_a_credential_is_removed_and_refused(live, tmp_path, monkeypatch):
     root, data = live
-    monkeypatch.setattr(sb, "_scrub_copy", lambda db: {})           # a scrub that does nothing
+    monkeypatch.setattr(sb, "_scrub_copy", lambda db, values: {})           # a scrub that does nothing
     dest_root = tmp_path / "out"
     with pytest.raises(sb.StateBackupError, match="credential"):
         sb.plain_copy(dest_root=dest_root, data=data, project_root=root, private_dir=None, tier_dirs=[])

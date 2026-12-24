@@ -52,11 +52,13 @@ async def _t(fn, *args, **kwargs):
 
 
 def _run(title: str, fn) -> dict:
-    """A background run (the same run registry as hosting); FsError becomes the run's error."""
+    """A background run (the same run registry as hosting); FsError or StateBackupError becomes the run's error."""
+    from bot.state_backup import StateBackupError
+
     def go(log):
         try:
             return fn(log)
-        except FsError as e:
+        except (FsError, StateBackupError) as e:
             from bot.hosting.store import HostingError
             raise HostingError(str(e)) from e
     return start_run(title, go)
@@ -344,7 +346,8 @@ def register(app: FastAPI, require_token: Callable) -> None:
     async def fs_recovery():
         return {"trash": await asyncio.to_thread(trash.items), "retention_days": trash.RETENTION_DAYS,
                 "state_backup": await asyncio.to_thread(state_backup.current_status),
-                "schedule": await asyncio.to_thread(state_backup.schedule)}
+                "schedule": await asyncio.to_thread(state_backup.schedule),
+                "encrypted": await asyncio.to_thread(state_backup.encrypted)}
 
     @app.post(f"{A}/recovery/trash/restore", dependencies=[Depends(operator)])
     async def fs_trash_restore(body: dict = Body(...)):
@@ -362,6 +365,29 @@ def register(app: FastAPI, require_token: Callable) -> None:
                                            keep_weekly=body.get("keep_weekly"), keep_monthly=body.get("keep_monthly"))
         except state_backup.StateBackupError as e:
             raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.put(f"{A}/recovery/encrypted", dependencies=[Depends(operator)])
+    async def fs_encrypted_set(body: dict = Body(...)):
+        """{repo, enabled, password, again, forget_password}: the encrypted backup's folder, its daily run and its saved password."""
+        try:
+            return await asyncio.to_thread(state_backup.set_encrypted, repo=str(body.get("repo") or ""), enabled=bool(body.get("enabled")),
+                                           password=str(body.get("password") or ""), again=str(body.get("again") or ""),
+                                           forget_password=bool(body.get("forget_password")))
+        except state_backup.StateBackupError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.post(f"{A}/recovery/encrypted/{{action}}", dependencies=[Depends(operator)])
+    async def fs_encrypted_run(action: str, body: dict = Body(...)):
+        """run | check | restore, with {repo, password, again, target}; an empty password means the saved one."""
+        repo, pw = Path(str(body.get("repo") or "").strip()), str(body.get("password") or "")
+        if action == "run":
+            return _run("State backup", lambda log: state_backup.run_encrypted(repo, pw, str(body.get("again") or ""), log))
+        if action == "check":
+            return _run("Restore check", lambda log: state_backup.check_encrypted(repo, pw, log))
+        if action == "restore":
+            target = Path(str(body.get("target") or "").strip())
+            return _run("Restore a state backup", lambda log: state_backup.restore_encrypted(repo, target, pw, log))
+        raise HTTPException(status_code=404, detail=f"no action {action}")
 
     @app.post(f"{A}/recovery/plain-copy", dependencies=[Depends(operator)])
     async def fs_plain_copy(body: dict = Body(...)):

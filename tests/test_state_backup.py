@@ -95,7 +95,7 @@ def test_the_drill_restores_the_newest_backup_and_verifies_it(world):
     report = sb.drill(repo=world["repo"], password=PASSWORD, data=world["data"])
     assert report["ok"] is True, report
     assert report["bad_files"] == [] and report["bad_databases"] == []
-    assert report["databases"] == 4 and report["unlisted"] == ["misc/stray.db"]
+    assert report["databases"] == 5 and report["unlisted"] == ["misc/stray.db"]
     assert not any((world["data"] / "state_backup" / "drill").glob("drill-*"))   # scratch cleaned up
 
 

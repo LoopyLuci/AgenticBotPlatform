@@ -47,7 +47,7 @@
   const chip = (cls, text) => `<span class="stp-chip ${cls}">${E(text)}</span>`;
   const meter = (used, total) => `<div class="stp-meter"><i style="width:${total ? Math.min(100, used / total * 100).toFixed(1) : 0}%"></i></div>`;
 
-  async function follow(run, logId) {
+  async function follow(run, logId, say) {
     const el = $(logId);
     if (el) { el.style.display = ''; el.textContent = ''; }
     let seen = 0;
@@ -56,14 +56,14 @@
       seen = r.log_total;
       if (el && r.log.length) { el.textContent += (el.textContent ? '\n' : '') + r.log.join('\n'); el.scrollTop = el.scrollHeight; }
       if (r.done) {
-        if (el) el.textContent += '\n' + (r.error ? `failed: ${r.error}` : `done: ${JSON.stringify(r.result).slice(0, 600)}`);
+        if (el) el.textContent += '\n' + (r.error ? `failed: ${r.error}` : say ? say(r.result) : `done: ${JSON.stringify(r.result).slice(0, 600)}`);
         if (r.error) toast(r.error, 'error'); else toast(`${run.title}: done`);
         return r;
       }
       await new Promise((ok) => setTimeout(ok, 1200));
     }
   }
-  const runInto = async (p, logId) => { try { await follow(await p, logId); } catch (e) { toast(errText(e), 'error'); } st.o = null; };
+  const runInto = async (p, logId, say) => { try { await follow(await p, logId, say); } catch (e) { toast(errText(e), 'error'); } st.o = null; };
 
   // ---- cold data tier and context vault (cards of the overview) ----
   const CATEGORY = { attachments: 'Chat attachments', logs: 'Rotated logs', support_bundles: 'Support bundles' };
@@ -217,19 +217,24 @@ ${inv.smartctl ? '' : '<p class="stp-muted">Install smartmontools (smartctl) for
 <datalist id="stp-sharelist">${shareNames.map((n) => `<option value="share:${E(n)}">`).join('')}</datalist>`;
   }
 
+  // ---- recovery: what the last backup and the last check say (redrawn in place after a run) ----
+  const isoWhen = (s) => (s ? new Date(s).toLocaleString() : 'never');
+  function lastBackup(run) {
+    return run ? `<div>Last backup ${isoWhen(run.at)}: ${E(run.files)} files, ${human(run.bytes)}, snapshot <span class="stp-mono">${E(run.snapshot)}</span></div>
+<div class="stp-muted">Left out on purpose: ${E((run.excluded || []).map((x) => x.label).join(', ') || 'nothing')}</div>
+${(run.unlisted || []).length ? `<div>${chip('', `${run.unlisted.length} database(s) ABP does not know`)} <span class="stp-muted">kept too: <span class="stp-mono">${E(run.unlisted.join(', '))}</span></span></div>` : ''}` : '<div class="stp-muted">No state backup has run yet.</div>';
+  }
+  function lastCheck(drill) {
+    const drillBad = drill ? drill.bad_files.length + drill.bad_databases.length : 0;
+    return drill ? `<div>Last check ${isoWhen(drill.at)}: ${chip(drill.ok && !drillBad ? 'ok' : 'bad', drill.ok && !drillBad ? 'verified' : 'failed')} ${E(drill.files)} files, ${E(drill.databases)} databases${drillBad ? `<div class="stp-muted stp-mono">${E([...drill.bad_files, ...drill.bad_databases].join(', '))}</div>` : ''}</div>` : '<div class="stp-muted">No restore check has run yet.</div>';
+  }
   async function recoveryTab() {
     const r = await api(`${A}/recovery`);
     const sb = r.state_backup || {};
     const run = sb.last_run, drill = sb.last_drill;
-    const isoWhen = (s) => (s ? new Date(s).toLocaleString() : 'never');
     const trashRow = (t) => `<tr><td class="stp-mono">${E(t.original)}</td><td>${E(t.session || '')}<div class="stp-muted">${E(t.reason || '')}</div></td><td>${human(t.size)}</td><td>${when(t.trashed_at)}</td>
 <td>${t.present ? (t.days_left > 0 ? `${E(t.days_left)} days left` : chip('warn', 'ready to purge')) : chip('bad', 'copy missing')}</td>
 <td><button class="btn ghost" data-trestore="${E(t.id)}"${t.present ? '' : ' disabled'}>Restore</button> <button class="btn ghost" data-tpurge="${E(t.id)}"${t.present && t.days_left <= 0 ? '' : ' disabled'}>Purge</button></td></tr>`;
-    const runCard = run ? `<div>Last backup ${isoWhen(run.at)}: ${E(run.files)} files, ${human(run.bytes)}, snapshot <span class="stp-mono">${E(run.snapshot)}</span></div>
-<div class="stp-muted">Left out on purpose: ${E((run.excluded || []).map((x) => x.label).join(', ') || 'nothing')}</div>
-${(run.unlisted || []).length ? `<div>${chip('warn', `${run.unlisted.length} database(s) in no store`)} <span class="stp-muted stp-mono">${E(run.unlisted.map((x) => x.path).join(', '))}</span></div>` : ''}` : '<div class="stp-muted">No state backup has run yet.</div>';
-    const drillBad = drill ? drill.bad_files.length + drill.bad_databases.length : 0;
-    const drillCard = drill ? `<div>Last check ${isoWhen(drill.at)}: ${chip(drill.ok && !drillBad ? 'ok' : 'bad', drill.ok && !drillBad ? 'verified' : 'failed')} ${E(drill.files)} files, ${E(drill.databases)} databases${drillBad ? `<div class="stp-muted stp-mono">${E([...drill.bad_files, ...drill.bad_databases].join(', '))}</div>` : ''}</div>` : '<div class="stp-muted">No restore check has run yet.</div>';
     const sched = r.schedule || { enabled: false, dest: '', keep_daily: 7, keep_weekly: 4, keep_monthly: 6 };
     const plain = sb.last_plain;
     const plainCard = `<div class="stp-card"><b>Plain copy</b>${plain ? `<div>Last copy ${isoWhen(plain.at)}: ${E(plain.databases)} databases (${E(plain.unlisted_copied)} unlisted), ${chip('ok', 'verified')}</div><div class="stp-muted stp-mono">${E(plain.copy)}</div><div class="stp-muted">Left out: ${E((plain.excluded || []).join(', ') || 'nothing')}</div>` : '<div class="stp-muted">No plain copy yet.</div>'}
@@ -240,12 +245,28 @@ ${(run.unlisted || []).length ? `<div>${chip('warn', `${run.unlisted.length} dat
 <div class="stp-muted">After each daily copy the older ones are pruned: the newest copy of each kept day, week and month stays, and the newest copy that passed its check is never deleted.</div>
 <div class="stp-muted">Unencrypted, so keep that drive private. Config files with API keys are never copied, credential columns are blanked, key-shaped text is redacted, and a copy that fails the check is removed.</div>
 <div class="stp-log" id="stp-p-log" style="display:none"></div></div>`;
+    const enc = r.encrypted || { repo: '', enabled: false, password_saved: false, exists: false };
+    const fail = sb.last_failure && (!run || sb.last_failure.at > run.at) ? `<div>${chip('bad', 'the last daily backup failed')} ${E(sb.last_failure.error)} <span class="stp-muted">${isoWhen(sb.last_failure.at)}</span></div>` : '';
+    const encCard = `<div class="stp-card"><b>Encrypted backup</b><div id="stp-e-last">${lastBackup(run)}</div>${fail}
+<div class="stp-muted">ABP's settings, chats and databases, locked with a password. Logins saved in ABP's vault can only be opened with this computer's vault key, which is left out on purpose.</div>
+<div class="stp-form"><label for="stp-e-repo">Backup folder</label><input id="stp-e-repo" value="${E(enc.repo)}" placeholder="a folder on another drive">
+<label for="stp-e-pw">Password</label><input id="stp-e-pw" type="password" autocomplete="new-password" placeholder="${enc.password_saved ? 'saved on this computer' : 'at least 10 characters'}">
+<label for="stp-e-pw2">Again (new backup)</label><input id="stp-e-pw2" type="password" autocomplete="new-password"></div>
+<label class="stp-row" style="flex-wrap:nowrap"><input type="checkbox" id="stp-e-on"${enc.enabled ? ' checked' : ''}> Back up every day (needs the saved password)</label>
+<div class="stp-row"><button class="btn" id="stp-e-run">Back up now</button><button class="btn ghost" id="stp-e-save">Save folder and password</button>${enc.password_saved ? '<button class="btn ghost" id="stp-e-forget">Forget the password</button>' : ''}</div>
+<div>${chip('warn', 'write the password down')} <span class="stp-muted">Nobody can recover it, and the saved copy is lost with this computer. The newest 10 backups are kept.</span></div>
+<div class="stp-log" id="stp-e-log" style="display:none"></div></div>`;
+    const checkCard = `<div class="stp-card"><b>Check and restore</b><div id="stp-c-last">${lastCheck(drill)}</div>
+<div class="stp-muted">The check restores the newest backup into a scratch folder and verifies every file, database and row count.</div>
+<div class="stp-row"><button class="btn ghost" id="stp-e-check">Check the newest backup</button></div>
+<div class="stp-row"><input id="stp-e-target" aria-label="Folder to restore into" placeholder="an empty folder" style="flex:1;min-width:180px"><button class="btn ghost" id="stp-e-restore">Restore into this folder</button></div>
+<div class="stp-muted">A restore writes only into that folder, never over what ABP is using. The folder and password above are used.</div>
+<div class="stp-log" id="stp-c-log" style="display:none"></div></div>`;
     return `<p class="stp-muted">Files agents remove are moved here, not deleted. Restore puts one back where it was and never overwrites a file that exists again. Purge is permanent and waits for the retention period.</p>
 <div class="stp-grid"><div class="stp-card" style="grid-column:1/-1"><b>Removed by agents</b>
 <table class="stp-table">${r.trash.map(trashRow).join('') || '<tr><td class="stp-muted">Nothing in the trash.</td></tr>'}</table>
 <div class="stp-muted">Kept ${E(r.retention_days)} days.</div></div>
-<div class="stp-card"><b>State backup</b>${runCard}<div class="stp-muted">Runs from the terminal: <span class="stp-mono">python -m bot.state_backup run --repo &lt;folder&gt;</span>, with the password in ABP_STATE_BACKUP_PASSWORD. This page shows the results.</div></div>
-<div class="stp-card"><b>Restore check</b>${drillCard}<div class="stp-muted">The check restores the newest backup into a scratch folder and verifies every file, database and row count.</div></div>${plainCard}</div>`;
+${encCard}${checkCard}${plainCard}</div>`;
   }
 
   // ---- wiring ----
@@ -338,6 +359,18 @@ ${(run.unlisted || []).length ? `<div>${chip('warn', `${run.unlisted.length} dat
     each('[data-tpurge]', (b) => { if (confirm('Purge this file for good? It cannot be recovered after this.')) act(() => send(`${A}/recovery/trash/purge`, 'POST', { id: b.dataset.tpurge }), 'Purged'); });
     on('stp-p-run', () => runInto(send(`${A}/recovery/plain-copy`, 'POST', { dest: $('stp-p-dest').value.trim() }), 'stp-p-log'));
     on('stp-p-save', () => act(() => send(`${A}/recovery/schedule`, 'PUT', { enabled: $('stp-p-on').checked, dest: $('stp-p-dest').value.trim(), keep_daily: +$('stp-p-kd').value, keep_weekly: +$('stp-p-kw').value, keep_monthly: +$('stp-p-km').value }), 'Schedule saved'));
+    const enc = (more) => ({ repo: $('stp-e-repo').value.trim(), password: $('stp-e-pw').value, again: $('stp-e-pw2').value, ...more });
+    const encRun = async (action, logId, more) => {
+      const said = { run: (x) => `Backed up: ${x.files} files, ${human(x.bytes)}.`, check: (x) => (x.ok ? `Verified: ${x.files} files and ${x.databases} databases are good.` : 'The check found damaged files.'),
+        restore: (x) => `${x.restored_files} files are in ${x.folder}. ${x.ok ? 'All verified.' : 'Some did not verify.'}` };
+      await runInto(send(`${A}/recovery/encrypted/${action}`, 'POST', enc(more)), logId, said[action]);
+      try { const s = (await api(`${A}/recovery`)).state_backup || {}; if ($('stp-e-last')) { $('stp-e-last').innerHTML = lastBackup(s.last_run); $('stp-c-last').innerHTML = lastCheck(s.last_drill); } } catch (e) { /* the log above already says how it went */ }
+    };
+    on('stp-e-run', () => encRun('run', 'stp-e-log'));
+    on('stp-e-check', () => encRun('check', 'stp-c-log'));
+    on('stp-e-restore', () => { const target = $('stp-e-target').value.trim(); if (!target) { toast('Choose the folder to restore into', 'error'); return; } encRun('restore', 'stp-c-log', { target }); });
+    on('stp-e-save', () => act(() => send(`${A}/recovery/encrypted`, 'PUT', enc({ enabled: $('stp-e-on').checked })), 'Saved'));
+    on('stp-e-forget', () => { if (confirm('Forget the saved password? The daily backup is switched off. The backups stay, and still need the password.')) act(() => send(`${A}/recovery/encrypted`, 'PUT', { repo: $('stp-e-repo').value.trim(), forget_password: true }), 'Forgotten'); });
     // apps
     each('[data-app]', (b) => {
       const id = b.dataset.app; const mounts = {};

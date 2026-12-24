@@ -5974,6 +5974,15 @@ export const operations = {
   "path_params": [],
   "query_params": []
  },
+ "POST /api/fileserver/recovery/encrypted/{action}": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/fileserver/recovery/encrypted/{action}",
+  "path_params": [
+   "action"
+  ],
+  "query_params": []
+ },
  "POST /api/fileserver/recovery/plain-copy": {
   "body": true,
   "method": "POST",
@@ -8987,6 +8996,13 @@ export const operations = {
   "path_params": [
    "name"
   ],
+  "query_params": []
+ },
+ "PUT /api/fileserver/recovery/encrypted": {
+  "body": true,
+  "method": "PUT",
+  "path": "/api/fileserver/recovery/encrypted",
+  "path_params": [],
   "query_params": []
  },
  "PUT /api/fileserver/recovery/schedule": {
@@ -13398,6 +13414,22 @@ export const operations = {
   "query_params": [
    "share"
   ]
+ },
+ "fs_encrypted_run_api_fileserver_recovery_encrypted__action__post": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/fileserver/recovery/encrypted/{action}",
+  "path_params": [
+   "action"
+  ],
+  "query_params": []
+ },
+ "fs_encrypted_set_api_fileserver_recovery_encrypted_put": {
+  "body": true,
+  "method": "PUT",
+  "path": "/api/fileserver/recovery/encrypted",
+  "path_params": [],
+  "query_params": []
  },
  "fs_events_api_fileserver_events_get": {
   "body": false,

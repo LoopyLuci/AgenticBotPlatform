@@ -39,10 +39,19 @@ has a `manifest.json` with:
 - `files`: `{path, sha256, size, kind}` for each staged file. `kind` is `file` or `sqlite`. A SQLite entry also carries
   `tables` (row counts).
 - `excluded`: `{label, reason}` for each store deliberately left out, such as the vault key.
-- `unlisted`: `{path}` for any `*.db` under the data folder that no store claims. This is the coverage audit.
+- `unlisted`: `{path}` for any `*.db` under the data folder that no store claims. This is the coverage audit. These are
+  backed up as well, as `unlisted/<path>`.
+
+`db/agent/` holds the databases of `data/agent` that cannot be made again (Local Chat conversations, plans, memory, router and
+usage history) and `agent/` its small records. Code indexes, worktrees, caches and browser profiles are left out.
 
 The drill restores the newest state snapshot into a temporary folder and checks every `sha256`, every SQLite
 `integrity_check`, and every recorded row count. It never touches live files.
+
+The Storage page's Recovery tab runs it with buttons: back up now, every day, check the newest backup, and restore the newest
+one into an empty folder (never over live files). A new repository asks for the password twice. The password is kept only when
+it is saved there, sealed with this machine's vault key, which the daily run needs. The vault key is not in the backup, so the
+saved copy is lost with the machine: the owner must keep the password elsewhere. A daily run that fails is shown on the page.
 
 ## C5. What can be recovered after a removal
 
