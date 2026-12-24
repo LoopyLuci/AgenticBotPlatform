@@ -58,6 +58,7 @@
 .me-main{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
 .me-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .me-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft);margin-right:4px}
+.me-chip[hidden]{display:none}
 .me-chip.warn{color:var(--warning-ink)}
 .me-chip.bad{background:var(--critical-soft);color:var(--critical-ink)}
 .me-bots{flex-basis:100%;background:var(--surface-2);border-radius:8px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
@@ -97,7 +98,7 @@
     const st = s.status || {};
     const place = s.path || s.repo || s.url || '';
     const state = busy === s.id || st.stage === 'fetching' || st.stage === 'ingesting' ? 'Reading…'
-      : st.stage === 'failed' ? `<span class="me-chip bad">failed</span> ${E(st.error)}` : `Read ${E(when(s.last_sync))}, ${E(s.kept || 0)} pieces kept`;
+      : st.stage === 'failed' ? `<span class="me-chip bad">failed</span> ${E(st.error)}` : `Read ${E(when(s.last_sync))}, ${E(s.kept || 0)} piece${s.kept === 1 ? '' : 's'} kept`;
     const picker = openBots !== s.id ? '' : `<div class="me-bots" role="group" aria-label="Who may read it">
       <label><input type="radio" name="me-who" value="all"${s.bots == null ? ' checked' : ''}> Every bot</label><label><input type="radio" name="me-who" value="some"${s.bots != null ? ' checked' : ''}> Only these (none ticked: no bot)</label>
       ${bots.map((b) => `<label><input type="checkbox" class="me-bot" value="${E(b.id)}"${(s.bots || []).includes(b.id) ? ' checked' : ''}> ${E(b.name)}</label>`).join('')}
@@ -199,7 +200,7 @@
         if (!content) return;
         const shared = scope === 'shared';
         const r = await send('/api/memory/entries', 'POST', { content, kind: val('me-kind'), shared, ...(shared ? {} : { instance_id: Number(scope) }) });
-        msg = r.duplicate ? 'That was already remembered.' : r.approved ? 'Remembered.' : 'Added. It waits for your approval below.';
+        msg = r.duplicate ? 'That was already remembered.' : r.approved ? 'Remembered.' : 'Added. It waits for your approval in the list.';
         found = null;
       }
       if (what === 'approve') await send(`/api/memory/entries/${key}/approve`, 'POST');
