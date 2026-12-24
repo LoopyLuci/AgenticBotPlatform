@@ -159,7 +159,8 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         "description": (
             "Read a file, relative to the working directory. Text files come back as they are; add offset (first "
             "line, 1-based) and limit (number of lines) for a slice of a long file, or line_numbers for numbered "
-            "lines. Notebooks (.ipynb) are shown as cells. Read a file before changing it."
+            "lines. Notebooks (.ipynb) are shown as cells, and a picture is shown to you if you can see images. "
+            "Read a file before changing it."
         ),
         "input_schema": {
             "type": "object",

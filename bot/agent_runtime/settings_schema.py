@@ -84,6 +84,7 @@ FIELDS: list[dict] = [
     _f("context.compact_at", "float", "Condense the conversation at", "When this fraction of the model's context window is used, older tool output is condensed so the conversation keeps fitting.", R, "Context", 0.7, min=0.1, max=0.95),
     _f("context.keep_tool_results", "int", "Recent tool results always kept", "The most recent tool outputs are never condensed.", R, "Context", 6, min=0, max=100),
     _f("compression_threshold_chars", "int", "Shorten tool output longer than", "Very long tool output is shortened to this size before it goes back to the model. 0 turns it off.", R, "Context", 60000, min=0, unit="characters", advanced=True),
+    _f("show_images", "bool", "Let agents look at pictures", "When an agent opens a picture or a screenshot, show it to the model as well. Pictures cost extra tokens, and go to the same provider as the rest of the chat.", R, "Behaviour", True),
     _f("show_thinking_summary", "bool", "Show a summary of the agent's thinking", "Include the model's reasoning summary in replies where the model provides one.", R, "Behaviour", False),
     _f("trace.enabled", "bool", "Record run traces", "Keep a step-by-step record of each run, used for debugging, session export and trajectory export.", R, "Behaviour", True),
     _f("prompt_caching.enabled", "bool", "Prompt caching", "Reuse the unchanged start of each prompt to cut cost and latency, on models that support it.", R, "Behaviour", True),

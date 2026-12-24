@@ -176,7 +176,7 @@ def _entry_chars(value: Any, depth: int = 0) -> int:
     if isinstance(value, list):
         return sum(_entry_chars(v, depth + 1) for v in value)
     if isinstance(value, dict):
-        if value.get("type") in ("image", "image_url"):
+        if value.get("type") in ("image", "image_url", "input_image"):
             return 4000                                    # an image costs roughly a thousand tokens whatever its bytes
         return sum(_entry_chars(v, depth + 1) for k, v in value.items() if k not in ("signature", "cache_control"))
     return len(str(value))

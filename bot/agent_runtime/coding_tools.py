@@ -693,7 +693,11 @@ def read_text(path: Path, rel: str, *, offset: Optional[int] = None, limit: Opti
     suffix = path.suffix.lower()
     record_read(path)
     if suffix in IMAGE_SUFFIXES:
-        return f"[image file {rel}, {path.stat().st_size} bytes; it cannot be shown as text]"
+        from bot.agent_runtime import vision
+
+        turn = vision.shown.get()
+        return turn.offer(path, rel) if turn is not None \
+            else f"[image file {rel}, {path.stat().st_size} bytes; it cannot be shown as text]"
     if suffix == ".ipynb":
         text = _notebook_text(path)
     elif suffix == ".pdf":

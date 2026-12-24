@@ -62,7 +62,7 @@ def _blocks_to_parts(content: Any) -> list[dict]:
                 if isinstance(inner, list):
                     inner = "\n".join(str(b.get("text", "")) for b in inner if isinstance(b, dict))
                 parts.append({"kind": "tool_result", "id": block.get("tool_use_id"), "text": _short(inner or "", MAX_TOOL_RESULT)})
-            elif block.get("type") in ("image", "image_url"):
+            elif block.get("type") in ("image", "image_url", "input_image"):
                 parts.append({"kind": "note", "text": "[an image was attached]"})
             elif block.get("type") in ("thinking", "redacted_thinking"):
                 continue                                                # reasoning is not part of the record

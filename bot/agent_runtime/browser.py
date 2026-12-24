@@ -378,7 +378,7 @@ async def _browser(inp: dict, *, workspace=None, instance_id=None, device_tier=N
             path = folder / f"page-{int(time.time())}.png"
             await session.page.screenshot(path=str(path))
             _taint(session.page.url)
-            return f"Saved a screenshot to {path.relative_to(Path(workspace or '.'))}. (Use snapshot to read the page.)"
+            return f"Saved a screenshot to {path.relative_to(Path(workspace or '.'))}. (Use snapshot to read the page, or read_file on it to look at it.)"
         elif action == "text":
             _taint(session.page.url)
             text = (await session.page.evaluate("() => document.body ? document.body.innerText : ''")).strip()

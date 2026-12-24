@@ -163,11 +163,16 @@ class NativeAgentBackend(Backend):
         holder: dict = {}
         ctx = dict(context or {})
         ctx["_pack_holder"] = holder
+        from bot.agent_runtime import vision
+
+        shown = vision.shown.set(vision.Shown() if vision.shown_enabled() else None)
         try:
             result = await self._ask(prompt, context=ctx, timeout_s=timeout_s)
         except BaseException as exc:  # noqa: BLE001 - recorded, then re-raised unchanged
             await _end_pack(holder, ok=False, error=f"{type(exc).__name__}: {exc}", interrupted=isinstance(exc, asyncio.CancelledError))
             raise
+        finally:
+            vision.shown.reset(shown)
         await _end_pack(holder, ok=True, text=getattr(result, "text", ""))
         return result
 
@@ -491,6 +496,7 @@ class NativeAgentBackend(Backend):
         cache_read_tokens: Optional[int] = None
         watch = loop_guard.Watchdog(loop_guard.limits())
         meter = turn_budget.active() or turn_budget.Meter()
+        pictures = vision.shown.get()              # what read_file put in front of the model this turn
         stop_hook_blocks = 0
         tool_calls_made = 0
         while True:
@@ -531,7 +537,16 @@ class NativeAgentBackend(Backend):
             view["chars"] = context_window.measure_chars(report.history, system_prompt, tool_schemas)
             _sent_at = time.monotonic()
             try:
-                response = await _send(active_transport, active_model)
+                try:
+                    response = await _send(active_transport, active_model)
+                except BackendError as first:
+                    # A model that cannot look at pictures turns the whole request down: ask again without them.
+                    if pictures is None or not pictures.fresh or not vision.refused(str(first)):
+                        raise
+                    pictures.drop("this model could not look at it")
+                    pictures.model_sees = False
+                    trace.active().note("the model refused a picture; asked again without it")
+                    response = await _send(active_transport, active_model)
             except BackendError as exc:
                 # A bounded chain of retries: first the one configured fallback
                 # provider/model (bot/agent_settings.py's fallback_provider/
@@ -557,6 +572,8 @@ class NativeAgentBackend(Backend):
                     raise
                 response = None
                 last_exc = exc
+                if pictures is not None:
+                    pictures.drop("shown to another model")    # each provider has its own form for a picture
                 hops = _failover_hops(instance_id, route_text, auto=self._auto, tried={_ref(active_transport, active_model)},
                                       parent_id=getattr(active_transport, "router_decision", None))
                 for hop_transport, hop_model in hops:
@@ -580,6 +597,8 @@ class NativeAgentBackend(Backend):
                         continue
                 if response is None:
                     raise last_exc from exc
+            if pictures is not None:
+                pictures.fresh = False
             context_window.observe(active_model, view["chars"], response.input_tokens)
             call_usd = meter.add(response, active_transport, active_model)
             trace.active().llm_call(
@@ -646,6 +665,8 @@ class NativeAgentBackend(Backend):
                 return BackendResult(text=response.text, tokens=total_tokens or None, raw=raw)
 
             results: list = []
+            if pictures is not None and pictures.model_sees:
+                pictures.model_sees = vision.model_sees(active_transport, active_model)
 
             async def _one(tc):
                 if progress is not None:
@@ -691,6 +712,10 @@ class NativeAgentBackend(Backend):
             for entry in active_transport.tool_result_messages(results):
                 history.append(entry)
                 db.append_agent_message(session_key, entry["role"], entry["content"])
+            opened = pictures.take(active_transport) if pictures is not None else None
+            if opened:
+                history.append(opened[0])
+                db.append_agent_message(session_key, opened[1]["role"], opened[1]["content"])
 
     async def _wrap_up(self, reason: str, *, history: list, transport, model: str, system_prompt: str, effort,
                        timeout_s: float, session_key: str, total_tokens: int, lazily_created: bool,
