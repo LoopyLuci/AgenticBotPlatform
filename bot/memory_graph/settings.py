@@ -6,6 +6,8 @@ from typing import Any, Optional
 
 DEFAULTS: dict[str, Any] = {
     "enabled": True,
+    "semantic": False,              # also match episodes by meaning, with the embedding model memories use (nothing without a neural one)
+    "semantic_floor": 0.55,         # similarity below this counts as unrelated
     "codeintel": True,              # resolve episode files to codeintel symbols (needs the repo to be indexable)
     "vault_fixes": True,            # error -> fix edges from the context vault's error_fix items
     "half_life_days": 30.0,         # recency decay of edges and episodes
@@ -15,7 +17,7 @@ DEFAULTS: dict[str, Any] = {
     "scan_episodes": 800,           # recall scans this many recent episodes
     "recall_k": 5,                  # default list length per section
     "max_output_chars": 4000,       # cap of the memory_relevant tool output
-    "weights": {"keyword": 0.45, "success": 0.25, "recency": 0.1, "graph": 0.2},
+    "weights": {"keyword": 0.45, "success": 0.25, "recency": 0.1, "graph": 0.2, "semantic": 0.35},
     "confidence_n": 3.0,            # an edge's confidence is n / (n + confidence_n)
 }
 

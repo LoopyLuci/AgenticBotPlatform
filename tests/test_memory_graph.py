@@ -106,6 +106,33 @@ def test_codeintel_proximity_surfaces_episodes_that_touched_referrers(store, rep
     assert far["episodes"] == []
 
 
+def test_matching_by_meaning_finds_the_same_work_in_other_words(store, monkeypatch):
+    import numpy as np
+
+    from bot.memory_graph import settings
+    from bot.memoryfabric import store as fabric
+
+    asked = []
+
+    def embed(texts):
+        asked.append(list(texts))
+        return np.asarray([[1.0, 0.0] if ("login" in t or "sign-in" in t) else [0.0, 1.0] for t in texts], dtype=np.float32)
+    monkeypatch.setattr(fabric, "embedder", lambda: ("tiny@local", embed))
+    same = _run(store, "repair the broken login", ["toolA"])
+    other = _run(store, "draw a poster", ["toolB"])
+    g, goal = Graph(db_path(store.path)), "sign-in page crashes"
+    off = {**settings.load({}), "codeintel": False}
+    on = {**off, "semantic": True}
+    assert recall.recall_for_task(goal, graph=g, cfg=off)["episodes"] == [] and asked == []       # off: nothing is sent anywhere
+    got = recall.recall_for_task(goal, graph=g, cfg=on)
+    assert [e["id"] for e in got["episodes"]] == [same] and got["tools"][0]["name"] == "toolA"
+    assert set(g.vectors("tiny@local")) == {same, other}
+    recall.recall_for_task(goal, graph=g, cfg=on)
+    assert asked[-1] == [goal]                                                                     # kept vectors are not asked for again
+    monkeypatch.setattr(fabric, "embedder", lambda: ("tiny@local", lambda texts: None))
+    assert recall.recall_for_task(goal, graph=g, cfg=on)["episodes"] == []                         # it stopped answering: words only
+
+
 def test_error_fix_edge_from_the_vault(store, monkeypatch):
     class FakeVault:
         def recall(self, *a, **k):

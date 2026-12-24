@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS mem_edges (
     src INTEGER NOT NULL, dst INTEGER NOT NULL, rel TEXT NOT NULL, n INTEGER DEFAULT 0, wins INTEGER DEFAULT 0,
     fails INTEGER DEFAULT 0, weight REAL DEFAULT 0.5, last_seen REAL DEFAULT 0, PRIMARY KEY (src, dst, rel));
 CREATE INDEX IF NOT EXISTS me_dst ON mem_edges(dst, rel);
+CREATE TABLE IF NOT EXISTS episode_vectors (episode TEXT NOT NULL, embedder TEXT NOT NULL, vec BLOB NOT NULL, PRIMARY KEY (episode, embedder));
 """
 _JSON_COLS = ("tools", "skills", "files", "errors", "outcome")
 _DICT_COLS = ("tools", "outcome")
@@ -135,11 +136,30 @@ class Graph:
                 extra = conn.execute("SELECT COUNT(*) FROM episodes").fetchone()[0] - max_episodes
                 if extra > 0:
                     conn.execute("DELETE FROM episodes WHERE id IN (SELECT id FROM episodes ORDER BY created LIMIT ?)", (extra,))
+                    conn.execute("DELETE FROM episode_vectors WHERE episode NOT IN (SELECT id FROM episodes)")
                 conn.execute("COMMIT")
                 return True
             except BaseException:
                 conn.execute("ROLLBACK")
                 raise
+        finally:
+            conn.close()
+
+    def vectors(self, embedder: str) -> dict[str, bytes]:
+        conn = self._conn()
+        try:
+            return {r["episode"]: r["vec"] for r in conn.execute("SELECT episode, vec FROM episode_vectors WHERE embedder=?", (embedder,))}
+        finally:
+            conn.close()
+
+    def save_vectors(self, embedder: str, rows: Iterable[tuple[str, bytes]]) -> None:
+        """An episode never changes, so its vector is kept until the episode goes or another embedder is used."""
+        conn = self._conn()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("DELETE FROM episode_vectors WHERE embedder<>?", (embedder,))
+            conn.executemany("INSERT OR REPLACE INTO episode_vectors VALUES (?,?,?)", [(e, embedder, v) for e, v in rows])
+            conn.execute("COMMIT")
         finally:
             conn.close()
 

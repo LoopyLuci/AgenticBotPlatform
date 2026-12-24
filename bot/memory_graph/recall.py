@@ -4,12 +4,14 @@ and what to avoid.
 Episode score = keyword (BM25 over goal + task type + tools + skills + file names)
               + graph proximity (the episode touched a file the goal names, or one codeintel hop from it)
               + success (the episode's outcome score, gated by relevance so an unrelated win does not surface)
+              + meaning (off by default, see below)
               + recency (exponential decay, half-life from settings)
 Tool / skill score blends the graph edge to the goal's task type (smoothed win rate, decayed, scaled by a confidence that grows
 with n) with the outcomes of the relevant episodes that used it. A tool or skill that mostly shows up in failed relevant
 episodes goes to `avoid`, with the errors those episodes ended on (and a known fix when the graph has one).
 
-Phase hook: `semantic_scores()` is where embeddings plug in (P3); it returns {} now and its weight is 0.
+With `semantic` on, episodes that mean the same in other words count too (`semantic_scores`): embeddings from the local model
+memories use. Without a neural one it adds nothing, since the keyword score already covers shared words.
 """
 from __future__ import annotations
 
@@ -59,9 +61,40 @@ def bm25(query: list[str], docs: list[list[str]], k1: float = 1.4, b: float = 0.
     return out
 
 
-def semantic_scores(goal: str, episodes: list[dict]) -> dict[str, float]:
-    """PHASE 3 HOOK: {episode id: similarity in [0, 1]} from embeddings. Not wired yet."""
-    return {}
+EMBED_PER_RECALL = 64         # episodes given a vector in one recall, newest first: a first use never holds up a turn for long
+
+
+def semantic_scores(goal: str, episodes: list[dict], graph: Graph, floor: float) -> dict[str, float]:
+    """{episode id: how alike in meaning, 0 to 1} for those above `floor`; {} without a neural embedder."""
+    import numpy as np
+
+    from bot.memoryfabric import store as fabric
+
+    try:
+        name, fn = fabric.embedder()
+        if name == "hash-tfidf" or not goal.strip():
+            return {}
+        have = graph.vectors(name)
+        new = [e for e in episodes if e["id"] not in have and e.get("goal_summary")][:EMBED_PER_RECALL]
+        vecs = fn([goal, *(e["goal_summary"] for e in new)])
+        if vecs is None or len(vecs) != len(new) + 1:
+            return {}
+        vecs = np.asarray(vecs, dtype=np.float32)
+        if new:
+            rows = [(e["id"], v.tobytes()) for e, v in zip(new, vecs[1:])]
+            graph.save_vectors(name, rows)
+            have.update(rows)
+        out = {}
+        for e in episodes:
+            vec = np.frombuffer(have.get(e["id"], b""), dtype=np.float32)
+            if vec.shape == vecs[0].shape:
+                sim = float(vec @ vecs[0])
+                if sim > floor:
+                    out[e["id"]] = min(1.0, (sim - floor) / max(1e-6, 1 - floor))
+        return out
+    except Exception:  # noqa: BLE001 - recall still works on keywords and edges
+        logger.debug("memory graph: matching by meaning failed", exc_info=True)
+        return {}
 
 
 def named_paths(goal: str, files: Optional[list[str]], root: Optional[Path]) -> set[str]:
@@ -148,7 +181,7 @@ def recall_for_task(goal: str, project: str = "", files: Optional[list[str]] = N
     prox = proximity(goal, files, root_p, cfg)
     kw = bm25(tokens(goal), [_doc(e) for e in eps])
     top = max(kw) if kw and max(kw) > 0 else 1.0
-    sem = semantic_scores(goal, eps)
+    sem = semantic_scores(goal, eps, graph, float(cfg["semantic_floor"])) if cfg.get("semantic") else {}
     scored = []
     for e, raw in zip(eps, kw):
         kws = raw / top if raw > 0 else 0.0
@@ -159,7 +192,7 @@ def recall_for_task(goal: str, project: str = "", files: Optional[list[str]] = N
         if rel < 0.1:
             continue
         outcome = float((e.get("outcome") or {}).get("score", 0.5))
-        score = (w["keyword"] * kws + w.get("graph", 0.0) * near + w["success"] * outcome * rel
+        score = (w["keyword"] * kws + w.get("graph", 0.0) * near + w.get("semantic", 0.0) * sem.get(e["id"], 0.0) + w["success"] * outcome * rel
                  + w["recency"] * decay(e["created"], half, now))
         scored.append((score, rel, kws, near, e))
     scored.sort(key=lambda r: r[0], reverse=True)

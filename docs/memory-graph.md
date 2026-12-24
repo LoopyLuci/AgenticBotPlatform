@@ -44,7 +44,8 @@ names, or one codeintel hop away: importers, imports, test map, files referencin
 episodes that used it. Tools and skills that mostly appear in failed relevant episodes go to `avoid`, with the errors those
 episodes ended on and a known fix if the graph has one. The agent tool `memory_relevant` wraps it with capped output.
 
-Config (`memory_graph:`): enabled (true), codeintel, vault_fixes, half_life_days, max_files, max_symbols_per_file,
+Config (`memory_graph:`; the main ones are on the ABP Agents page, Runtime): enabled (true), semantic (false: also match
+earlier tasks by meaning, with the local embedding model memories use), semantic_floor, codeintel, vault_fixes, half_life_days, max_files, max_symbols_per_file,
 max_episodes, scan_episodes, recall_k, max_output_chars, weights, confidence_n. Defaults in `bot/memory_graph/settings.py`.
 
 ## Hooks for later phases
