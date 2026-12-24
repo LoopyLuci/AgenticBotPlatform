@@ -51,7 +51,7 @@ def _sha(repo):
 def make_task(repo, **over):
     base = dict(id="add-fix", title="add() subtracts", kind="bugfix", commit=_sha(repo), subject="add() adds",
                 prompt="calc.add(2, 3) returns -1, it should return 5.", tests=["tests/test_calc.py"], test_files=["tests/test_calc.py"],
-                timeout_s=60)
+                timeout_s=600)          # scripted, so never slow by itself: only git and pytest on a busy disk are
     base.update(over)
     return fb.FactoryTask(**base)
 
