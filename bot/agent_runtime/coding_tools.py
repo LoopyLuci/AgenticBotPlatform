@@ -665,7 +665,10 @@ def _pdf_text(path: Path) -> str:
     try:
         reader = pypdf.PdfReader(str(path))
         pages = reader.pages[:PDF_MAX_PAGES]
-        text = "\n\n".join(f"# [page {i + 1}]\n{(p.extract_text() or '').strip()}" for i, p in enumerate(pages))
+        found = [(p.extract_text() or "").strip() for p in pages]
+        if not any(found):
+            return f"[PDF with {len(reader.pages)} page(s) and no text in it: probably scanned pages]"
+        text = "\n\n".join(f"# [page {i + 1}]\n{t}" for i, t in enumerate(found))
         more = f"\n\n... ({len(reader.pages) - PDF_MAX_PAGES} more pages)" if len(reader.pages) > PDF_MAX_PAGES else ""
         return text + more
     except Exception as exc:  # noqa: BLE001 - a bad PDF is a message, not a crash

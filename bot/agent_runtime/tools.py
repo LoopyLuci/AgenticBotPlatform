@@ -1203,8 +1203,8 @@ async def _execute_tool(
             raise ToolError(f"{tool_input.get('path')!r} does not exist")
         if not path.is_file():
             raise ToolError(f"{tool_input.get('path')!r} is not a file")
-        return coding_tools.read_text(
-            path, rel, offset=tool_input.get("offset"), limit=tool_input.get("limit"),
+        return await asyncio.to_thread(                # a long PDF or a big picture takes seconds
+            coding_tools.read_text, path, rel, offset=tool_input.get("offset"), limit=tool_input.get("limit"),
             numbered=bool(tool_input.get("line_numbers")), max_chars=MAX_READ_CHARS,
         )
 
