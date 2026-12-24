@@ -24,6 +24,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from bot import fsutil
+
 RETENTION_DAYS = 30
 SIDECAR = ".trash.json"
 _DAY = 86400
@@ -110,7 +112,7 @@ def trash_file(workspace: Path, path: Path, *, session: str, reason: str, root: 
             "session": session, "reason": reason, "trashed_at": now, "retention_days": RETENTION_DAYS}
     tmp = _sidecar(dest).with_name(_sidecar(dest).name + ".part")
     tmp.write_text(json.dumps(item), encoding="utf-8")
-    os.replace(tmp, _sidecar(dest))
+    fsutil.replace(tmp, _sidecar(dest))
     return {**item, "id": dest.relative_to(base).as_posix()}
 
 

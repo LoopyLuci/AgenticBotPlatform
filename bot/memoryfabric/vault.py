@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 from urllib.parse import quote
 
+from bot import fsutil
 from bot import db, memory
 from bot.memoryfabric import knowledge
 
@@ -49,7 +50,7 @@ def _atomic(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, path)
+    fsutil.replace(tmp, path)
 
 
 def _iso(t: float) -> str:

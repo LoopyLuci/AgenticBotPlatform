@@ -56,6 +56,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional
 
+from bot import fsutil
+
 FORMAT = 1
 TAG = "abp-state"
 KEEP = {"keep_last": 10}
@@ -330,7 +332,7 @@ def _write_status(data: Path, update: dict) -> None:
     current.update(update)
     tmp = path.with_name(path.name + ".part")
     tmp.write_text(json.dumps(current, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    fsutil.replace(tmp, path)
 
 
 def status(data: Path) -> dict:
@@ -692,7 +694,7 @@ def set_encrypted(*, repo: str, enabled: bool, password: str = "", again: str = 
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".part")
     tmp.write_text(json.dumps(d, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    fsutil.replace(tmp, path)
     return encrypted()
 
 

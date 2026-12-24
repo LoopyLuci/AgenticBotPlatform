@@ -30,6 +30,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from bot import fsutil
+
 CHUNK_BYTES = 8 * 1024 * 1024
 MIN_CHUNK_BYTES, MAX_CHUNK_BYTES = 64 * 1024, 64 * 1024 * 1024
 DEFAULT_CAP_GB = 20.0
@@ -165,7 +167,7 @@ class BlobStore:
         dest.parent.mkdir(parents=True, exist_ok=True)
         tmp = dest.with_name(dest.name + ".part")
         shutil.copyfile(src, tmp)
-        os.replace(tmp, dest)
+        fsutil.replace(tmp, dest)
         return dest
 
     def _touch(self, h: str) -> None:

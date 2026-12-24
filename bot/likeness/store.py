@@ -13,6 +13,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Optional
 
+from bot import fsutil
+
 _lock = threading.Lock()
 KINDS = ("self", "consented")
 
@@ -49,7 +51,7 @@ def _write(name: str, rows: list[dict]) -> None:
     p = root() / name
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(rows, indent=1), encoding="utf-8")
-    os.replace(tmp, p)
+    fsutil.replace(tmp, p)
 
 
 def _public(c: dict) -> dict:

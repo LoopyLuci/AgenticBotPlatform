@@ -6,14 +6,15 @@ ask to be *used* as a model, but cannot spend the desktop's models or providers.
 """
 from __future__ import annotations
 
+import asyncio
 import hmac
 import os
 from typing import Optional
 
-from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi import Body, Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
 
-from bot import browser_bridge as bb, db
+from bot import browser_bridge as bb, db, privacy, voice
 from bot import browser_gateway as gw
 
 NAMESPACES = gw.RESERVED_PROVIDERS
@@ -85,15 +86,68 @@ def register(app: FastAPI, strict_auth) -> None:
         except gw.GatewayError as exc:
             return _error(exc)
 
-    def _unavailable(path: str, name: str, note: str) -> None:
-        async def handler():
-            return JSONResponse(gw.GatewayError(501, note, code="not_implemented").body(), status_code=501)
-        handler.__name__ = name
-        app.post(path, dependencies=gdep)(handler)
+    def _sensitive(request: Request) -> bool:
+        return request.headers.get("x-abp-sensitive", "").lower() in ("1", "true", "yes")
 
-    _unavailable("/api/browser/v1/audio/transcriptions", "v1_transcriptions",
-                 "speech-to-text has no HTTP endpoint yet - a whisper catalog model can be driven from the extension side, but this route is not wired")
-    _unavailable("/api/browser/v1/audio/speech", "v1_speech", "text-to-speech is not in the in-browser model catalog yet")
+    def _voice_ready(kind: str, request: Request) -> None:
+        """Speech runs on the engine set up for voice messages (Agents page, Voice & chat apps); refuse plainly when there is none
+        or when it would send the content somewhere it may not go."""
+        what = "speech to text" if kind == "stt" else "text to speech"
+        if not (voice.stt_enabled() if kind == "stt" else voice.tts_enabled()):
+            raise gw.GatewayError(503, f"{what} is not set up", code="voice_not_configured", kind="api_error",
+                                  hint="choose an engine on the ABP Agents page, Voice & chat apps")
+        host = voice.leaves_the_machine(kind)
+        if host and privacy.enabled():
+            raise gw.GatewayError(403, f"privacy mode is on, and {what} is set to use {host}", code="egress_blocked",
+                                  hint="choose an engine that runs on this computer")
+        if host and _sensitive(request):
+            raise gw.GatewayError(403, f"this request is marked sensitive, and {what} is set to use {host}", code="egress_blocked",
+                                  hint="choose an engine that runs on this computer")
+
+    @app.post("/api/browser/v1/audio/transcriptions", dependencies=gdep)
+    async def v1_transcriptions(request: Request, file: UploadFile = File(...), model: str = Form(""),
+                                response_format: str = Form("json")):
+        """`model` is accepted because every client sends one; the configured engine decides which model runs."""
+        try:
+            await asyncio.to_thread(_voice_ready, "stt", request)
+            if response_format not in ("json", "text"):
+                raise gw.GatewayError(400, f"response_format {response_format!r} is not supported; use json or text", code="unsupported_format")
+            limit = voice.max_bytes()
+            audio = await file.read(limit + 1)
+            if not audio:
+                raise gw.GatewayError(400, "the audio file is empty", code="empty_audio")
+            if len(audio) > limit:
+                raise gw.GatewayError(413, f"the audio file is larger than the {limit:,} bytes allowed", code="audio_too_large",
+                                      hint="raise the longest voice message on the ABP Agents page, Voice & chat apps")
+            mime = file.content_type or "application/octet-stream"
+            try:
+                text = await voice.transcribe(audio, mime, filename=voice.audio_name(file.filename or "", mime))
+            except voice.VoiceError as exc:
+                raise gw.GatewayError(502, str(exc), code="transcription_failed", kind="api_error") from exc
+        except gw.GatewayError as exc:
+            return _error(exc)
+        return PlainTextResponse(text) if response_format == "text" else JSONResponse({"text": text})
+
+    @app.post("/api/browser/v1/audio/speech", dependencies=gdep)
+    async def v1_speech(request: Request, body: dict = Body(...)):
+        """Answers in the format asked for, or in the configured one when none is asked for."""
+        try:
+            await asyncio.to_thread(_voice_ready, "tts", request)
+            text, fmt = body.get("input"), str(body.get("response_format") or "").lower()
+            if not isinstance(text, str) or not text.strip():
+                raise gw.GatewayError(400, "input is required (the text to speak)", code="missing_input")
+            if len(text.strip()) > voice.MAX_TTS_CHARS:
+                raise gw.GatewayError(400, f"input is longer than {voice.MAX_TTS_CHARS:,} characters; send it in parts", code="input_too_long")
+            if fmt and fmt not in voice.tts_formats():
+                raise gw.GatewayError(400, f"the configured speech engine cannot make {fmt!r}; it makes {', '.join(voice.tts_formats())}",
+                                      code="unsupported_format")
+            try:
+                audio, mime, ext = await voice.synthesize(text, fmt=fmt, voice=str(body.get("voice") or ""))
+            except voice.VoiceError as exc:
+                raise gw.GatewayError(502, str(exc), code="speech_failed", kind="api_error") from exc
+        except gw.GatewayError as exc:
+            return _error(exc)
+        return Response(audio, media_type=mime, headers={"Content-Disposition": f'inline; filename="speech.{ext}"'})
 
     @app.get("/api/browser/models/catalog", dependencies=dep)
     async def models_catalog(task: Optional[str] = None):

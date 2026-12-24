@@ -20,6 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
+from bot import fsutil
 from bot.likeness import onnxfix, store
 
 BASE = "https://github.com/facefusion/facefusion-assets/releases/download/models-3.0.0/"
@@ -90,7 +91,7 @@ def _fetch(f: File) -> Path:
     if not _verified(tmp, f):
         tmp.unlink(missing_ok=True)
         raise RuntimeError(f"{f.name}: the download does not match its pinned SHA-256; not used")
-    os.replace(tmp, dest)
+    fsutil.replace(tmp, dest)
     _checked.add(dest)
     return dest
 
@@ -117,7 +118,7 @@ def ensure() -> dict[str, Path]:
         if not _derived_ok(cv, emap):
             data, em, _ = onnxfix.patch_inswapper(sw.read_bytes())
             cv.with_suffix(".part").write_bytes(data)
-            os.replace(cv.with_suffix(".part"), cv)
+            fsutil.replace(cv.with_suffix(".part"), cv)
             np.save(emap, em)
         return {"swapper": cv, "emap": emap, "arcface": arc}
 

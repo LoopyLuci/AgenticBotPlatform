@@ -36,6 +36,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
+from bot import fsutil
 from bot.fileserver.store import FsError, load, update
 
 Log = Callable[[str], None]
@@ -221,7 +222,7 @@ def restore(repo: Repo, sid: str, target: str, include: str = "", log: Log = lam
         with open(tmp, "wb") as out:
             for cid in f["chunks"]:
                 out.write(repo.get(cid))
-        os.replace(tmp, dest)
+        fsutil.replace(tmp, dest)
         os.utime(dest, (f["mtime"], f["mtime"]))
         n += 1
         b += f["size"]

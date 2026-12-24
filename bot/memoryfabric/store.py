@@ -23,6 +23,8 @@ HASH_FLOOR, RELATIVE = 0.06, 0.6     # recall: the hashed embedder's floor; the 
 DEFAULTS = {"shared_approval": True, "recall_k": 6, "recall_min": 0.45, "block_chars": 4000, "handoff_chars": 6000,
             "handoff_turns": 12, "inject": True, "auto_extract": True, "summarizer": "", "vault": True,
             "auto_fetch_minutes": 20}
+MAXIMUM = {"recall_k": 100, "recall_min": 1, "block_chars": 100_000, "handoff_chars": 200_000, "handoff_turns": 500,
+           "auto_fetch_minutes": 10_080}
 _ready_for: Optional[str] = None      # the database file the tables were made in
 
 
@@ -64,6 +66,13 @@ def set_settings(changes: dict) -> dict:
     bad = set(changes) - set(DEFAULTS)
     if bad:
         raise ValueError(f"unknown memory setting(s): {', '.join(sorted(bad))}")
+    for k, v in changes.items():
+        want = type(DEFAULTS[k])
+        ok = isinstance(v, bool) == (want is bool) and isinstance(v, (int, float) if want in (int, float) else want)
+        if not ok:
+            raise ValueError(f"{k} is {'on or off' if want is bool else 'text' if want is str else 'a number'}")
+        if want in (int, float) and not 0 <= v <= MAXIMUM.get(k, 1_000_000):
+            raise ValueError(f"{k} is from 0 to {MAXIMUM.get(k, 1_000_000):,}")
     c = _conn()
     with db._lock:
         c.executemany("INSERT OR REPLACE INTO mf_settings(key, value) VALUES(?, ?)", [(k, json.dumps(v)) for k, v in changes.items()])

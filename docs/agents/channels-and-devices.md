@@ -79,6 +79,11 @@ any model call - see [models.md](models.md)) or a command you supply (whisper.cp
 an OpenAI-compatible `/audio/speech` endpoint, Windows' built-in speech (verified here: it produced a real WAV file), or a
 command (Piper, espeak).
 
+Other programs can use the same two engines through ABP's OpenAI-compatible gateway, with the dashboard token:
+`POST /api/browser/v1/audio/transcriptions` (a `file` upload; answers `json` or `text`) and `POST /api/browser/v1/audio/speech`
+(`input`, optional `voice` and `response_format`). The engine set up here decides the model, whatever `model` the caller names.
+In privacy mode, or with `X-ABP-Sensitive: true`, a request is refused when its engine is not on this computer.
+
 **Telegram, Discord and Slack all run this one pipeline** (`bot/voice.py`, `bot/platforms/_voice.py` for the two
 adapters) off the same `voice:` block - there is no second implementation and no per-platform setting. A voice message
 is transcribed, the reply begins "Heard: ..." so a wrong transcript is visible, and then it is handled exactly like

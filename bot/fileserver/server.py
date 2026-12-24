@@ -48,6 +48,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from starlette.routing import Route
 
+from bot import fsutil
 from bot.fileserver import shares
 from bot.fileserver.store import FsError, load, root, update
 
@@ -165,7 +166,7 @@ async def write_stream(dest: Path, stream, overwrite: bool) -> int:
                 n += len(chunk)
         finally:
             await asyncio.to_thread(f.close)
-        os.replace(tmp, dest)
+        await asyncio.to_thread(fsutil.replace, tmp, dest)
     finally:
         if tmp.exists():
             tmp.unlink()
@@ -337,7 +338,7 @@ def build_app() -> Starlette:
                     tmp.unlink(missing_ok=True)
                     update("uploads", {}, lambda us: us.pop(uid, None))
                     return _err(FsError("the file arrived damaged (its SHA-256 does not match); upload it again"), 422)
-            os.replace(tmp, u["dest"])
+            await asyncio.to_thread(fsutil.replace, tmp, u["dest"])
             update("uploads", {}, lambda us: us.pop(uid, None))
         return JSONResponse({"offset": have, "done": done}, headers={"Upload-Offset": str(have)})
 

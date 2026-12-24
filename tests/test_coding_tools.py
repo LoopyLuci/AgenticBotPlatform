@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 
 import pytest
 
-from bot.agent_runtime import coding_tools, toolspec, tools
+from bot import fsutil
+from bot.agent_runtime import coding_tools, permissions, toolspec, tools
 from bot.agent_runtime.errors import ToolError
 
 
@@ -351,3 +353,72 @@ def test_leaf_subagents_get_the_registered_tools_but_not_the_ones_that_delegate(
     assert {"edit_file", "grep", "glob", "shell_output"} <= registered
     leaf = (frozenset(tools.TOOL_SCHEMA_NAMES) | registered) - subagents.LEAF_BLOCKED_TOOLS
     assert "edit_file" in leaf and "spawn_subagent" not in leaf
+
+
+# ---- notebook_edit ---------------------------------------------------------------
+def _nb(ws, rel="a.ipynb", **kw):
+    nb = {"cells": [{"cell_type": "markdown", "id": "m1", "metadata": {}, "source": ["# Title é\n", "text"]},
+                    {"cell_type": "code", "execution_count": 3, "id": "c1", "metadata": {"tags": ["keep"]},
+                     "outputs": [{"output_type": "stream", "name": "stdout", "text": ["1\n"]}], "source": ["print(1)"]}],
+          "metadata": {"kernelspec": {"name": "python3"}}, "nbformat": 4, "nbformat_minor": 5, **kw}
+    return put(ws, rel, json.dumps(nb, ensure_ascii=False, indent=1) + "\n")
+
+
+def test_notebook_replace_changes_only_that_cell_and_drops_its_old_output(ws):
+    p = _nb(ws)
+    before = p.read_text(encoding="utf-8")
+    out = call(ws, "notebook_edit", path="a.ipynb", cell=1, source="x = 2\nprint(x)\n")
+    nb = json.loads(p.read_text(encoding="utf-8"))
+    assert nb["cells"][1] == {"cell_type": "code", "execution_count": None, "id": "c1", "metadata": {"tags": ["keep"]},
+                              "outputs": [], "source": ["x = 2\n", "print(x)\n"]}
+    assert "-print(1)" in out and "+x = 2" in out
+    after = p.read_text(encoding="utf-8")
+    assert after.split('"cell_type": "code"')[0] == before.split('"cell_type": "code"')[0]      # the rest is byte for byte the same
+    assert after.endswith("}\n") and "é" in after
+
+
+def test_notebook_insert_delete_and_create(ws):
+    p = _nb(ws)
+    call(ws, "notebook_edit", path="a.ipynb", mode="insert", cell=1, source="note", cell_type="markdown")
+    call(ws, "notebook_edit", path="a.ipynb", mode="insert", source="y = 1")
+    cells = json.loads(p.read_text(encoding="utf-8"))["cells"]
+    assert [c["cell_type"] for c in cells] == ["markdown", "markdown", "code", "code"]
+    assert cells[1]["id"] and "outputs" not in cells[1] and cells[3]["outputs"] == []
+    call(ws, "notebook_edit", path="a.ipynb", mode="delete", cell=0)
+    assert json.loads(p.read_text(encoding="utf-8"))["cells"][0]["source"] == ["note"]
+    assert "[cell 0: markdown]\nnote" in call(ws, "read_file", path="a.ipynb")                   # the numbers read_file shows
+    call(ws, "notebook_edit", path="new/b.ipynb", mode="insert", source="z = 1")
+    assert json.loads((ws / "new/b.ipynb").read_text(encoding="utf-8"))["nbformat"] == 4
+
+
+def test_notebook_edit_refuses_what_it_cannot_do_safely(ws):
+    p = _nb(ws)
+    before = p.read_bytes()
+    fails(ws, "notebook_edit", "0 to 1", path="a.ipynb", cell=2, source="x")
+    fails(ws, "notebook_edit", "0 to 1", path="a.ipynb", source="x")
+    fails(ws, "notebook_edit", "source is required", path="a.ipynb", cell=0)
+    fails(ws, "notebook_edit", "mode must be", path="a.ipynb", cell=0, source="x", mode="swap")
+    fails(ws, "notebook_edit", "not a notebook", path="a.py", cell=0, source="x")
+    fails(ws, "notebook_edit", "does not exist", path="none.ipynb", cell=0, source="x")
+    put(ws, "old.ipynb", '{"worksheets": [], "nbformat": 3}', read=False)
+    fails(ws, "notebook_edit", "read .*read_file", path="old.ipynb", cell=0, source="x")
+    coding_tools.record_read(ws / "old.ipynb")
+    fails(ws, "notebook_edit", "no list of cells", path="old.ipynb", cell=0, source="x")
+    assert p.read_bytes() == before
+    assert tools.is_dangerous("notebook_edit") and "notebook_edit" in permissions.EDIT_TOOLS
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows refuses to replace an open file")
+def test_a_save_waits_while_another_program_has_the_file_open(ws, monkeypatch):
+    p = put(ws, "busy.txt", "one\n")
+    real, tries = fsutil.os.replace, []
+
+    def busy_twice(src, dst):
+        tries.append(dst)
+        if len(tries) < 3:
+            raise PermissionError(13, "in use")
+        return real(src, dst)
+
+    monkeypatch.setattr(fsutil.os, "replace", busy_twice)
+    call(ws, "edit_file", path="busy.txt", old_string="one", new_string="two")
+    assert p.read_text(encoding="utf-8") == "two\n" and len(tries) == 3

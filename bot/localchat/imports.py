@@ -30,6 +30,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
+from bot import fsutil
+
 SOURCES = ("hermes", "opencode")
 KINDS = ("sessions", "memories", "skills", "config")
 LABEL = {"hermes": "Hermes", "opencode": "OpenCode"}
@@ -435,7 +437,7 @@ def _opencode_config() -> dict:
 def _write_json(path: Path, doc: Any) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
+    fsutil.replace(tmp, path)
 
 
 def _read_json(path: Path, default: Any) -> Any:

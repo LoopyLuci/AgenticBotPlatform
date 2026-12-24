@@ -10,7 +10,8 @@
 
 Each source has budgets (max_items, max_chars a sync) so a chatty source cannot flood the base; each sync records
 its stage and counts, and every source's freshness is derived from its newest chunk (active <= 30 s, recent <= 5 min,
-idle). Items that vanish from a source are removed; a sync is followed by a diff snapshot (bot/memoryfabric/diff.py).
+idle). A source's `bots` says which bots may read it: absent or None is every bot, a list is only those, an empty list
+is no bot at all (the owner's own pages still see it). Items that vanish from a source are removed; a sync is followed by a diff snapshot (bot/memoryfabric/diff.py).
 """
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Any, Iterator, Optional
 
 import httpx
 
@@ -73,8 +74,26 @@ def get(source_id: str) -> dict:
     return _row(r)
 
 
+def _clean_bots(bots: Any) -> Optional[list[int]]:
+    if bots is None:
+        return None
+    if not isinstance(bots, list) or any(isinstance(b, bool) or not isinstance(b, int) for b in bots):
+        raise ValueError("bots is a list of bot ids, or null for every bot")
+    return sorted(set(bots))
+
+
+def hidden_from(instance_id: Optional[int]) -> frozenset[str]:
+    """The sources a bot may not read. No bot (the owner's own pages and tools) sees everything."""
+    if instance_id is None:
+        return frozenset()
+    rows = _conn().execute("SELECT id, config FROM kb_sources").fetchall()
+    allowed = {sid: json.loads(cfg).get("bots") for sid, cfg in rows}
+    return frozenset(sid for sid, bots in allowed.items() if bots is not None and int(instance_id) not in bots)
+
+
 def add(kind: str, label: str = "", **config) -> dict:
     known = kinds()
+    bots = _clean_bots(config.pop("bots", None))              # not part of what the source is, so not of its id
     if kind not in known or kind == "notes":
         raise ValueError(f"a source is one of {', '.join(k for k in known if k != 'notes')}")
     for f in known[kind]:
@@ -90,7 +109,7 @@ def add(kind: str, label: str = "", **config) -> dict:
     if kind in ("rss", "web") and not re.match(r"https?://", config["url"]):
         raise ValueError("url is an http(s) address")
     sid = f"{kind}-" + hashlib.sha1(json.dumps([kind, config], sort_keys=True).encode()).hexdigest()[:8]
-    cfg = {"max_items": 200, "max_chars": 2_000_000, **{k: v for k, v in config.items() if v not in (None, "")}}
+    cfg = {"max_items": 200, "max_chars": 2_000_000, **{k: v for k, v in config.items() if v not in (None, "")}, "bots": bots}
     c = _conn()
     with db._lock:
         c.execute("INSERT OR REPLACE INTO kb_sources(id, kind, label, config, enabled, created) VALUES (?,?,?,?,1,?)",
@@ -104,6 +123,8 @@ def update(source_id: str, **patch) -> dict:
     c = _conn()
     enabled = patch.pop("enabled", None)
     label = patch.pop("label", None)
+    if "bots" in patch:
+        patch["bots"] = _clean_bots(patch["bots"])
     cfg = {k: v for k, v in s.items() if k not in ("id", "kind", "label", "enabled", "created", "last_sync", "status")}
     cfg.update(patch)
     with db._lock:

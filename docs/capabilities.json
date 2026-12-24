@@ -3,9 +3,9 @@
  "counts": {
   "action": 102,
   "module": 10,
-  "page": 61,
-  "route": 1134,
-  "setting": 72
+  "page": 62,
+  "route": 1135,
+  "setting": 73
  },
  "entries": [
   {
@@ -247,6 +247,16 @@
    "label": "Live Logs",
    "network": false,
    "where": "#logs"
+  },
+  {
+   "cloud": false,
+   "desc": "What bots remember and may read",
+   "id": "page:memory",
+   "keywords": "memory memories remember recall sources folder github rss web notes obsidian vault goals tool rules knowledge embedding share bots",
+   "kind": "page",
+   "label": "Memory",
+   "network": true,
+   "where": "#memory"
   },
   {
    "cloud": false,
@@ -5157,6 +5167,16 @@
    "label": "Mem Search",
    "network": false,
    "where": "GET /api/memory/search"
+  },
+  {
+   "cloud": false,
+   "desc": "API (memory)",
+   "id": "route:GET /api/memory/source-kinds",
+   "keywords": "memory",
+   "kind": "route",
+   "label": "Mem Source Kinds",
+   "network": false,
+   "where": "GET /api/memory/source-kinds"
   },
   {
    "cloud": false,
@@ -13196,6 +13216,16 @@
    "kind": "setting",
    "label": "MCP servers (Agent)",
    "network": true,
+   "where": "settings/agent"
+  },
+  {
+   "cloud": false,
+   "desc": "What bots remember, the sources they may read, goals and tool rules",
+   "id": "setting:agent/Memory",
+   "keywords": "memory",
+   "kind": "setting",
+   "label": "Memory (Agent)",
+   "network": false,
    "where": "settings/agent"
   },
   {

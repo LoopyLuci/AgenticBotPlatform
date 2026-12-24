@@ -37,6 +37,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Optional
 
+from bot import fsutil
+
 logger = logging.getLogger("bot.conductor.difflint")
 
 CATEGORIES = ("logic", "api_misuse", "weak_tests", "flaky_test", "repo_rule")
@@ -566,7 +568,7 @@ def _save_stats(data: dict, state: Optional[Path] = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=1, sort_keys=True), encoding="utf-8")
-    os.replace(tmp, path)
+    fsutil.replace(tmp, path)
 
 
 def record(findings: list[Finding], run_file: str, state: Optional[Path] = None) -> None:

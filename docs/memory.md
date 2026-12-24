@@ -90,5 +90,10 @@ scored chunks, entities and summary trees, which the agents' `memory_tree` tool,
 
 An extension can add more kinds (`api.add_memory_source`, docs/extensions.md).
 
+**Who may read a source.** Every source has `bots`: `null` is every bot, a list of bot ids is only those, `[]` is no bot (you still
+see it). The limit holds for every `memory_tree` mode and for `memory_diff`. It applies to ABP's own agent, which knows which bot is
+asking; a program that reaches ABP over MCP or HTTP with the owner's token sees every source. The **Memory** page sets it, and adds,
+reads, turns off and removes sources.
+
 The same kinds are what `GET/POST /api/memory/sources` accepts, and `GET /api/memory/sources` reports
 each one's chunk counts and freshness (`active` / `recent` / `idle`).

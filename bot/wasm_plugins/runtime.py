@@ -34,6 +34,8 @@ from pathlib import Path
 from typing import Any, Callable, Optional, Union
 from urllib.parse import urlsplit
 
+from bot import fsutil
+
 logger = logging.getLogger("bot.wasm_plugins.runtime")
 
 #: Where ABP keeps compiled components between runs. Under the platform's data dir rather
@@ -269,7 +271,7 @@ class HostServices:
         tmp = path.with_name(f".{path.name}.tmp")
         with self._lock:
             tmp.write_text(value, encoding="utf-8")
-            os.replace(tmp, path)
+            fsutil.replace(tmp, path)
 
 
 #: How much of a response body a plugin gets. A plugin that wants a file should ask for it

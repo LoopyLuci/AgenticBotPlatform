@@ -19,6 +19,8 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any, Optional
 
+from bot import fsutil
+
 VERSION = 1
 MAX_DIFF = 24_000
 MAX_TEXT = 4_000
@@ -98,7 +100,7 @@ def write(pack: HandoffPack, *, now: Optional[float] = None) -> HandoffPack:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(pack.to_dict(), fh, indent=1)
-        os.replace(tmp, target)
+        fsutil.replace(tmp, target)
     except BaseException:
         try:
             os.unlink(tmp)

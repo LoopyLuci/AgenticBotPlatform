@@ -55,7 +55,7 @@ catches `ls; rm -rf /`.
 |---|---|
 | `default` | rules apply; otherwise the normal approval prompts |
 | `plan` | nothing that can change something may run; reads and the task list still work |
-| `accept_edits` | edit tools (`edit_file`, `multi_edit`, `apply_patch`, `write_file`) are allowed without asking; commands still ask |
+| `accept_edits` | edit tools (`edit_file`, `multi_edit`, `notebook_edit`, `apply_patch`, `write_file`) are allowed without asking; commands still ask |
 | `bypass` | everything is allowed except admin tools and denied rules - only if `allow_bypass: true` |
 
 Admin tools are never allowed by a rule or a mode; a person approves each one.

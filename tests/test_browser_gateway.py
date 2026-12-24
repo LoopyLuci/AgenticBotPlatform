@@ -394,3 +394,87 @@ def test_models_load_route(server):
             assert r.status_code == 200
             assert r.json() == {"ok": True}
     run(go())
+
+
+# ------------------------------------------------------------------------------------------ speech (bot/voice.py's engines)
+@pytest.fixture
+def speech(monkeypatch):
+    from bot import privacy, voice
+
+    cfg = {"stt": {"engine": "openai_compatible", "base_url": "http://127.0.0.1:9/v1"},
+           "tts": {"engine": "openai_compatible", "base_url": "http://127.0.0.1:9/v1", "format": "opus"}, "max_seconds": 1}
+    seen = []
+
+    async def stt(section, audio, mime, filename, client):
+        seen.append((audio, mime, filename))
+        return "hello there"
+
+    monkeypatch.setattr(voice, "_cfg", lambda: cfg)
+    monkeypatch.setattr(voice, "_stt_http", stt)
+    monkeypatch.setattr(privacy, "enabled", lambda: False)
+    return cfg, seen, monkeypatch
+
+
+def _say(server, **kw):
+    return httpx.post(f"{server}/api/browser/v1/audio/transcriptions", timeout=10,
+                      **{"headers": H, "files": {"file": ("a.wav", b"RIFFdata", "audio/wav")}, "data": {"model": "whisper-1"}, **kw})
+
+
+def test_transcriptions_use_the_voice_engine(server, speech):
+    cfg, seen, _ = speech
+    r = _say(server)
+    assert r.status_code == 200 and r.json() == {"text": "hello there"} and seen == [(b"RIFFdata", "audio/wav", "a.wav")]
+    r = _say(server, data={"response_format": "text"})
+    assert r.text == "hello there" and r.headers["content-type"].startswith("text/plain")
+    assert _say(server, data={"response_format": "srt"}).status_code == 400
+    assert _say(server, files={"file": ("a.wav", b"", "audio/wav")}).json()["error"]["code"] == "empty_audio"
+    assert _say(server, files={"file": ("a.wav", b"x" * 8001, "audio/wav")}).status_code == 413
+    assert _say(server, headers={}).status_code == 401
+    cfg["stt"]["engine"] = "off"
+    r = _say(server)
+    assert r.status_code == 503 and r.json()["error"]["code"] == "voice_not_configured" and "Voice & chat apps" in r.json()["error"]["hint"]
+
+
+def test_speech_never_leaves_the_computer_when_it_may_not(server, speech):
+    from bot import privacy, voice
+
+    cfg, seen, monkeypatch = speech
+    sensitive = {**H, "X-ABP-Sensitive": "true"}
+    assert _say(server, headers=sensitive).status_code == 200                  # a local server: fine
+    cfg["stt"]["base_url"] = "https://203.0.113.5/v1"
+    assert _say(server).status_code == 200
+    seen.clear()
+    assert _say(server, headers=sensitive).json()["error"]["code"] == "egress_blocked"
+    monkeypatch.setattr(privacy, "enabled", lambda: True)
+    assert _say(server).json()["error"]["code"] == "egress_blocked"
+    with pytest.raises(voice.VoiceError, match="privacy mode"):               # and the same for a voice message in a chat app
+        asyncio.run(voice.transcribe(b"x"))
+    cfg["tts"]["base_url"] = "https://203.0.113.5/v1"
+    with pytest.raises(voice.VoiceError, match="privacy mode"):
+        asyncio.run(voice.synthesize("x"))
+    assert seen == []
+
+
+def test_speech_endpoint_returns_audio_in_a_format_the_engine_can_make(server, speech):
+    from bot import voice
+
+    cfg, _, monkeypatch = speech
+    asked = []
+
+    async def tts(text, *, client=None, fmt="", voice=""):
+        asked.append((text, fmt, voice))
+        return b"AUDIO", "audio/mpeg", "mp3"
+
+    monkeypatch.setattr(voice, "synthesize", tts)
+
+    def post(**body):
+        return httpx.post(f"{server}/api/browser/v1/audio/speech", headers=H, json=body, timeout=10)
+
+    r = post(model="tts-1", input="hi", voice="nova", response_format="mp3")
+    assert (r.status_code, r.content, r.headers["content-type"]) == (200, b"AUDIO", "audio/mpeg") and asked == [("hi", "mp3", "nova")]
+    assert post(input=" ").status_code == 400 and post(input="x" * 3001).json()["error"]["code"] == "input_too_long"
+    cfg["tts"]["engine"] = "sapi"
+    r = post(input="hi", response_format="mp3")
+    assert r.status_code == 400 and "wav" in r.json()["error"]["message"]
+    cfg["tts"]["engine"] = "off"
+    assert post(input="hi").status_code == 503

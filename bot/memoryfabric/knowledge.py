@@ -24,12 +24,14 @@ import math
 import re
 import time
 from collections import Counter
-from typing import Any, Optional
+from contextvars import ContextVar
+from typing import Any, Iterable, Optional
 
 import numpy as np
 
 from bot import db
 
+_hidden: ContextVar[frozenset] = ContextVar("kb_hidden", default=frozenset())     # set by query(), read by the retrieval SQL
 CHUNK_TOKENS = 700            # a chunk's size bound (~4 characters a token)
 SEAL_TOKENS = 3000            # an L0 buffer of this much becomes one L1 summary; LEVEL_FANOUT summaries seal one level up
 LEVEL_FANOUT = 4
@@ -412,6 +414,22 @@ def seal(source_id: str, force: bool = False) -> int:
 
 # ---- retrieval ----------------------------------------------------------------------------------------------------- #
 
+def _shown(column: str = "source_id") -> tuple[str, tuple]:
+    """An SQL condition (and its values) leaving out the sources hidden from whoever is asking."""
+    hid = tuple(_hidden.get())
+    return (f" AND {column} NOT IN ({','.join('?' * len(hid))})", hid) if hid else ("", ())
+
+
+def _shown_nodes(column: str) -> tuple[str, tuple]:
+    """The same for a table that knows only node ids."""
+    hid = tuple(_hidden.get())
+    if not hid:
+        return "", ()
+    marks = ",".join("?" * len(hid))
+    return (f" AND {column} NOT IN (SELECT id FROM kb_chunks WHERE source_id IN ({marks}) "
+            f"UNION ALL SELECT id FROM kb_summaries WHERE source_id IN ({marks}))", hid + hid)
+
+
 def _iso(t: float) -> str:
     import datetime as dt
     return dt.datetime.fromtimestamp(t, dt.timezone.utc).isoformat().replace("+00:00", "Z")
@@ -435,10 +453,11 @@ def _hit_summary(r) -> dict:
 
 def _node(node_id: str) -> Optional[dict]:
     c = _conn()
-    r = c.execute("SELECT * FROM kb_chunks WHERE id=?", (node_id,)).fetchone()
+    shown, hid = _shown()
+    r = c.execute("SELECT * FROM kb_chunks WHERE id=?" + shown, (node_id, *hid)).fetchone()
     if r:
         return _hit_chunk(r)
-    r = c.execute("SELECT * FROM kb_summaries WHERE id=?", (node_id,)).fetchone()
+    r = c.execute("SELECT * FROM kb_summaries WHERE id=?" + shown, (node_id, *hid)).fetchone()
     return _hit_summary(r) if r else None
 
 
@@ -454,20 +473,24 @@ def _clean(hits: list[dict], limit: int) -> dict:
 def search_entities(name: str, limit: int = 20) -> list[dict]:
     """A surface form ("alice", "@alice", "Alice Smith") -> canonical entities that match, most mentioned first."""
     q = f"%{name.strip().lstrip('@#').lower()}%"
-    rows = _conn().execute("SELECT entity, kind, MIN(display), COUNT(*) FROM kb_entities WHERE lower(entity) LIKE ? OR lower(display) LIKE ? "
-                           "GROUP BY entity, kind ORDER BY COUNT(*) DESC LIMIT ?", (q, q, limit)).fetchall()
+    shown, hid = _shown_nodes("node_id")
+    rows = _conn().execute("SELECT entity, kind, MIN(display), COUNT(*) FROM kb_entities WHERE (lower(entity) LIKE ? OR lower(display) LIKE ?) "
+                           f"{shown} GROUP BY entity, kind ORDER BY COUNT(*) DESC LIMIT ?", (q, q, *hid, limit)).fetchall()
     return [{"entity": e, "kind": k, "display": d, "mentions": n} for e, k, d, n in rows]
 
 
 def neighbors(entity: str, limit: int = 20) -> list[dict]:
     """Entities that appear on the same nodes as `entity`, by how many nodes they share (the co-occurrence graph)."""
+    shown, hid = _shown_nodes("b.node_id")
     rows = _conn().execute("SELECT b.entity, COUNT(DISTINCT b.node_id) FROM kb_entities a JOIN kb_entities b ON a.node_id=b.node_id "
-                           "WHERE a.entity=? AND b.entity<>? GROUP BY b.entity ORDER BY 2 DESC LIMIT ?", (entity, entity, limit)).fetchall()
+                           f"WHERE a.entity=? AND b.entity<>?{shown} GROUP BY b.entity ORDER BY 2 DESC LIMIT ?", (entity, entity, *hid, limit)).fetchall()
     return [{"subject": entity, "object": o, "weight": w} for o, w in rows]
 
 
 def query_source(source_id: str, query: str = "", since: Optional[float] = None, until: Optional[float] = None,
                  limit: int = 10) -> dict:
+    if source_id in _hidden.get():
+        return _clean([], limit)
     c = _conn()
     lo, hi = since or 0.0, until or 1e13
     hits = [_hit_summary(r) for r in c.execute("SELECT * FROM kb_summaries WHERE source_id=? AND t1>=? AND t0<=? ORDER BY level DESC, t0",
@@ -497,6 +520,8 @@ def cover_window(since: float, until: float, source_id: str = "", limit: int = 2
     the span from lower levels and raw chunks."""
     c = _conn()
     where, args = ("AND source_id=?", (source_id,)) if source_id else ("", ())
+    shown, hid = _shown()
+    where, args = where + shown, (*args, *hid)
     sums = [_hit_summary(r) for r in c.execute(f"SELECT * FROM kb_summaries WHERE t0>=? AND t1<=? {where} ORDER BY level DESC, t0",
                                                (since, until, *args))]
     chosen, covered = [], set()
@@ -555,8 +580,9 @@ def walk(question: str, limit: int = 10, max_hops: int = 2, time_window_days: Op
             hits.sort(key=lambda h: (-h["score"], -h["_t1"]))
             if hits:
                 return {"route": "local", "query_entities": q_ents, **_clean(hits, limit)}
-    cands = [_hit_summary(r) for r in c.execute("SELECT * FROM kb_summaries WHERE t1>=?", (since,))]
-    cands += [_hit_chunk(r) for r in c.execute("SELECT * FROM kb_chunks WHERE kept=1 AND sealed=0 AND ts>=?", (since,))]
+    shown, hid = _shown()
+    cands = [_hit_summary(r) for r in c.execute("SELECT * FROM kb_summaries WHERE t1>=?" + shown, (since, *hid))]
+    cands += [_hit_chunk(r) for r in c.execute("SELECT * FROM kb_chunks WHERE kept=1 AND sealed=0 AND ts>=?" + shown, (since, *hid))]
     ranked = _rank(cands, question)[: max(limit * 2, 20)]
     if q_ents:
         ranked.sort(key=lambda h: (-sum(e in h["entities"] for e in q_ents), -h["score"]))
@@ -580,8 +606,17 @@ def _hops(a: str, b: str, max_hops: int) -> Optional[int]:
     return None
 
 
-def query(mode: str, **kw) -> Any:
-    """The one entry point the agents' memory_tree tool, the API and MCP use."""
+def query(mode: str, *, hidden: Iterable[str] = (), **kw) -> Any:
+    """The one entry point the agents' memory_tree tool, the API and MCP use. `hidden`: source ids this caller may not see
+    (sources.hidden_from(bot)); their text, their entities and links that exist only through them are left out."""
+    token = _hidden.set(frozenset(hidden))
+    try:
+        return _query(mode, kw)
+    finally:
+        _hidden.reset(token)
+
+
+def _query(mode: str, kw: dict) -> Any:
     if mode == "search_entities":
         return {"entities": search_entities(kw["name"], int(kw.get("limit", 20)))}
     if mode == "neighbors":
@@ -597,6 +632,8 @@ def query(mode: str, **kw) -> Any:
     if mode == "walk":
         return walk(kw["query"], int(kw.get("limit", 10)), int(kw.get("max_hops", 2)), kw.get("time_window_days"))
     if mode == "ingest_document":
+        if kw.get("source_id") in _hidden.get():
+            raise ValueError(f"no memory source {kw['source_id']!r}")
         return ingest(kw.get("source_id") or "documents", kw.get("item_id") or hashlib.sha1(kw["text"].encode()).hexdigest()[:16],
                       kw.get("title", ""), kw["text"], kind="document", tags=["authored"])
     raise ValueError("mode is search_entities, neighbors, query_source, drill_down, cover_window, fetch_leaves, walk or ingest_document")

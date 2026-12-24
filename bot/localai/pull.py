@@ -11,13 +11,13 @@ progress(status_dict) gets Ollama's own progress messages, so /api/pull streams 
 from __future__ import annotations
 
 import hashlib
-import os
 import time
 from pathlib import Path
 from typing import Callable, Optional
 
 import httpx
 
+from bot import fsutil
 from bot.localai import models
 from bot.localai.paths import LocalAIError
 
@@ -72,7 +72,7 @@ def _download(url: str, dest: Path, digest: str, size: int, progress: Progress, 
     if got != digest:
         part.unlink(missing_ok=True)
         raise LocalAIError(f"digest mismatch for {short}: the download was damaged; pull again")
-    os.replace(part, dest)
+    fsutil.replace(part, dest)
 
 
 def pull(name: str, progress: Progress = lambda s: None, insecure: bool = False) -> dict:
@@ -126,7 +126,7 @@ def pull_url(url: str, name: str, progress: Progress = lambda s: None, sha256: s
                     if time.monotonic() - last > 0.25:
                         progress({"status": f"downloading {dest.name}", "total": total, "completed": have})
                         last = time.monotonic()
-    os.replace(part, dest)
+    fsutil.replace(part, dest)
     progress({"status": "verifying sha256 digest"})
     digest = models.sha256_file(dest)
     if sha256 and digest.split(":")[-1] != sha256.lower():

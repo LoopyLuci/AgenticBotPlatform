@@ -27,10 +27,12 @@ import json
 import os
 import re
 import time
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from bot import fsutil
 from bot.agent_runtime import toolspec, trash
 from bot.agent_runtime.errors import ToolError, safe_path
 from bot.agent_runtime.state import safe_name, state_dir
@@ -113,7 +115,7 @@ def _save(path: Path, text: str, eol: str) -> None:
     data = (text.replace("\n", eol) if eol != "\n" else text).encode("utf-8")
     try:
         tmp.write_bytes(data)
-        os.replace(tmp, path)
+        fsutil.replace(tmp, path)
         from bot.agent_runtime import code_intel
 
         code_intel.note_written(path)     # formatters and language servers follow up (code_intel.py)
@@ -581,6 +583,80 @@ def _notebook_text(path: Path) -> str:
     return "\n\n".join(out)
 
 
+def _new_notebook() -> dict:
+    return {"cells": [], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}
+
+
+async def _notebook_edit(inp: dict, *, workspace: Path, instance_id=None, device_tier=None) -> str:
+    """Change one cell. Cells are numbered from 0, as read_file shows them. A changed code cell loses its old output: that output
+    belongs to code that is no longer there."""
+    rel = inp.get("path") or ""
+    path = safe_path(workspace, rel)
+    if path.suffix.lower() != ".ipynb":
+        raise ToolError(f"{rel!r} is not a notebook (.ipynb); use edit_file")
+    mode = str(inp.get("mode") or "replace")
+    if mode not in ("replace", "insert", "delete"):
+        raise ToolError("mode must be replace, insert or delete")
+    kind = inp.get("cell_type")
+    if kind is not None and kind not in ("code", "markdown", "raw"):
+        raise ToolError("cell_type must be code, markdown or raw")
+    source = inp.get("source")
+    if mode != "delete" and not isinstance(source, str):
+        raise ToolError("source is required (the cell's whole new text)")
+    if path.exists():
+        if not path.is_file():
+            raise ToolError(f"{rel!r} is not a file")
+        require_fresh(path, rel)
+        text, eol = _load(path, rel)
+        try:
+            nb = json.loads(text)
+        except ValueError as exc:
+            raise ToolError(f"{rel} is not valid notebook JSON: {exc}") from exc
+    elif mode == "insert":
+        text, eol, nb = "", "\n", _new_notebook()
+    else:
+        raise ToolError(f"{rel!r} does not exist (mode insert creates a new notebook)")
+    cells = nb.get("cells") if isinstance(nb, dict) else None
+    if not isinstance(cells, list) or not all(isinstance(c, dict) for c in cells):
+        raise ToolError(f"{rel} has no list of cells (only notebook format 4 is supported)")
+    at = inp.get("cell")
+    if at is None and mode == "insert":
+        at = len(cells)
+    last = len(cells) if mode == "insert" else len(cells) - 1
+    if isinstance(at, bool) or not isinstance(at, int) or not 0 <= at <= last:
+        raise ToolError(f"cell must be a number from 0 to {last}" if last >= 0 else f"{rel} has no cells; use mode insert")
+
+    before = "" if mode == "insert" else cells[at].get("source", "")
+    before = "".join(before) if isinstance(before, list) else str(before)
+    after = "" if mode == "delete" else source.replace("\r\n", "\n")
+    if mode == "delete":
+        cells.pop(at)
+    else:
+        if mode == "insert":
+            cell: dict = {"cell_type": kind or "code", "metadata": {}}
+            if (nb.get("nbformat"), nb.get("nbformat_minor", 0)) >= (4, 5):
+                cell["id"] = uuid.uuid4().hex[:8]           # required since format 4.5
+            cells.insert(at, cell)
+        else:
+            cell = cells[at]
+            cell["cell_type"] = kind or cell.get("cell_type") or "code"
+        cell["source"] = after.splitlines(keepends=True)
+        if cell["cell_type"] == "code":
+            cell["execution_count"], cell["outputs"] = None, []
+        else:
+            cell.pop("execution_count", None)
+            cell.pop("outputs", None)
+    found = re.match(r"\{\n([ \t]+)", text)                 # keep the file's own indentation, so only this cell shows in a diff
+    new_text = json.dumps(nb, ensure_ascii=False, indent=found.group(1) if found else 1)
+    if not text or text.endswith("\n"):
+        new_text += "\n"
+    _save(path, new_text, eol)
+    verify_saved(path, rel, new_text)
+    record_read(path)
+    done = {"replace": "Changed", "insert": "Added", "delete": "Deleted"}[mode]
+    return f"{done} cell {at} of {rel}; it now has {len(cells)} cell{'s' if len(cells) != 1 else ''}.\n{_diff(before, after, f'{rel}#cell{at}')}"
+
+
 def _pdf_text(path: Path) -> str:
     try:
         import pypdf
@@ -727,6 +803,15 @@ def register_all() -> None:
         {"path": S, "edits": {"type": "array", "items": {"type": "object", "properties": {
             "old_string": S, "new_string": S, "replace_all": {"type": "boolean"}}, "required": ["old_string", "new_string"]}}},
         ["path", "edits"]), toolspec.ToolSpec("multi_edit", "write", origin="registered"), code_intel.followup(_multi_edit))
+    toolspec.register(_schema(
+        "notebook_edit",
+        "Change one cell of a Jupyter notebook (.ipynb). cell is the number read_file shows, from 0. mode: replace (default) "
+        "gives the cell a new source, insert puts a new cell before that number (leave cell out to add it at the end; a "
+        "missing notebook is created), delete removes the cell. A changed code cell loses its old output. Read the notebook "
+        "first. Use this instead of edit_file, which sees the raw JSON.",
+        {"path": S, "cell": {"type": "integer"}, "source": S, "mode": {"type": "string", "enum": ["replace", "insert", "delete"]},
+         "cell_type": {"type": "string", "enum": ["code", "markdown", "raw"]}},
+        ["path"]), toolspec.ToolSpec("notebook_edit", "write", origin="registered"), code_intel.followup(_notebook_edit))
     toolspec.register(_schema(
         "apply_patch",
         "Apply a unified diff ('--- a/file', '+++ b/file', '@@ -l,c +l,c @@' hunks) to one or more files, "

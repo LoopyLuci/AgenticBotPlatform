@@ -11,13 +11,14 @@ measured on the same device; with none measured yet a rough figure for the devic
 from __future__ import annotations
 
 import json
-import os
 import re
 import statistics
 import threading
 import time
 from pathlib import Path
 from typing import Any, Optional
+
+from bot import fsutil
 
 _lock = threading.RLock()
 ALPHA = 0.3                                  # weight of a new measurement in the running average
@@ -42,7 +43,7 @@ def _save(data: dict) -> None:
     p = _path()
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
-    os.replace(tmp, p)
+    fsutil.replace(tmp, p)
 
 
 def _key(model: str, device: str) -> str:

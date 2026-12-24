@@ -36,6 +36,7 @@ from xml.etree import ElementTree as ET
 
 import httpx
 
+from bot import fsutil
 from bot.fileserver import shares as shares_mod
 from bot.fileserver.store import FsError, db, load, update
 
@@ -159,7 +160,7 @@ class LocalEndpoint(Endpoint):
             if h.hexdigest() != sha256:
                 part.unlink()
                 raise OSError(f"{rel}: arrived damaged (SHA-256 differs); it will be sent again")
-        os.replace(part, dest)
+        fsutil.replace(part, dest)
         os.utime(dest, (mtime, mtime))
 
     def delete(self, rel):

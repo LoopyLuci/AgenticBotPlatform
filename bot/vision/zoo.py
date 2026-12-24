@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from bot import fsutil
 from bot.vision.images import VisionError, vision_dir
 
 LFS = "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/"
@@ -125,7 +126,7 @@ def _fetch(f: File) -> str:
             data = data.replace(b"\r\n", b"\n")        # a checkout may have converted the text files' line endings
         if len(data) == f.size and hashlib.sha256(data).hexdigest() == f.sha256:
             tmp.write_bytes(data)
-            os.replace(tmp, dest)
+            fsutil.replace(tmp, dest)
             return "copied from the opencv-zoo checkout"
     req = urllib.request.Request(f.url, headers={"User-Agent": "AgenticBotPlatform-vision/1"})
     try:
@@ -139,7 +140,7 @@ def _fetch(f: File) -> str:
         got = tmp.stat().st_size
         tmp.unlink(missing_ok=True)
         raise VisionError(f"{f.name}: the download does not match its SHA-256 ({got} bytes); not used")
-    os.replace(tmp, dest)
+    fsutil.replace(tmp, dest)
     return "downloaded"
 
 

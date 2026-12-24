@@ -32,7 +32,7 @@ from bot.capacity import governor, handoff
 
 logger = logging.getLogger("bot.capacity.autopack")
 
-WRITE_TOOLS = ("write_file", "edit_file", "multi_edit")
+WRITE_TOOLS = ("write_file", "edit_file", "multi_edit", "notebook_edit")
 TEST_RE = re.compile(r"\b(pytest|py\.test|cargo test|npm (?:run )?test|ruff check|go test|unittest)\b", re.I)
 BOARD_EVERY_S = 60.0
 MAX_NOTES = 20

@@ -23,6 +23,8 @@ import zipfile
 from pathlib import Path
 from typing import Optional
 
+from bot import fsutil
+
 EXTENSION_ID = "agenticbotplatform.abp-vscode"
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -59,7 +61,7 @@ def register_install() -> Optional[Path]:
         target.parent.mkdir(parents=True, exist_ok=True)
         tmp = target.with_suffix(".tmp")
         tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        os.replace(tmp, target)
+        fsutil.replace(tmp, target)
         return target
     except OSError:
         return None

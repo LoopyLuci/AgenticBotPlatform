@@ -27,6 +27,7 @@ from typing import Callable, Iterator, Optional
 
 import numpy as np
 
+from bot import fsutil
 from bot.fileserver import gf
 from bot.fileserver.store import FsError, db, load, root, save
 
@@ -626,7 +627,7 @@ def fix(disk: Optional[str] = None, files: Optional[list[str]] = None, target: O
                     for chunk in rb.file(n, p):
                         f.write(chunk)
                         out["bytes"] += len(chunk)
-                os.replace(tmp, dest)
+                fsutil.replace(tmp, dest)
                 row = rb.con.execute("SELECT mtime_ns FROM files WHERE disk=? AND path=?", (n, p)).fetchone()
                 os.utime(dest, ns=(row[0], row[0]))      # as it was: the next sync sees it unchanged
                 rb.con.execute("DELETE FROM errors WHERE disk=? AND path=?", (n, p))

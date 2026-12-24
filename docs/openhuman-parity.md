@@ -20,7 +20,7 @@ is ABP's own code, written from OpenHuman's documented behaviour. This page trac
 | Memory tools (recall, write, search) | `save_memory` (+ `shared`), `memory_search` | Done |
 | Tool-scoped memory (critical/high pinned in the prompt; edict and failure capture) | `bot/memoryfabric/rules.py` | Done |
 | Shared memory across other coding agents (agentmemory backend) | `/api/memory`, MCP `memory_*`, the model server's `+memory` | Done (ABP is the shared store) |
-| Per-agent source scoping | | Planned |
+| Per-agent source scoping | a source's `bots` (`sources.hidden_from`), Memory page | Done |
 | Composio OAuth sources (Gmail, Slack, Notion...) | | Planned (needs each service's own OAuth app) |
 
 ## Agent and tools
@@ -36,14 +36,14 @@ is ABP's own code, written from OpenHuman's documented behaviour. This page trac
 | Cron & scheduling | `schedule_command`, routines | Had |
 | Coder tools | file, grep, git, shell, LSP tools | Had |
 | Browser & computer control | browser bridge / gateway | Had |
-| Web search & scraper | Anthropic server tools on Claude | Had in part; a provider-independent search tool is planned |
+| Web search & scraper | `web_search` / `web_fetch` (`bot/agent_runtime/web.py`) for every model, Anthropic server tools on Claude | Had |
 | Model routing (task hints) | `bot/model_router.py` | Had |
 | Local models & BYOK | Local AI (`bot/localai`), providers | Had |
 | Privacy mode (local only) | `bot/privacy.py` | Done |
 | Personalization (learned style, identity, vetoes) | memory extraction (`extract.py`), edicts (`rules.py`) | Done in part |
 | Messaging channels | Telegram, Discord, Slack, and more | Had |
 | Notifications & activity | push, activity log | Had |
-| Voice (STT/TTS, meeting agent) | | Planned |
+| Voice (STT/TTS, meeting agent) | `bot/voice.py` (voice messages, spoken replies, `/audio/*` in the model gateway) | Done in part; a meeting agent is planned |
 | Realtime mascot | ScreenBuddy integration | Planned (with the ScreenBuddy module) |
 | Theme Studio | | Planned |
 | iOS companion | Android app + pairing | Had (Android) |

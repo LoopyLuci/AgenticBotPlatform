@@ -580,8 +580,8 @@ class AgentLoopWorker:
         prompt = (f"Task: {spec['title']}\n\n{spec.get('detail') or ''}\n\nOverall goal: {spec['goal']}\n"
                   f"Files likely involved: {', '.join(files) or '(find them)'}\n"
                   f"It is done when this passes: {proof.describe(proof_cmd) or '(the tests)'}\n" +
-                  (f"Put the tests in exactly {' and '.join(test_files)}: that is the file the check runs; tests anywhere else are "
-                   "not checked and the task is rejected. Write them as pytest test functions (def test_...) and run them with "
+                  (f"Put the tests in exactly {' and '.join(test_files)}: that is the file the check runs, and without it the task is "
+                   "rejected. Every test file you add or change is run too. Write them as pytest test functions (def test_...) and run them with "
                    "pytest; do not write a test script of your own.\n" if test_files else "") +
                   "Rules: never remove or rename an existing feature (command, flag, route, tool, page, setting); do not delete files; "
                   "add or update a test for what you change; test only what the task asks for: do not invent expected values, messages "

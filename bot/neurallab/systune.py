@@ -35,6 +35,7 @@ from typing import Callable, Optional
 import numpy as np
 import psutil
 
+from bot import fsutil
 from bot import lognews
 from bot.localai.paths import CPU_THREADS, LocalAIError
 from bot.neurallab import lab, spec as specs, telemetry
@@ -64,7 +65,7 @@ def state() -> dict:
 def _save_state(st: dict) -> None:
     tmp = home() / "state.json.tmp"
     tmp.write_text(json.dumps(st, indent=1), encoding="utf-8")
-    os.replace(tmp, home() / "state.json")
+    fsutil.replace(tmp, home() / "state.json")
 
 
 def model(kind: str):

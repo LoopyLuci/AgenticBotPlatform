@@ -4,11 +4,11 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 
 | Kind | Count |
 |---|---|
-| page | 61 |
+| page | 62 |
 | action | 102 |
-| route | 1134 |
+| route | 1135 |
 | module | 10 |
-| setting | 72 |
+| setting | 73 |
 
 ## Pages
 
@@ -38,6 +38,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 | Agentic Workspace | Chat & code with local models | `#local-chat` |  |
 | Local AI | Models, server, fine-tuning | `#localai` | net |
 | Live Logs | Streaming tail | `#logs` |  |
+| Memory | What bots remember and may read | `#memory` | net |
 | Mobile | Pair & manage devices | `#mobile` | net |
 | Models | Providers, API keys, per-model toggles | `#models` | net cloud |
 | Modules | Every program ABP drives | `#modules` |  |
@@ -92,6 +93,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 | ABP Agents (Agent) | Agent settings, safety, tools, skills and sub-agents | `settings/agent` |  |
 | Automation (Agent) | Hooks, agent settings and auto-manage | `settings/agent` |  |
 | MCP servers (Agent) | The MCP servers ABP runs and controlling ABP over MCP | `settings/agent` | net |
+| Memory (Agent) | What bots remember, the sources they may read, goals and tool rules | `settings/agent` |  |
 | Permissions & approvals (Agent) | Approval rules, modes, MCP pins, taint | `settings/agent` |  |
 | Routines (Agent) | Saved tasks you can run and re-time | `settings/agent` |  |
 | Skills (Agent) | Skill packs, quarantine and drafts | `settings/agent` |  |
@@ -1029,7 +1031,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 - `POST /api/mcp-external/{name}/disable` Api Mcp External Disable
 - `POST /api/mcp-external/{name}/enable` Api Mcp External Enable
 
-### memory (29)
+### memory (30)
 
 - `DELETE /api/memory/entries/{entry_id}` Mem Forget
 - `DELETE /api/memory/goals/{goal_id}` Mem Goal Delete
@@ -1041,6 +1043,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 - `GET /api/memory/entries` Mem Entries
 - `GET /api/memory/goals` Mem Goals
 - `GET /api/memory/search` Mem Search
+- `GET /api/memory/source-kinds` Mem Source Kinds
 - `GET /api/memory/sources` Mem Sources
 - `GET /api/memory/threads` Mem Threads
 - `GET /api/memory/threads/{thread}` Mem Thread

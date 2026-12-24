@@ -1133,8 +1133,8 @@ async def _run_subprocess(args: list[str], cwd: Path) -> str:
     return f"{text}\n[exit code {proc.returncode}]"
 
 
-_TOUCHING = ("read_file", "edit_file", "multi_edit", "write_file")
-_EDITING = frozenset({"write_file", "edit_file", "multi_edit", "apply_patch"})
+_TOUCHING = ("read_file", "edit_file", "multi_edit", "notebook_edit", "write_file")
+_EDITING = frozenset({"write_file", "edit_file", "multi_edit", "notebook_edit", "apply_patch"})
 
 
 async def execute_tool(
@@ -1265,10 +1265,11 @@ async def _execute_tool(
         return "\n".join(f"- [{'shared' if h['shared'] else 'this bot'}, {h.get('kind', 'fact')}] {h['content']}" for h in hits)
 
     if name == "memory_tree":
-        from bot.memoryfabric import knowledge
+        from bot.memoryfabric import knowledge, sources
 
         args = {k: v for k, v in tool_input.items() if k != "mode" and v not in (None, "")}
         try:
+            args["hidden"] = await asyncio.to_thread(sources.hidden_from, instance_id)      # never the model's to say
             out = await asyncio.to_thread(knowledge.query, tool_input.get("mode") or "walk", **args)
         except (KeyError, ValueError) as e:
             raise ToolError(f"memory_tree: {e}") from e
@@ -1284,13 +1285,14 @@ async def _execute_tool(
             raise ToolError(str(e)) from e
 
     if name == "memory_diff":
-        from bot.memoryfabric import diff as memory_diff
+        from bot.memoryfabric import diff as memory_diff, sources
 
         try:
+            hidden = await asyncio.to_thread(sources.hidden_from, instance_id)
             d = await asyncio.to_thread(memory_diff.diff, tool_input.get("source_id") or "",
                                         checkpoint_name=tool_input.get("checkpoint") or "",
                                         since_read=tool_input.get("since_read", True) is not False,
-                                        include_text=bool(tool_input.get("include_text_diff")))
+                                        include_text=bool(tool_input.get("include_text_diff")), hidden=hidden)
         except (ValueError, RuntimeError) as e:
             raise ToolError(str(e)) from e
         text = memory_diff.summary_text(d)

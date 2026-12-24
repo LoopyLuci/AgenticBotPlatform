@@ -198,3 +198,60 @@ def test_the_knowledge_routes_and_tools(kb, tmp_path):
     assert asyncio.run(run("memory_diff", {"source_id": "documents"})) == "Changes in documents:\nnothing new."
     with pytest.raises(agent_tools.ToolError):
         asyncio.run(run("memory_tree", {"mode": "teleport"}))
+
+
+def test_a_source_limited_to_some_bots_is_invisible_to_the_others_in_every_mode(kb, tmp_path):
+    import asyncio
+    import json
+    import re
+
+    from bot.agent_runtime import tools
+    from bot.agent_runtime.errors import ToolError
+    from bot.memoryfabric import diff, sources
+
+    for name, text in (("open", "Dana Reed runs the Harbor project in Lisbon. #harbor"),
+                       ("secret", "Dana Reed owes Victor Stone money for the Osprey deal. See https://osprey.example.com/x #osprey")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "a.md").write_text(text * 3, encoding="utf-8")
+    pub = sources.add("folder", path=str(tmp_path / "open"))["id"]
+    sec = sources.add("folder", path=str(tmp_path / "secret"), bots=[7])["id"]
+    assert sec == sources.add("folder", path=str(tmp_path / "secret"), bots=[7])["id"]       # who may read it is not part of the id
+    for s in (pub, sec):
+        assert sources.sync(s)["stage"] == "completed"
+        kb.seal(s, force=True)
+    diff.checkpoint("start")
+    (tmp_path / "secret" / "b.md").write_text("Osprey closes on Friday, says Victor Stone.", encoding="utf-8")
+    sources.sync(sec)
+    assert sources.hidden_from(None) == frozenset() == sources.hidden_from(7) and sources.hidden_from(1) == {sec}
+
+    node = kb.query("query_source", source_id=sec)["hits"][0]["node_id"]
+    leaf = kb._conn().execute("SELECT id FROM kb_chunks WHERE source_id=?", (sec,)).fetchone()[0]
+
+    def ask(bot, **inp):
+        return asyncio.run(tools.execute_tool("memory_tree", inp, workspace=tmp_path, instance_id=bot))
+
+    calls = [dict(mode="walk", query="What is the Osprey deal with Victor Stone?"), dict(mode="search_entities", name="victor"),
+             dict(mode="neighbors", entity="name:dana reed"), dict(mode="query_source", source_id=sec),
+             dict(mode="drill_down", node_id=node), dict(mode="cover_window", since=0.0001, until=9e12),
+             dict(mode="fetch_leaves", ids=[leaf])]
+    for c in calls:
+        out = ask(1, **c)
+        got = {k: v for k, v in json.loads(out).items() if k != "query_entities"}          # those come from the question itself
+        assert not re.search("victor|osprey|" + sec, json.dumps(got).lower()), c
+        assert "victor stone" in ask(7, **c).lower() or c["mode"] == "drill_down", c
+    # the model cannot lift the limit itself, nor write into the source
+    assert sec not in ask(1, mode="query_source", source_id=sec, hidden=[])
+    with pytest.raises(ToolError, match="no memory source"):
+        ask(1, mode="ingest_document", source_id=sec, text="planted")
+
+    def changes(bot, **inp):
+        return asyncio.run(tools.execute_tool("memory_diff", inp, workspace=tmp_path, instance_id=bot))
+
+    assert sec in changes(7) and sec not in changes(1) and pub in changes(1)
+    assert "nothing new" in changes(1, checkpoint="start") and "Added (1)" in changes(7, checkpoint="start")
+    with pytest.raises(ToolError, match="no memory source"):
+        changes(1, source_id=sec)
+    sources.update(sec, bots=[])
+    assert sources.hidden_from(7) == {sec} and sources.hidden_from(None) == frozenset()
+    sources.update(sec, bots=None)
+    assert sources.hidden_from(1) == frozenset()

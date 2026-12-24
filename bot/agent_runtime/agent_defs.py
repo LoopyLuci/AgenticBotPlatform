@@ -63,7 +63,8 @@ READ_TOOLS = ("read_file", "list_dir", "grep", "glob", "repo_map", "code_search"
 ALIASES: dict[str, tuple[str, ...]] = {
     "read": ("read_file", "list_dir"), "grep": ("grep", "code_search"), "glob": ("glob", "repo_map"),
     "bash": ("run_shell", "shell_output", "shell_list", "shell_kill"), "shell": ("run_shell", "shell_output", "shell_list", "shell_kill"),
-    "edit": ("edit_file", "multi_edit", "apply_patch"), "write": ("write_file",), "patch": ("apply_patch",),
+    "edit": ("edit_file", "multi_edit", "notebook_edit", "apply_patch"), "write": ("write_file",),
+    "notebookedit": ("notebook_edit",), "patch": ("apply_patch",),
     "webfetch": ("web_fetch",), "websearch": ("web_search",), "todowrite": ("todo_write", "todo_read"),
     "todoread": ("todo_read",), "list": ("list_dir",), "search": ("grep", "code_search"), "test": ("run_tests",), "tests": ("run_tests",),
 }

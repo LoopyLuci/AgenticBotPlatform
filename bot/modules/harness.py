@@ -24,6 +24,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from bot import fsutil
 from bot.modules import adapters, client, registry
 from bot.modules.client import ModuleError
 from bot.modules.manifest import Manifest, this_os
@@ -445,7 +446,7 @@ def abp_env(m: Manifest) -> dict:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(key)
-        os.replace(tmp, f)
+        fsutil.replace(tmp, f)
     return {"ABP_URL": f"http://127.0.0.1:{os.environ.get('DASHBOARD_PORT', '8787')}", "ABP_KEY": key}
 
 

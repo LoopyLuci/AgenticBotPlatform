@@ -252,3 +252,30 @@ def test_the_worker_prompt_names_the_test_file_and_how_to_navigate(repo, tmp_pat
     asyncio.run(worker(spec, ""))
     assert "Put the tests in exactly tests/test_x.py" in prompts[0] and "outline(path)" in prompts[0]
     assert "no unused imports" in prompts[0]
+
+
+def test_a_pytest_proof_also_runs_the_other_test_files_the_branch_changed(repo, monkeypatch):
+    base = git(repo, "rev-parse", "HEAD")
+    write(repo, "tests/test_new.py", "def test_new():\n    assert False\n")
+    write(repo, "tests/test_mod.py", "def test_x():\n    assert True\n\n\ndef test_y():\n    assert True\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "change")
+    seen = []
+
+    async def fake_execute(kind, targets, k, ws, timeout_s):
+        seen.append((kind, targets, k))
+        return "tests/test_new.py" not in targets, "x"
+
+    monkeypatch.setattr(proof, "_execute", fake_execute)
+
+    def go(cmd, base=base):
+        seen.clear()
+        return asyncio.run(proof.run(cmd, repo, cache=SimpleNamespace(enabled=False), base=base))[0], list(seen)
+
+    # one named test: that file runs whole, and so does the file the plan did not know about (whose failure now counts)
+    assert go("python -m pytest tests/test_mod.py::test_x") == (False, [("pytest", ["tests/test_mod.py", "tests/test_new.py"], "")])
+    assert go("python -m pytest tests/test_mod.py -k test_x") == \
+        (False, [("pytest", ["tests/test_mod.py"], "test_x"), ("pytest", ["tests/test_mod.py", "tests/test_new.py"], "")])
+    assert go("python -m pytest tests") == (True, [("pytest", ["tests"], "")])          # the folder already covers both
+    assert go("ruff check mod.py") == (True, [("ruff", ["mod.py"], "")])
+    assert go("python -m pytest tests/test_mod.py::test_x", base="") == (True, [("pytest", ["tests/test_mod.py::test_x"], "")])

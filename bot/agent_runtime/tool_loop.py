@@ -121,7 +121,7 @@ async def _run_one_tool(
         # never for any other dangerous tool, and never once the session has read untrusted content.
         tainted = taint.is_tainted(session_key or "")
         unrestricted_relaxation = device_tier == "unrestricted" and not tainted and name in (
-            "run_shell", "write_file", "edit_file", "multi_edit", "apply_patch")
+            "run_shell", "write_file", "edit_file", "multi_edit", "notebook_edit", "apply_patch")
         dangerous = agent_tools.is_dangerous(name, tool_input)   # the input as it will run (after any hook rewrite)
         if verdict.decision == "allow":
             needs_approval = False                       # a rule or mode allowed it (already downgraded if tainted)

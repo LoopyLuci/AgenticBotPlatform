@@ -38,7 +38,14 @@ def report(**kv) -> None:
     cur.update(kv)
     tmp = STATUS.with_suffix(".tmp")
     tmp.write_text(json.dumps(cur, default=float), encoding="utf-8")
-    os.replace(tmp, STATUS)
+    for wait in (0.02, 0.05, 0.1, 0.2, 0.4, 0):     # Windows refuses while ABP is reading the old status
+        try:
+            os.replace(tmp, STATUS)
+            break
+        except PermissionError:
+            if not wait:
+                raise
+            time.sleep(wait)
     print(json.dumps(kv, default=float), flush=True)
 
 

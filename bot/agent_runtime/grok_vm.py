@@ -33,6 +33,7 @@ import uuid
 from pathlib import Path
 from typing import Callable
 
+from bot import fsutil
 from bot.agent_runtime import wsl_vm
 from bot.agent_runtime.errors import ToolError
 
@@ -360,7 +361,7 @@ def run_task(worktree: Path, prompt: str, *, auth_file: Path, model: str = "", t
         if auth.returncode == 0 and auth.stdout != auth_before and _valid_auth(auth.stdout):
             tmp_auth = Path(str(auth_file) + ".abp-new")
             tmp_auth.write_bytes(auth.stdout)
-            os.replace(tmp_auth, auth_file)          # Grok refreshed its token in the VM: keep the new one
+            fsutil.replace(tmp_auth, auth_file)          # Grok refreshed its token in the VM: keep the new one
         return code, out
     finally:
         wsl_vm.teardown(name, tmp)

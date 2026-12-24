@@ -12,6 +12,7 @@ in front of a prompt (what a companion IDE, mesh-llm, openhuman, 9router or any 
     GET    /api/memory/threads?instance_id=     GET /api/memory/threads/{thread}?after=
     POST   /api/memory/threads/{thread}         {role, text, backend?, model?, instance_id?}  (another program's turn)
   The knowledge base (bot/memoryfabric/knowledge.py, sources.py, vault.py, diff.py):
+    GET    /api/memory/source-kinds             every kind of source and the fields it needs
     GET/POST /api/memory/sources   PATCH/DELETE /api/memory/sources/{id}   POST /api/memory/sources/{id}/sync
     POST   /api/memory/tree        {mode: walk|search_entities|neighbors|query_source|drill_down|cover_window|fetch_leaves, ...}
                                    POST /api/memory/tree/ingest {title, text, source_id?}   GET /api/memory/tree/stats
@@ -120,6 +121,10 @@ def register(app: FastAPI, require_token: Callable) -> None:
     @app.get(f"{M}/sources", dependencies=dep)
     async def mem_sources():
         return await _t(sources.status_list)
+
+    @app.get(f"{M}/source-kinds", dependencies=dep)
+    async def mem_source_kinds():
+        return {k: v for k, v in (await _t(sources.kinds)).items() if k != "notes"}
 
     @app.post(f"{M}/sources", dependencies=dep)
     async def mem_source_add(body: dict = Body(...)):

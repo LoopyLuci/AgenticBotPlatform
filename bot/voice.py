@@ -77,6 +77,35 @@ def tts_enabled() -> bool:
     return str((_cfg().get("tts") or {}).get("engine", "off")).lower() not in ("off", "", "none")
 
 
+def leaves_the_machine(kind: str) -> str:
+    """The host audio (`stt`) or text (`tts`) is sent to, or "" when the configured engine runs on this computer."""
+    section = _cfg().get(kind) or {}
+    if str(section.get("engine", "off")).lower() != "openai_compatible":
+        return ""
+    from urllib.parse import urlparse
+
+    from bot import privacy
+
+    base = str(section.get("base_url") or "")
+    return "" if privacy.is_local_url(base) else (urlparse(base).hostname or base)
+
+
+def _privacy_check(kind: str) -> None:
+    from bot import privacy
+
+    if privacy.enabled():
+        host = leaves_the_machine(kind)
+        if host:
+            raise VoiceError(f"privacy mode is on, and {'speech to text' if kind == 'stt' else 'text to speech'} is set to use {host}; "
+                             "choose an engine that runs on this computer")
+
+
+def tts_formats() -> tuple[str, ...]:
+    """What the configured speech engine can return."""
+    engine = str((_cfg().get("tts") or {}).get("engine", "off")).lower()
+    return ("opus", "mp3", "wav", "aac", "flac") if engine == "openai_compatible" else ("wav",)
+
+
 def reply_with_voice() -> bool:
     return bool(_cfg().get("reply_with_voice", False)) and tts_enabled()
 
@@ -167,6 +196,7 @@ async def transcribe(audio: bytes, mime: str = "audio/ogg", *, filename: str = "
         raise VoiceError("the audio is empty")
     if len(audio) > max_bytes():
         raise VoiceError(f"that voice message is longer than the {int(_cfg().get('max_seconds', 300))} second limit")
+    await asyncio.to_thread(_privacy_check, "stt")
     if engine == "openai_compatible":
         return await _stt_http(cfg, audio, mime, filename, client)
     if engine == "command":
@@ -237,15 +267,21 @@ async def _stt_command(cfg: dict, audio: bytes, suffix: str) -> str:
 
 
 # ---- text to speech --------------------------------------------------------------------------------------
-async def synthesize(text: str, *, client: Optional[httpx.AsyncClient] = None) -> tuple[bytes, str, str]:
-    """(audio, mime type, file extension) for `text`."""
-    cfg = _cfg().get("tts") or {}
+async def synthesize(text: str, *, client: Optional[httpx.AsyncClient] = None, fmt: str = "", voice: str = "") -> tuple[bytes, str, str]:
+    """(audio, mime type, file extension) for `text`. `fmt` and `voice` override the configured ones for this call; only the
+    openai_compatible engine can choose a format, the others always make WAV."""
+    cfg = dict(_cfg().get("tts") or {})
+    if fmt:
+        cfg["format"] = fmt
+    if voice:
+        cfg["voice"] = voice
     engine = str(cfg.get("engine", "off")).lower()
     text = (text or "").strip()[:MAX_TTS_CHARS]
     if engine in ("off", "", "none"):
         raise VoiceError("text to speech is not configured (voice.tts.engine)")
     if not text:
         raise VoiceError("there is nothing to say")
+    await asyncio.to_thread(_privacy_check, "tts")
     if engine == "openai_compatible":
         fmt = str(cfg.get("format", "opus")).lower()
         own = client is None
@@ -256,7 +292,8 @@ async def synthesize(text: str, *, client: Optional[httpx.AsyncClient] = None) -
                                   json={"model": cfg.get("model", "tts-1"), "input": text, "voice": cfg.get("voice", "alloy"), "response_format": fmt})
             if r.status_code >= 300:
                 raise VoiceError(f"the text-to-speech service answered {r.status_code}: {r.text[:200]}")
-            return r.content, {"opus": "audio/ogg", "mp3": "audio/mpeg", "wav": "audio/wav"}.get(fmt, "application/octet-stream"), {"opus": "ogg"}.get(fmt, fmt)
+            return r.content, {"opus": "audio/ogg", "mp3": "audio/mpeg", "wav": "audio/wav", "aac": "audio/aac",
+                               "flac": "audio/flac"}.get(fmt, "application/octet-stream"), {"opus": "ogg"}.get(fmt, fmt)
         except httpx.HTTPError as exc:
             raise VoiceError(f"could not reach the text-to-speech service: {exc}") from exc
         finally:

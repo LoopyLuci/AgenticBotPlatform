@@ -22,6 +22,8 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
+from bot import fsutil
+
 KINDS = ("pytest", "factory", "render", "model_load", "build")
 OK, CAUTION, PAUSE = "ok", "caution", "pause"
 DEFAULTS: dict[str, Any] = {
@@ -171,7 +173,7 @@ def _read_json(path: Path) -> Optional[dict]:
 def write_json(path: Path, data: dict) -> None:
     tmp = path.with_suffix(f".{os.getpid()}.tmp")
     tmp.write_text(json.dumps(data, default=str), encoding="utf-8")
-    os.replace(tmp, path)
+    fsutil.replace(tmp, path)
 
 
 def ack_ts() -> float:

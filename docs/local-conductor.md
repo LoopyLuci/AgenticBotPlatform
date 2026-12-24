@@ -131,7 +131,8 @@ sees the goal and a capped diff (`review_diff_cap`) and may add concerns; they r
 concerns. A model that cannot be reached leaves the static verdict standing. The report has `to_dict()` (verdict, per-rule
 check state, findings, advisory notes) and `to_text()`.
 
-After a static accept, the task's proof command runs in the worker's worktree; a failing proof is a rejection (`proof`).
+After a static accept, the task's proof command runs in the worker's worktree; a failing proof is a rejection (`proof`). A pytest
+proof also runs every test file the branch added or changed, whole, even when the plan named one test or another file.
 A rejection sends the findings back to the worker as feedback. After `conductor.max_rejections` (2) rejections the task is
 **escalated**: a row in the conductor's escalation list (`GET /api/conductor/escalations`, which LF5's digest reads), the board
 task goes to **`blocked`** with an `ESCALATED: ...` note, and tasks that depend on it never start.
@@ -268,4 +269,4 @@ refuses anything that is not a local provider).
 
 other pipelines (LF6) taking the same machine lock as the integrator; LF5 reading the blocked contexts; agent turns in
 separate processes (so they can truly run in parallel and be killed by PID); measuring plan quality and review false
-positives over more live runs; one proof per task file, so a task's proof covers every test it adds.
+positives over more live runs.

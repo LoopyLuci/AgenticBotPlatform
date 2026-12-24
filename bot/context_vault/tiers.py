@@ -11,6 +11,8 @@ import threading
 from pathlib import Path
 from typing import Optional
 
+from bot import fsutil
+
 
 class TierBackend:
     name = ""
@@ -105,7 +107,7 @@ class DirBackend(TierBackend):
                 os.fsync(fh.fileno())
             except OSError:
                 pass
-        os.replace(part, target)
+        fsutil.replace(part, target)
 
     def get(self, key: str) -> Optional[bytes]:
         try:

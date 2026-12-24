@@ -50,7 +50,7 @@ from bot.agent_runtime import toolspec
 
 DECISIONS = ("allow", "ask", "deny")
 MODES = ("default", "plan", "accept_edits", "bypass")
-EDIT_TOOLS = frozenset({"edit_file", "multi_edit", "apply_patch", "write_file"})
+EDIT_TOOLS = frozenset({"edit_file", "multi_edit", "notebook_edit", "apply_patch", "write_file"})
 _OPERATORS = re.compile(r"[;|&<>`\n]|\$\(")
 
 
@@ -112,7 +112,7 @@ def subjects(tool: str, tool_input: dict, workspace: Optional[Path] = None) -> l
         return [str(inp.get("command", ""))]
     if tool == "apply_patch":
         return [_rel(p, workspace) for p in _patch_paths(str(inp.get("patch", "")))]
-    if tool in ("edit_file", "multi_edit", "write_file", "read_file", "list_dir", "grep", "glob"):
+    if tool in ("edit_file", "multi_edit", "notebook_edit", "write_file", "read_file", "list_dir", "grep", "glob"):
         return [_rel(str(inp.get("path") or "."), workspace)]
     if tool == "web_fetch":
         return [(urlparse(str(inp.get("url", ""))).hostname or "").lower()]

@@ -39,6 +39,7 @@
     { id: 'agent', title: 'Agent', desc: 'How ABP\'s own agent behaves: permissions, approvals, tools, skills, MCP servers, hooks.',
       items: [['ABP Agents', 'Agent settings, safety, tools, skills and sub-agents', 'agents'],
         ['Permissions & approvals', 'Approval rules, modes, MCP pins, taint', 'permissions'],
+        ['Memory', 'What bots remember, the sources they may read, goals and tool rules', 'memory'],
         ['Skills', 'Skill packs, quarantine and drafts', 'skills'],
         ['MCP servers', 'The MCP servers ABP runs and controlling ABP over MCP', 'control'],
         ['Automation', 'Hooks, agent settings and auto-manage', 'automation'],

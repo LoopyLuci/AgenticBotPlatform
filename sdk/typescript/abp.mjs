@@ -3096,6 +3096,13 @@ export const operations = {
    "limit"
   ]
  },
+ "GET /api/memory/source-kinds": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/memory/source-kinds",
+  "path_params": [],
+  "query_params": []
+ },
  "GET /api/memory/sources": {
   "body": false,
   "method": "GET",
@@ -5384,14 +5391,14 @@ export const operations = {
   "query_params": []
  },
  "POST /api/browser/v1/audio/speech": {
-  "body": false,
+  "body": true,
   "method": "POST",
   "path": "/api/browser/v1/audio/speech",
   "path_params": [],
   "query_params": []
  },
  "POST /api/browser/v1/audio/transcriptions": {
-  "body": false,
+  "body": true,
   "method": "POST",
   "path": "/api/browser/v1/audio/transcriptions",
   "path_params": [],
@@ -15721,6 +15728,13 @@ export const operations = {
   "path_params": [],
   "query_params": []
  },
+ "mem_source_kinds_api_memory_source_kinds_get": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/memory/source-kinds",
+  "path_params": [],
+  "query_params": []
+ },
  "mem_source_remove_api_memory_sources__source_id__delete": {
   "body": false,
   "method": "DELETE",
@@ -18154,14 +18168,14 @@ export const operations = {
   "query_params": []
  },
  "v1_speech_api_browser_v1_audio_speech_post": {
-  "body": false,
+  "body": true,
   "method": "POST",
   "path": "/api/browser/v1/audio/speech",
   "path_params": [],
   "query_params": []
  },
  "v1_transcriptions_api_browser_v1_audio_transcriptions_post": {
-  "body": false,
+  "body": true,
   "method": "POST",
   "path": "/api/browser/v1/audio/transcriptions",
   "path_params": [],

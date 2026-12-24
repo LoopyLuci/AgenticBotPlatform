@@ -128,6 +128,30 @@
     "title": "Body_likeness_upload_api_likeness_uploads_post",
     "type": "object"
    },
+   "Body_v1_transcriptions_api_browser_v1_audio_transcriptions_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     },
+     "model": {
+      "default": "",
+      "title": "Model",
+      "type": "string"
+     },
+     "response_format": {
+      "default": "json",
+      "title": "Response Format",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_v1_transcriptions_api_browser_v1_audio_transcriptions_post",
+    "type": "object"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -7745,6 +7769,7 @@
   },
   "/api/browser/v1/audio/speech": {
    "post": {
+    "description": "Answers in the format asked for, or in the configured one when none is asked for.",
     "operationId": "v1_speech_api_browser_v1_audio_speech_post",
     "parameters": [
      {
@@ -7780,6 +7805,18 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
     "responses": {
      "200": {
       "content": {
@@ -7805,6 +7842,7 @@
   },
   "/api/browser/v1/audio/transcriptions": {
    "post": {
+    "description": "`model` is accepted because every client sends one; the configured engine decides which model runs.",
     "operationId": "v1_transcriptions_api_browser_v1_audio_transcriptions_post",
     "parameters": [
      {
@@ -7840,6 +7878,16 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_v1_transcriptions_api_browser_v1_audio_transcriptions_post"
+       }
+      }
+     },
+     "required": true
+    },
     "responses": {
      "200": {
       "content": {
@@ -49375,6 +49423,50 @@
      }
     },
     "summary": "Mem Settings"
+   }
+  },
+  "/api/memory/source-kinds": {
+   "get": {
+    "operationId": "mem_source_kinds_api_memory_source_kinds_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-dashboard-token",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dashboard-Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Mem Source Kinds"
    }
   },
   "/api/memory/sources": {

@@ -70,7 +70,7 @@ Inside the block `work.acquire([...])` takes more shared things for the task; th
   gets the stored result (turn = the agent trace run, or `subagent_board.turn_var`; without a known turn only unfinished
   children are matched); a child someone else is running is waited for; a child whose runner vanished is picked up when
   its lease expires. `list_subagents` shows each child's board state. If the board cannot be reached the child just runs.
-- **File edits** (`fileguard.py`, called from `tools.execute_tool`). `write_file`, `edit_file`, `multi_edit` and
+- **File edits** (`fileguard.py`, called from `tools.execute_tool`). `write_file`, `edit_file`, `multi_edit`, `notebook_edit` and
   `apply_patch` take `path:<workspace id>:<relative path>` exclusively for the running task (lease
   `coordination.file_lock_lease_s`, renewed with the task, freed when it ends). When another agent holds the file the
   tool raises an error naming the holder and its task and writes nothing. Reads are not locked. The main agent, with no
@@ -105,7 +105,6 @@ Inside the block `work.acquire([...])` takes more shared things for the task; th
 
 ## Not wired
 
-- Notebook edits (ABP has no tool that edits notebooks; `edit_file` on an `.ipynb` is covered like any file).
 - Shell commands with a declared write scope (no such declaration exists yet).
 - The individual children of a Hermes run: they are Hermes's own and invisible to ABP; only the dispatch is a task (their breakdown is stored on it afterwards).
 - A periodic sweeper in LocalBoard: expiry is applied on every call instead, which is enough for one process.

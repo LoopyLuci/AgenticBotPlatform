@@ -1,6 +1,6 @@
 """Edit locks for the native agent's file tools: two agents never write the same file at once.
 
-`guard()` wraps write_file / edit_file / multi_edit / apply_patch. Inside a WorkSession (a sub-agent child, a swarm
+`guard()` wraps write_file / edit_file / multi_edit / notebook_edit / apply_patch. Inside a WorkSession (a sub-agent child, a swarm
 worker) the file is locked exclusively for that task - `path:<workspace id>:<relative path>`, kept alive by the task's
 heartbeat, freed when the task ends - and a second agent that tries the same file gets a ToolError naming the holder
 (agent and task title) instead of a write. Reads are never locked.
@@ -24,7 +24,7 @@ from bot.coordination.session import acall, current_work
 
 logger = logging.getLogger("bot.coordination.fileguard")
 
-EDIT_TOOLS = frozenset({"write_file", "edit_file", "multi_edit", "apply_patch"})
+EDIT_TOOLS = frozenset({"write_file", "edit_file", "multi_edit", "notebook_edit", "apply_patch"})
 
 
 def workspace_id(workspace: Path) -> str:

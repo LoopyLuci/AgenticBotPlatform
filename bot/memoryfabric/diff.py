@@ -19,7 +19,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
 
 from bot.memoryfabric import knowledge
 
@@ -133,9 +133,14 @@ def _changes(r: Path, base: Optional[str], head: str, path: str, text: bool) -> 
 
 
 def diff(source_id: str = "", *, checkpoint_name: str = "", since_read: bool = True, commit: bool = True,
-         include_text: bool = False) -> dict:
+         include_text: bool = False, hidden: Iterable[str] = ()) -> dict:
     """What changed: in one source since its read marker (or since its previous snapshot), or across all sources since
-    a checkpoint. With no source and no checkpoint, the sources and their snapshot counts."""
+    a checkpoint. With no source and no checkpoint, the sources and their snapshot counts. `hidden`: sources the
+    caller may not see (sources.hidden_from)."""
+    hidden = set(hidden)
+    if source_id in hidden:
+        raise ValueError(f"no memory source {source_id!r}")
+    hidden_dirs = {_dir(h)[4:] for h in hidden}
     with _lock:
         r = repo()
         head = _head(r)
@@ -145,12 +150,13 @@ def diff(source_id: str = "", *, checkpoint_name: str = "", since_read: bool = T
             base = _git(r, "rev-parse", "--verify", "-q", f"ckpt_{checkpoint_name}^{{commit}}", check=False).strip()
             if not base:
                 raise ValueError(f"no checkpoint {checkpoint_name!r}")
-            return {"checkpoint": checkpoint_name, "head": head, **_changes(r, base, head, ".", include_text)}
+            found = {k: [x for x in v if x["source"] not in hidden_dirs] for k, v in _changes(r, base, head, ".", include_text).items()}
+            return {"checkpoint": checkpoint_name, "head": head, **found}
         if not source_id:
             counts: dict[str, int] = {}
             for s in snapshots(limit=10_000):
                 counts[s["source_id"]] = counts.get(s["source_id"], 0) + 1
-            return {"sources": [{"source_id": k, "snapshots": v} for k, v in sorted(counts.items()) if k]}
+            return {"sources": [{"source_id": k, "snapshots": v} for k, v in sorted(counts.items()) if k and k not in hidden]}
         path = _dir(source_id)
         marker = f"refs/abp/read/{path}"
         if since_read:

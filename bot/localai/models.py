@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
+from bot import fsutil
 from bot.localai import gguf
 from bot.localai.paths import LocalAIError, home, sub
 
@@ -112,7 +113,7 @@ def put_bytes(data: bytes, base: Optional[Path] = None) -> dict:
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(".tmp")
         tmp.write_bytes(data)
-        os.replace(tmp, p)
+        fsutil.replace(tmp, p)
     return {"digest": digest, "size": len(data)}
 
 
@@ -132,7 +133,7 @@ def put_file(src: Path, link: bool = True, base: Optional[Path] = None, digest: 
         if not done:
             tmp = p.with_suffix(".tmp")
             shutil.copyfile(src, tmp)
-            os.replace(tmp, p)
+            fsutil.replace(tmp, p)
     return {"digest": digest, "size": p.stat().st_size}
 
 
@@ -178,7 +179,7 @@ def _save_refs(r: dict) -> None:
     p = store_root() / "abp-references.json"
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(r, indent=1), encoding="utf-8")
-    os.replace(tmp, p)
+    fsutil.replace(tmp, p)
 
 
 # ---- the model record --------------------------------------------------------------------------------------------- #

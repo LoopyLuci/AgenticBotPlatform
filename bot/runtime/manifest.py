@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+from bot import fsutil
 from bot.runtime.unit import make_ref
 
 LIVE, PREVIOUS = "live", "previous"
@@ -87,7 +87,7 @@ class BranchStore:
         path = self._path(name)
         tmp = path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(manifest.to_dict(), indent=2, sort_keys=True), encoding="utf-8")
-        os.replace(tmp, path)
+        fsutil.replace(tmp, path)
 
     def delete(self, name: str) -> None:
         self._path(name).unlink(missing_ok=True)

@@ -42,6 +42,11 @@ def preview(tool: str, tool_input: dict) -> dict:
     if tool == "multi_edit":
         parts = [_diff(str(e.get("old_string") or ""), str(e.get("new_string") or ""), path) for e in (inp.get("edits") or []) if isinstance(e, dict)]
         return {"summary": f"Make {len(parts)} edits to {path}", "kind": "diff", "body": _clip("\n\n".join(parts))}
+    if tool == "notebook_edit":
+        mode, cell = str(inp.get("mode") or "replace"), inp.get("cell")
+        where = "at the end" if cell is None else f"{cell}"
+        verb = {"insert": "Add a cell", "delete": "Delete cell"}.get(mode, "Change cell")
+        return {"summary": f"{verb} {where} in {path}", "kind": "text", "body": _clip(str(inp.get("source") or "")) or "(the cell is removed)"}
     if tool == "write_file":
         content = str(inp.get("content") or "")
         return {"summary": f"Write {path} ({len(content):,} characters, replacing anything there)", "kind": "text", "body": _clip(content)}

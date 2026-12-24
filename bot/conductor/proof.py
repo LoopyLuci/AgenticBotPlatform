@@ -152,6 +152,13 @@ def changed_tests(workspace: Path, base: str) -> list[str]:
             and (Path(workspace) / n).is_file()]
 
 
+def uncovered_tests(targets: list[str], k: str, workspace: Path, base: str) -> list[str]:
+    """The test files the branch changed that a pytest proof would skip, or run only in part (a node id, a -k filter). A plan names
+    its proof before the tests exist, so a worker's extra or failing test elsewhere would otherwise go unnoticed until the suite."""
+    whole = [] if k else [t.rstrip("/") for t in targets if "::" not in t]
+    return [f for f in changed_tests(workspace, base) if not any(f == t or t == "." or f.startswith(t + "/") for t in whole)]
+
+
 def resolve(command: str, workspace: Path, base: str = "") -> str:
     """The concrete proof command: CHANGED_TESTS becomes `python -m pytest <the changed test files>`; anything else is returned as is."""
     if str(command or "").strip() != CHANGED_TESTS:
@@ -166,22 +173,32 @@ async def run(command: str, workspace: Path, timeout_s: Optional[int] = None, ca
               base: str = "", env: Optional[Callable[[], ContextManager]] = None) -> tuple[bool, str]:
     """Run an allowed proof in the sandbox: (passed, output). Raises ProofRefused for one that is not allowed (nothing is started).
     A proof whose exact tree and command already passed (CacheIt, conductor.cache.enabled) is answered without starting anything.
-    `base`: the branch's start (for CHANGED_TESTS). `env`: the worker's agent environment to run in (see the module doc)."""
+    `base`: the branch's start (for CHANGED_TESTS, and so that a pytest proof also runs every test file the branch changed). `env`: the worker's agent environment to run in (see the module doc)."""
     ws = Path(workspace).resolve()
     command = await asyncio.to_thread(resolve, command, ws, base)
     kind, targets, k = parse(command, ws)
+    more = await asyncio.to_thread(uncovered_tests, targets, k, ws, base) if kind == "pytest" else []
+    runs = [(targets, k)]
+    if more and k:                          # the filter belongs to the plan's own targets, not to these files
+        runs.append((more, ""))
+    elif more:
+        runs = [([t for t in targets if t.split("::")[0] not in more] + more, "")]
+    ran = list(dict.fromkeys(t for ts, _ in runs for t in ts))
     cache = cache if cache is not None else cachelib.from_settings()
     tree = await asyncio.to_thread(cachelib.tree_hash, ws) if cache.enabled else ""
     if tree:
-        hit = await asyncio.to_thread(cache.lookup, tree, command, targets)
+        hit = await asyncio.to_thread(cache.lookup, tree, command, ran)
         if hit:
             return True, str(hit.get("output") or "PASSED (cached)")
-    if env is None:
-        passed, output = await _execute(kind, targets, k, ws, timeout_s)
-    else:                                   # in a thread: waiting for the lock must never block the event loop (leases, heartbeats)
-        passed, output = await asyncio.to_thread(_execute_in, env, kind, targets, k, ws, timeout_s)
+    for part, expr in runs:
+        if env is None:
+            passed, output = await _execute(kind, part, expr, ws, timeout_s)
+        else:                               # in a thread: waiting for the lock must never block the event loop (leases, heartbeats)
+            passed, output = await asyncio.to_thread(_execute_in, env, kind, part, expr, ws, timeout_s)
+        if not passed:
+            break
     if passed and tree:
-        await asyncio.to_thread(cache.store, tree, command, targets, {"output": "PASSED (cached) " + output[-600:]})
+        await asyncio.to_thread(cache.store, tree, command, ran, {"output": "PASSED (cached) " + output[-600:]})
     return passed, output
 
 

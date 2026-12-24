@@ -27,13 +27,13 @@ else is a leak by definition.
 from __future__ import annotations
 
 import json
-import os
 from typing import Optional
 
 #: How far apart two readings of the same process's create time may be and still be the same
 #: process. It is the same kernel counter read twice, so it should be exact; the slack only absorbs
 #: a rounding difference, never a genuinely different process. It is the registry's, because that is
 #: where the record it is compared against is written - reaping is the same identity question.
+from bot import fsutil
 from bot.sandbox_ns.registry import CREATE_TIME_SLACK_S
 
 
@@ -100,7 +100,7 @@ def _prune(path, runs: list) -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         tmp = target.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(state, indent=1), encoding="utf-8")
-        os.replace(tmp, target)
+        fsutil.replace(tmp, target)
     except OSError:
         pass
 
