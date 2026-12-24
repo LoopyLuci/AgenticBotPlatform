@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
+import sqlite3
 import sys
 import textwrap
 import threading
@@ -96,6 +98,56 @@ def test_close_conn_invalidates_thread_connections(temp_db):
 
 
 # ------------------------------------------------------------ backups --
+
+def _chats(text: str) -> Path:
+    path = backup.PROJECT_ROOT / "data" / "agent" / "localchat" / "localchat.db"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE IF NOT EXISTS m (t TEXT)")
+    conn.execute("DELETE FROM m")
+    conn.execute("INSERT INTO m VALUES (?)", (text,))
+    conn.commit()
+    conn.close()
+    return path
+
+
+def _said(path: Path) -> str:
+    conn = sqlite3.connect(path)
+    try:
+        return conn.execute("SELECT t FROM m").fetchone()[0]
+    finally:
+        conn.close()
+
+
+def test_chats_are_backed_up_and_only_come_back_when_asked(temp_db, monkeypatch):
+    monkeypatch.delenv("ABP_AGENT_STATE_DIR", raising=False)
+    live = _chats("before")
+    (live.parents[1] / "code_index").mkdir()
+    sqlite3.connect(live.parents[1] / "code_index" / "x.db").close()
+    first = backup.create_backup("test")
+    assert [n for n in first["files"] if n.startswith("agent/")] == ["agent/localchat/localchat.db"] and first["chat_problems"] == []
+    second = backup.create_backup("test")
+    one, two = (backup.BACKUPS_ROOT / m["name"] / "agent/localchat/localchat.db" for m in (first, second))
+    assert os.path.samefile(one, two)                                   # unchanged: no second copy on the disk
+    _chats("after")
+    backup.restore_backup(first["name"])                                # what a repair or a rollback does
+    assert _said(live) == "after"
+    result = backup.restore_backup(first["name"], parts=("chats",))
+    assert _said(live) == "before" and Path(result["previous_files"]).exists()
+    _chats("later")
+    assert _said(one) == "before" and backup.verify_backup(backup.BACKUPS_ROOT / second["name"]) == []
+    one.write_bytes(b"rot")                                             # a rotten chat copy: no chats from it, but the rest still
+    assert backup.restore_backup(first["name"], parts=("db",))["restored"]
+    with pytest.raises(ValueError, match="not sound"):
+        backup.restore_backup(first["name"], parts=("chats",))
+
+
+def test_a_damaged_chat_database_does_not_spoil_the_set(temp_db, monkeypatch):
+    monkeypatch.delenv("ABP_AGENT_STATE_DIR", raising=False)
+    _chats("x").write_bytes(b"not a database at all" * 200)
+    m = backup.create_backup("test")
+    assert m["verified"] and "localchat.db" in m["chat_problems"][0] and not [n for n in m["files"] if n.startswith("agent/")]
+
 
 def test_backup_is_verified_and_restorable(temp_db):
     _seed(20)

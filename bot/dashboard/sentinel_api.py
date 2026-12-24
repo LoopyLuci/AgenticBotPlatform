@@ -6,7 +6,7 @@
     POST /api/sentinel/run/{duty}              run a duty now: integrity | backup | cve | security | bugs
     GET  /api/sentinel/backups                 verified backup sets, newest first
     POST /api/sentinel/backups/{name}/verify   re-check a set against its manifest
-    POST /api/sentinel/backups/{name}/restore  {"parts": ["db", "config", "secrets"]}
+    POST /api/sentinel/backups/{name}/restore  {"parts": ["db", "config", "secrets", "chats"]}; chats only when named
     GET  /api/sentinel/cve                     the last vulnerability scan
     POST /api/sentinel/cve/fix                 upgrade vulnerable Python packages (smoke-tested, rolled back on failure)
     GET  /api/sentinel/issues?status=          fingerprinted errors
@@ -77,8 +77,8 @@ def register(app: FastAPI, read_auth: Callable, write_auth: Callable) -> None:
     async def sentinel_restore(name: str, payload: dict = Body(default={})):
         _set_path(name)
         parts = tuple(payload.get("parts") or ("db", "config", "secrets"))
-        if not set(parts) <= {"db", "config", "secrets"}:
-            raise HTTPException(status_code=400, detail="parts must be a subset of db, config, secrets")
+        if not set(parts) <= set(backup.PARTS):
+            raise HTTPException(status_code=400, detail=f"parts must be a subset of {', '.join(backup.PARTS)}")
         try:
             result = await asyncio.to_thread(backup.restore_backup, name, parts=parts)
         except ValueError as exc:

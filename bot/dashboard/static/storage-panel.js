@@ -256,6 +256,14 @@ ${(run.unlisted || []).length ? `<div>${chip('', `${run.unlisted.length} databas
 <div class="stp-row"><button class="btn" id="stp-e-run">Back up now</button><button class="btn ghost" id="stp-e-save">Save folder and password</button>${enc.password_saved ? '<button class="btn ghost" id="stp-e-forget">Forget the password</button>' : ''}</div>
 <div>${chip('warn', 'write the password down')} <span class="stp-muted">Nobody can recover it, and the saved copy is lost with this computer. The newest 10 backups are kept.</span></div>
 <div class="stp-log" id="stp-e-log" style="display:none"></div></div>`;
+    let auto = [];
+    try { auto = (await api('/api/sentinel/backups')).backups || []; } catch (e) { /* the card says there are none */ }
+    const autoRow = (b) => { const names = Object.keys(b.files || {}); const chats = names.some((n) => n.startsWith('agent/'));
+      return `<tr><td>${isoWhen(b.created_at)}<div class="stp-muted">ABP ${E(b.app_version)}, ${human(b.size_bytes)}</div></td><td>${b.verified ? chip('ok', 'good') : chip('bad', 'damaged')}${(b.chat_problems || []).length ? ` ${chip('bad', 'chats damaged')}` : ''}</td>
+<td><button class="btn ghost" data-acheck="${E(b.name)}">Check</button> ${chats ? `<button class="btn ghost" data-aback="${E(b.name)}" data-part="chats">Bring back chats</button> ` : ''}<button class="btn ghost" data-aback="${E(b.name)}" data-part="db">Bring back main database</button> <button class="btn ghost" data-aback="${E(b.name)}" data-part="config">Bring back settings</button></td></tr>`; };
+    const autoCard = `<div class="stp-card"><b>Automatic backups</b>
+<div class="stp-muted">ABP makes these by itself every day and repairs its main database from them. They are on this computer, so they do not help if the drive fails: the encrypted backup does. Chats are only ever brought back when you ask.</div>
+<div style="max-height:260px;overflow:auto"><table class="stp-table">${auto.map(autoRow).join('') || '<tr><td class="stp-muted">none yet</td></tr>'}</table></div></div>`;
     const checkCard = `<div class="stp-card"><b>Check and restore</b><div id="stp-c-last">${lastCheck(drill)}</div>
 <div class="stp-muted">The check restores the newest backup into a scratch folder and verifies every file, database and row count.</div>
 <div class="stp-row"><button class="btn ghost" id="stp-e-check">Check the newest backup</button></div>
@@ -266,7 +274,7 @@ ${(run.unlisted || []).length ? `<div>${chip('', `${run.unlisted.length} databas
 <div class="stp-grid"><div class="stp-card" style="grid-column:1/-1"><b>Removed by agents</b>
 <table class="stp-table">${r.trash.map(trashRow).join('') || '<tr><td class="stp-muted">Nothing in the trash.</td></tr>'}</table>
 <div class="stp-muted">Kept ${E(r.retention_days)} days.</div></div>
-${encCard}${checkCard}${plainCard}</div>`;
+${encCard}${checkCard}${autoCard}${plainCard}</div>`;
   }
 
   // ---- wiring ----
@@ -367,6 +375,11 @@ ${encCard}${checkCard}${plainCard}</div>`;
       try { const s = (await api(`${A}/recovery`)).state_backup || {}; if ($('stp-e-last')) { $('stp-e-last').innerHTML = lastBackup(s.last_run); $('stp-c-last').innerHTML = lastCheck(s.last_drill); } } catch (e) { /* the log above already says how it went */ }
     };
     on('stp-e-run', () => encRun('run', 'stp-e-log'));
+    each('[data-acheck]', async (b) => { try { const r = await send(`/api/sentinel/backups/${encodeURIComponent(b.dataset.acheck)}/verify`, 'POST', {}); toast(r.sound ? 'This backup is good' : r.problems.join('; '), r.sound ? undefined : 'error'); } catch (e) { toast(errText(e), 'error'); } });
+    each('[data-aback]', (b) => {
+      const what = { chats: 'your chats, plans, memory and router history', db: 'the main database (bots, bot chats, schedules, providers)', config: 'the settings files' }[b.dataset.part];
+      if (confirm(`Replace ${what} with the copy in this backup? Anything newer is taken out of use, and kept in data/backups/_replaced.`)) act(() => send(`/api/sentinel/backups/${encodeURIComponent(b.dataset.aback)}/restore`, 'POST', { parts: [b.dataset.part] }), 'Brought back');
+    });
     on('stp-e-check', () => encRun('check', 'stp-c-log'));
     on('stp-e-restore', () => { const target = $('stp-e-target').value.trim(); if (!target) { toast('Choose the folder to restore into', 'error'); return; } encRun('restore', 'stp-c-log', { target }); });
     on('stp-e-save', () => act(() => send(`${A}/recovery/encrypted`, 'PUT', enc({ enabled: $('stp-e-on').checked })), 'Saved'));

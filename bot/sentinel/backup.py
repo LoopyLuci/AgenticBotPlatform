@@ -7,6 +7,8 @@ A backup set is a directory under data/backups/<UTC timestamp>/ holding:
   backup API (never a raw file copy of a live WAL database);
 - vault.key (without it, the encrypted provider keys are unreadable),
   server_id, .env, and config/*.yaml;
+- agent/*.db: Local Chat conversations, plans, memory and router history. They are a part of their own ("chats"): an
+  automatic repair or a rollback of bot.db never takes the conversations back with it, only a person's restore does;
 - the pinned Android signing keystore (ADR-0010), when this machine has one.
 
 Every set is verified after it is written: each database copy must pass
@@ -38,12 +40,38 @@ logger = logging.getLogger("bot.sentinel.backup")
 BACKUPS_ROOT = PROJECT_ROOT / "data" / "backups"
 MANIFEST = "manifest.json"
 CONFIG_GLOB = "config/*.yaml"
+CHATS = "agent/"           # the names of the "chats" part in a set
+PARTS = ("db", "config", "secrets", "chats")
 
 
 def _db_sources() -> dict[str, Path]:
     from bot import db, provider_store
 
     return {"bot.db": Path(db.DB_PATH), "provider_store.db": Path(provider_store.STORE_PATH)}
+
+
+def _chat_sources() -> dict[str, Path]:
+    """What agents and Local Chat keep in databases of their own (the same ones bot/state_backup.py calls not rebuildable)."""
+    from bot.state_backup import AGENT_REBUILDABLE, AGENT_REBUILDABLE_DBS
+
+    explicit = os.environ.get("ABP_AGENT_STATE_DIR", "").strip()
+    folder = Path(explicit) if explicit else PROJECT_ROOT / "data" / "agent"
+    found = {p.relative_to(folder).as_posix(): p for p in sorted([*folder.glob("*.db"), *folder.glob("*/*.db")])}
+    return {CHATS + rel: p for rel, p in found.items()
+            if rel.split("/")[0] not in AGENT_REBUILDABLE and p.name not in AGENT_REBUILDABLE_DBS}
+
+
+def _share_unchanged(out: Path, name: str, sha: str, sets: list[dict[str, Any]]) -> None:
+    """A database that did not change since the last set takes no second copy: both names point to one file."""
+    if not sets or (sets[0].get("files", {}).get(name) or {}).get("sha256") != sha:
+        return
+    same, link = Path(sets[0]["path"]) / name, out.with_name(out.name + ".link")
+    try:
+        if _sha256(same) == sha:             # not the manifest's word for it: a rotten copy must not spread
+            os.link(same, link)
+            os.replace(link, out)
+    except OSError:                          # a drive without hard links: the full copy stays
+        link.unlink(missing_ok=True)
 
 
 def _file_sources() -> dict[str, Path]:
@@ -156,7 +184,9 @@ def create_backup(reason: str = "scheduled", *, root: Optional[Path] = None) -> 
     dest.mkdir(parents=True)
     files: dict[str, dict[str, Any]] = {}
     problems: list[str] = []
+    chat_problems: list[str] = []
     started = time.monotonic()
+    earlier = list_backups(root)
 
     for name, src in _db_sources().items():
         if not src.exists():
@@ -172,6 +202,22 @@ def create_backup(reason: str = "scheduled", *, root: Optional[Path] = None) -> 
             problems.append(f"{name}: {verdict}")
         files[name] = {"sha256": _sha256(out), "bytes": out.stat().st_size, "integrity": verdict,
                        "schema_version": _user_version(out)}
+
+    for name, src in _chat_sources().items():      # a damaged one is reported, and does not make the set useless for bot.db
+        out = dest / name
+        out.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            _online_copy(src, out)
+            verdict = check_sqlite(out)
+        except (sqlite3.Error, OSError) as exc:
+            verdict = f"copy failed: {exc}"
+        if verdict != "ok":
+            chat_problems.append(f"{name}: {verdict}")
+            out.unlink(missing_ok=True)
+            continue
+        sha = _sha256(out)
+        _share_unchanged(out, name, sha, earlier)
+        files[name] = {"sha256": sha, "bytes": out.stat().st_size, "integrity": verdict}
 
     for name, src in _file_sources().items():
         if not src.is_file():
@@ -195,6 +241,7 @@ def create_backup(reason: str = "scheduled", *, root: Optional[Path] = None) -> 
         "files": files,
         "verified": not problems and "bot.db" in files,
         "problems": problems,
+        "chat_problems": chat_problems,
         "seconds": round(time.monotonic() - started, 2),
     }
     (dest / MANIFEST).write_text(json.dumps(manifest, indent=2), encoding="utf-8")
@@ -299,7 +346,7 @@ def restore_backup(name: str, *, parts: tuple[str, ...] = ("db", "config", "secr
 
     root = root or BACKUPS_ROOT
     src = root / name
-    problems = verify_backup(src)
+    problems = [p for p in verify_backup(src) if "chats" in parts or not p.startswith(CHATS)]
     if problems:
         raise ValueError(f"backup {name} is not sound: {problems}")
     manifest = json.loads((src / MANIFEST).read_text(encoding="utf-8"))
@@ -331,6 +378,12 @@ def restore_backup(name: str, *, parts: tuple[str, ...] = ("db", "config", "secr
             if name_ in manifest["files"]:
                 _swap(src / name_, live)
         db.get_conn()
+    if "chats" in parts:
+        chats = _chat_sources()
+        folder = Path(os.environ.get("ABP_AGENT_STATE_DIR", "").strip() or PROJECT_ROOT / "data" / "agent")
+        for name_ in manifest["files"]:
+            if name_.startswith(CHATS):
+                _swap(src / name_, chats.get(name_) or folder / name_[len(CHATS):])
     sources = _file_sources()
     for name_ in manifest["files"]:
         if name_.endswith(".db"):

@@ -196,6 +196,11 @@ class Sentinel:
             journal.clear("backup.verify")
             journal.record("backup", f"verified backup {manifest['name']} ({len(manifest['files'])} files, "
                                      f"{manifest['seconds']}s)")
+        if manifest["chat_problems"]:
+            journal.alert("backup.chats", "a chat or agent database is damaged and is not in the new backup: "
+                                          f"{manifest['chat_problems']}. The last good copy is in an earlier one (Storage, Recovery)", level="critical")
+        else:
+            journal.clear("backup.chats")
         removed = backup.prune(b["keep_recent"], b["keep_daily"], b["keep_weekly"])
         out = {"name": manifest["name"], "verified": manifest["verified"], "pruned": removed}
         if b.get("mirror_dir"):
