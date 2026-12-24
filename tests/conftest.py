@@ -149,6 +149,18 @@ def _no_real_grok_vm(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_hermes_gateway(monkeypatch):
+    """`hermes serve` is a daemon that outlives the test run, on the developer's own Hermes profile: a route that asks a
+    gateway for its models would start one. Tests see a machine without Hermes; one about the spawn patches this itself."""
+    from bot.backends import hermes_gateway_backend
+
+    async def refuse(*a, **k):
+        raise FileNotFoundError("no real Hermes in tests")
+
+    monkeypatch.setattr(hermes_gateway_backend, "async_spawn", refuse)
+
+
+@pytest.fixture(autouse=True)
 def _no_live_cacheit(monkeypatch):
     """The conductor's caches (bot/conductor/cache.py, buildcache.py) talk to the live CacheIt hub when it runs: no test may read
     a pass recorded by the real machine or write one into it. Tests that want a cache inject their own backend."""

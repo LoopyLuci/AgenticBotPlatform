@@ -85,6 +85,10 @@ def test_spawn_sets_hermes_home_env_var(monkeypatch):
 
     import asyncio
 
+    from bot.backends import hermes_gateway_backend
+    from bot.sandbox_ns.spawn import async_spawn
+
+    monkeypatch.setattr(hermes_gateway_backend, "async_spawn", async_spawn)      # conftest's guard, off: exec is faked
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create_subprocess_exec)
 
     async def run():

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import subprocess
 from pathlib import Path
 
 import httpx
@@ -563,6 +564,14 @@ def test_the_overlay_against_a_real_daemon(tmp_path, monkeypatch):
     client._ops.update(at=0.0, url="", ops=[])
     overlay.forget_cache()
     peers._routes.clear()
+    started = []
+    real_spawn = harness.spawn.spawn
+
+    def spawn(*a, **k):
+        started.append(real_spawn(*a, **k))
+        return started[-1]
+
+    monkeypatch.setattr(harness.spawn, "spawn", spawn)
     try:
         harness.start_daemon(wait_s=120)
         ids = {o["id"] for o in client.operations()}
@@ -584,5 +593,11 @@ def test_the_overlay_against_a_real_daemon(tmp_path, monkeypatch):
         assert overlay.unexpose() is True
     finally:
         harness.stop_daemon()
+        for proc in started:                               # a daemon too busy to answer is not told to stop: end it here
+            try:
+                proc.wait(20)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(20)
         overlay.forget_cache()
         peers._routes.clear()
