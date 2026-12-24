@@ -53,6 +53,7 @@ belong to the owner.
 
 - `/misty` is a command of the Agentic Workspace only: on the chat platforms the agent tools reach her already.
 - She cannot be steered while she answers: a message sent meanwhile waits for her answer.
-- Deleting a Local Chat session does not delete her side of it: she keeps her conversations in the hub, where they are listed.
+- Deleting a Local Chat session deletes her side of it too, unless another session (a fork) still uses it. If the hub is off at
+  that moment, her copy stays there and the page says so.
 - The tests use a stand-in hub (`tests/test_misty.py`, `tests/test_localchat_misty.py`). A turn in the Agentic Workspace (an
   answer, a file read, a stop) was also tried once against a real hub with her fast role, on the CPU.

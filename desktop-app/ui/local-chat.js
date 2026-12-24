@@ -1125,15 +1125,17 @@ ${closed ? '' : inS.map((s) => sessionRows(s, open, 0)).join('') || '<p class="l
         return;
       } else if (action === 'delete') {
         if (!window.confirm('Delete "' + (s.title || 'this session') + '" and all its messages? This cannot be undone. Archive keeps it instead.')) return;
-        try { await api(url, { method: 'DELETE' }); }
+        let gone;
+        try { gone = await api(url, { method: 'DELETE' }); }
         catch (e) {
           let d = null;
           try { d = JSON.parse(e.message).detail; } catch (_) { /* not the 409 */ }
           if (!d || !d.would_lose) throw e;
           const lost = d.would_lose.uncommitted.length + ' uncommitted change(s) and ' + d.would_lose.commits.length + ' commit(s)';
           if (!window.confirm('Its worktree holds unmerged work: ' + lost + ' would be lost. Delete anyway?')) return;
-          await api(url + '?confirm=true', { method: 'DELETE' });
+          gone = await api(url + '?confirm=true', { method: 'DELETE' });
         }
+        if (gone && gone.misty_left) toast('Deleted here. Misty\'s own copy is still in ModelMistress, which did not answer: delete it there.', 'error');
         S.panes.forEach((p, i) => { if (p.sid === sid) openSession('', i); });
       }
     } catch (e) { toast(errText(e), 'error'); }

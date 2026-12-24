@@ -56,6 +56,11 @@ class Hub:
             events = [*self.events, self.final]
             return {"events": events[args["from"]:args["from"] + 2], "next": min(len(events), args["from"] + 2),
                     "done": args["from"] + 2 >= len(events)}
+        if op == "misty.session.delete":
+            if args["session"] in self.gone:
+                raise MMError("no such session", 404, "not_found")
+            self.gone.add(args["session"])
+            return {"deleted": True}
         if op == "misty.run.cancel":
             return {"cancelled": True}
         raise MMError(f"no operation {op}", 404, "not_found")
@@ -260,6 +265,34 @@ def test_she_does_not_push_a_running_factorys_model_off_the_gpu(hub, monkeypatch
         misty_turn.role_for("misty/deep")
     monkeypatch.setattr(factory, "busy_models", lambda: set())
     assert misty_turn.role_for("misty/auto") == "" and misty_turn.role_for("misty/deep") == "deep"
+
+
+# ---- deleting a chat ---------------------------------------------------------------------------------------------------------------------
+def test_deleting_a_chat_deletes_her_side_of_it_unless_another_chat_uses_it(hub, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from bot.dashboard.server import build_app
+
+    monkeypatch.setenv("DASHBOARD_TOKEN", "test-token")
+    c, h = TestClient(build_app()), {"X-Dashboard-Token": "test-token"}
+
+    def chat_with(*sessions):
+        sid = store.create(model="misty/auto")["id"]
+        for session in sessions:
+            store.add_message(sid, "assistant", "hello", meta={"misty": {"session": session}})
+        return sid
+
+    def delete(sid):
+        return c.delete(f"/api/local-chat/sessions/{sid}", headers=h).json()
+    a, b, plain = chat_with("h1", "h2", ""), chat_with("h2"), store.create(model="x")["id"]
+    assert delete(plain) == {"deleted": True} and hub.sent("misty.session.delete") == []
+    assert delete(a) == {"deleted": True, "misty_left": 0} and hub.sent("misty.session.delete") == [{"session": "h1"}]
+    assert delete(b)["misty_left"] == 0 and hub.gone == {"h1", "h2"}
+    assert delete(chat_with("h1"))["misty_left"] == 0                    # already gone there: fine
+
+    off = chat_with("h3", "h4")
+    monkeypatch.setattr(client, "find", lambda *a, **k: None)
+    assert delete(off) == {"deleted": True, "misty_left": 2} and store.get(off) is None      # an absent hub never holds it up
 
 
 # ---- the routes ------------------------------------------------------------------------------------------------------------------------

@@ -377,13 +377,17 @@ def register(app: FastAPI, read_auth: Callable, write_auth: Callable) -> None:
 
     @app.delete("/api/local-chat/sessions/{sid}", dependencies=write)
     async def local_chat_delete(sid: str, confirm: bool = Query(False)):
-        from bot.localchat import chat, store, worktrees
+        from bot.localchat import chat, misty_turn, store, worktrees
 
         s = _session_or_404(sid)
         if s.get("worktree"):                # asks first when work would be lost; removes the worktree with the session
             await asyncio.to_thread(_wt_errors, worktrees.discard, sid, confirm=confirm)
         await chat.cancel(sid)
-        return {"deleted": store.delete(sid)}
+        hers = await asyncio.to_thread(misty_turn.hub_sessions, sid)
+        done = {"deleted": store.delete(sid)}
+        if hers:
+            done["misty_left"] = await asyncio.to_thread(misty_turn.forget_conversations, hers)
+        return done
 
     @app.post("/api/local-chat/sessions/{sid}/send", dependencies=write)
     async def local_chat_send(sid: str, payload: dict = Body(...)):

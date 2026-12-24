@@ -125,6 +125,43 @@ def hub_session(sid: str) -> str:
     return "" if last is None or last["reverted"] else str(last["meta"]["misty"].get("session") or "")
 
 
+def hub_sessions(sid: str) -> set[str]:
+    """Her conversations in the hub that belong to this session alone (after a rewind there can be several)."""
+    def of(session: str) -> set[str]:
+        return {str(m["meta"]["misty"].get("session") or "") for m in store.messages(session, limit=100_000) if answered(m)} - {""}
+
+    mine = of(sid)
+    if mine:
+        with store._db() as c:
+            others = [r[0] for r in c.execute("SELECT DISTINCT session_id FROM messages WHERE session_id<>? AND meta LIKE '%\"misty\"%'", (sid,))]
+        for other in others:
+            mine -= of(other)
+    return mine
+
+
+def forget_conversations(sessions: set[str]) -> int:
+    """Delete these conversations in the hub, for a chat that was deleted here. Returns how many are still there: a hub that
+    is off or slow never holds up the delete, and one that no longer has them is fine."""
+    from bot.modelmistress import client
+    from bot.modelmistress.client import MMError
+
+    left = len(sessions)
+    for session in sorted(sessions):
+        try:
+            if client.find() is None:
+                break
+            client.call("misty.session.delete", {"session": session}, timeout=10.0)
+        except MMError as e:
+            if e.code != "not_found":
+                logger.info("Misty's side of a deleted chat stays in the hub: %s", e)
+                break
+        except Exception as e:  # noqa: BLE001 - the chat here is already gone
+            logger.info("Misty's side of a deleted chat stays in the hub: %s", e)
+            break
+        left -= 1
+    return left
+
+
 # ---- a turn -------------------------------------------------------------------------------------------------------------------------
 def role_for(model: str) -> str:
     """The role a turn asks for ("" = her router decides). While a Factory run works on the GPU, a role that would load another
@@ -230,4 +267,4 @@ async def run(sid: str, turn_id: str, text: str, model: str, *, cwd: Optional[st
                                      "run": run_id}}
 
 
-__all__ = ["AUTO", "GROUP", "PREFIX", "answered", "build_rows", "forget", "heads", "hub_session", "is_misty", "missed", "role_for", "rows", "run", "tools_for"]
+__all__ = ["AUTO", "GROUP", "PREFIX", "answered", "build_rows", "forget", "forget_conversations", "heads", "hub_session", "hub_sessions", "is_misty", "missed", "role_for", "rows", "run", "tools_for"]
