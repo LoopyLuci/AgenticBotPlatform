@@ -39,6 +39,8 @@ async def acall(board: Board, fn: Callable, *args: Any, **kwargs: Any) -> Any:
 async def _claimed(board: Board, agent: str, fn: Callable, *args: Any, **kwargs: Any) -> Any:
     """A claim that does not outlive its caller. A network board claims in a thread, which a cancel does not stop: the
     claim would still land, with nobody left to end the task. So wait for its answer and give the task back."""
+    if not board.blocking:      # answered at once, so no cancel can fall between the claim and its answer
+        return fn(*args, **kwargs)
     call = asyncio.ensure_future(acall(board, fn, *args, **kwargs))
     try:
         return await asyncio.shield(call)
