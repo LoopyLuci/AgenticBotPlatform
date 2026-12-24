@@ -1705,24 +1705,29 @@
           <div class="row"><input type="text" id="swarm-new-name" aria-label="Swarm name" placeholder="e.g. research-team" autocomplete="off" spellcheck="false"></div>
         </div>
         <div class="wizard-field">
-          <label>Strategy</label>
+          <label>How they work together</label>
           <div class="row">
-            <select id="swarm-new-strategy" aria-label="Strategy">
-              <option value="fanout_synthesize">fanout_synthesize — parallel answers, optional synthesizer</option>
-              <option value="leader_vote">leader_vote — parallel answers, leader picks the best</option>
-              <option value="sequential_relay">sequential_relay — pipeline, each member refines the last</option>
-              <option value="decompose_delegate">decompose_delegate — planner splits work, workers + aggregator</option>
-              <option value="custom">custom — hand-built step graph, full control</option>
+            <select id="swarm-new-strategy" aria-label="How they work together">
+              <option value="fanout_synthesize">All answer, one merges (fanout_synthesize)</option>
+              <option value="leader_vote">All answer, one picks the best (leader_vote)</option>
+              <option value="sequential_relay">One after another (sequential_relay)</option>
+              <option value="decompose_delegate">Split the task between bots (decompose_delegate)</option>
+              <option value="custom">Your own steps (custom)</option>
             </select>
           </div>
         </div>
         <div class="wizard-field">
-          <label>Config (JSON)</label>
-          <div class="help" id="swarm-config-help">Bot instance IDs, from the Bots tab: <span id="swarm-instance-legend">—</span></div>
-          <div class="row"><textarea id="swarm-new-config" aria-label="Config (JSON)" rows="6" spellcheck="false" style="width:100%; padding:9px 11px; border-radius:7px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink); font-family:var(--font-mono); font-size:12px;"></textarea></div>
+          <label>Bots and steps</label>
+          <div id="sb-root"></div>
+          <details style="margin-top:10px;">
+            <summary>Edit as text (JSON)</summary>
+            <div class="help" id="swarm-config-help">Bot numbers, from the Bots tab: <span id="swarm-instance-legend">—</span></div>
+            <div class="row"><textarea id="swarm-new-config" aria-label="Config (JSON)" rows="6" spellcheck="false" style="width:100%; padding:9px 11px; border-radius:7px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink); font-family:var(--font-mono); font-size:12px;"></textarea></div>
+          </details>
         </div>
         <div class="wizard-foot">
           <span class="cardnote" id="swarm-new-status"></span>
+          <button class="btn" id="btn-swarm-cancel" style="display:none;">Cancel</button>
           <button class="btn primary" id="btn-swarm-create">Add swarm</button>
         </div>
       </div>
@@ -2418,6 +2423,7 @@
 <script src="/static/evals-panel.js"></script>
 <script src="/static/sns-panel.js"></script>
 <script src="/static/memory-panel.js"></script>
+<script src="/static/swarm-builder.js"></script>
 <script src="/static/skills-panel.js"></script>
 <script src="/static/profiles-panel.js"></script>
 <script src="/static/vault-panel.js"></script>

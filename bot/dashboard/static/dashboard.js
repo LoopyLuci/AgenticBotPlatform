@@ -3128,6 +3128,8 @@ function _resetSwarmForm() {
   document.getElementById('swarm-new-config').value = '';
   document.getElementById('swarm-new-config').placeholder = SWARM_CONFIG_PLACEHOLDERS.fanout_synthesize;
   document.getElementById('btn-swarm-create').textContent = 'Add swarm';
+  document.getElementById('btn-swarm-cancel').style.display = 'none';
+  document.dispatchEvent(new Event('abp:swarm-form'));
 }
 
 function _loadSwarmIntoForm(swarm) {
@@ -3136,6 +3138,9 @@ function _loadSwarmIntoForm(swarm) {
   document.getElementById('swarm-new-strategy').value = swarm.strategy;
   document.getElementById('swarm-new-config').value = JSON.stringify(swarm.config, null, 2);
   document.getElementById('btn-swarm-create').textContent = 'Save changes';
+  document.getElementById('btn-swarm-cancel').style.display = '';
+  document.getElementById('swarm-new-status').textContent = '';
+  document.dispatchEvent(new Event('abp:swarm-form'));
   window.ABP.goTo(document.getElementById('swarms'));
 }
 
@@ -3143,6 +3148,7 @@ async function refreshSwarmInstanceLegend() {
   try {
     swarmInstancesCache = await api('/api/bots');
   } catch (_e) { return; }
+  document.dispatchEvent(new CustomEvent('abp:swarm-bots', { detail: swarmInstancesCache }));
   document.getElementById('swarm-instance-legend').textContent = swarmInstancesCache.length
     ? swarmInstancesCache.map(b => `${b.id}=${b.name}`).join(', ')
     : 'none yet — add one in the Bots tab first';
@@ -3155,6 +3161,7 @@ async function refreshSwarms() {
     tbody.innerHTML = '<tr class="emptyrow"><td colspan="4">Connecting to the ABP server…</td></tr>';
     return;
   }
+  refreshSwarmInstanceLegend();
   let swarms;
   try {
     swarms = await api('/api/swarms');
@@ -3309,15 +3316,19 @@ document.getElementById('btn-context-doc-save').onclick = async () => {
 
 document.getElementById('btn-context-doc-cancel').onclick = () => _resetContextDocForm();
 
+document.getElementById('btn-swarm-cancel').onclick = () => { _resetSwarmForm(); document.getElementById('swarm-new-status').textContent = ''; };
+
 document.getElementById('btn-swarm-create').onclick = async () => {
   const statusEl = document.getElementById('swarm-new-status');
   let config;
   try {
-    config = JSON.parse(document.getElementById('swarm-new-config').value || document.getElementById('swarm-new-config').placeholder);
+    config = JSON.parse(document.getElementById('swarm-new-config').value || '{}');
   } catch (e) {
     statusEl.textContent = 'Config isn\'t valid JSON.';
     return;
   }
+  const problem = !document.getElementById('swarm-new-name').value.trim() ? 'Give the swarm a name.' : window.ABPSwarm ? window.ABPSwarm.problem() : '';
+  if (problem) { statusEl.textContent = problem; return; }
   const payload = {
     name: document.getElementById('swarm-new-name').value.trim(),
     strategy: document.getElementById('swarm-new-strategy').value,

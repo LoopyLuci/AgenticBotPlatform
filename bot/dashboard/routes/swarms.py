@@ -21,21 +21,13 @@ def register(app: FastAPI) -> None:
     # they collaborate — see bot/swarm/strategies.py. Strictly token-gated,
     # same reasoning as /api/bots.
 
-    def _referenced_instance_ids(strategy: str, cfg: dict) -> list[int]:
-        if strategy == "custom":
-            return [s.get("instance_id") for s in (cfg.get("steps") or []) if s.get("instance_id")]
-        ids = list(cfg.get("members") or [])
-        for key in ("synthesizer", "leader", "planner", "aggregator"):
-            if cfg.get(key):
-                ids.append(cfg[key])
-        return ids
+    _referenced_instance_ids = swarm_strategies.member_ids
 
     def _validate_swarm(strategy: str, cfg: dict) -> None:
-        if strategy not in swarm_strategies.STRATEGIES:
-            raise HTTPException(status_code=400, detail=f"unknown strategy {strategy!r}")
+        problem = swarm_strategies.problem(strategy, cfg)
+        if problem:
+            raise HTTPException(status_code=400, detail=problem)
         ids = _referenced_instance_ids(strategy, cfg)
-        if not ids:
-            raise HTTPException(status_code=400, detail="swarm config references no bot instances")
         for iid in ids:
             if bot_instances.get_instance(iid) is None:
                 raise HTTPException(status_code=400, detail=f"bot instance {iid} referenced in config doesn't exist")

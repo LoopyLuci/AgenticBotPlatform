@@ -375,19 +375,27 @@ class Registry:
         started it: same owner, cell and policy (containment is inherited with them), its own argv
         and cwd read from the OS rather than copied from the parent, and that record as its parent.
         None if it has already gone, which is the usual answer for something that appeared and
-        finished between two passes."""
+        finished between two passes. A host may refuse any one of these questions (Windows does for a
+        process that is just exiting): a refused command line or folder is left blank, and a refused
+        start time means no record, because it could never be told apart from a reused pid."""
         import psutil
 
         try:
             proc = psutil.Process(int(pid))
         except Exception:  # noqa: BLE001 - it exited between the snapshot and this question
             return None
+        def ask(question, refused):
+            try:
+                return question()
+            except (psutil.Error, OSError):
+                return refused
+
         with proc.oneshot():             # one process handle for all three questions
-            argv = [str(a) for a in proc.cmdline()]
-            create_time = float(proc.create_time())
-            cwd = str(proc.cwd())
-        if not argv and create_time <= 0:
-            return None
+            create_time = float(ask(proc.create_time, 0.0))
+            if create_time <= 0:
+                return None
+            argv = [str(a) for a in ask(proc.cmdline, [])]
+            cwd = str(ask(proc.cwd, "") or "")
         return Record(pid=pid, create_time=create_time, argv=mask_argv(argv), cwd=cwd or parent.cwd,
                       owner=parent.owner, name=os.path.basename(argv[0]) if argv else f"pid:{pid}",
                       cell=parent.cell, policy=parent.policy, persistent=parent.persistent,
@@ -486,7 +494,9 @@ class Registry:
                     bucket["pid"] += 1
                 if not p.is_running():                       # exited while we were looking
                     self.finish(row.pid, exit_code=None)
-            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess, OSError):
+            except psutil.AccessDenied:                      # still there, only not measurable
+                bucket["pid"] += 1
+            except (psutil.NoSuchProcess, psutil.ZombieProcess, OSError):
                 self.finish(row.pid, exit_code=None)
         now = time.time()
         with self._lock:

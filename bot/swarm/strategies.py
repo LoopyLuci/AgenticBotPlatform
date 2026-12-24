@@ -225,9 +225,10 @@ class DecomposeDelegateStrategy(SwarmStrategy):
 
 
 class CustomStrategy(SwarmStrategy):
-    """config: {"steps": [{"id","instance_id","depends_on": [...], "role"?}, ...]}
+    """config: {"steps": [{"id","instance_id","depends_on": [...], "role"?, "instruction"?}, ...]}
     Executed by dependency order - steps with all dependencies satisfied run concurrently (the board hands them to
-    workers); a step's prompt is the original prompt plus every dependency's labeled output when it has any. A failed
+    workers); a step's prompt is the original prompt, every dependency's labeled output when it has any, then the step's own
+    instruction when it has one. A failed
     step still unblocks its dependents (they just get no input from it)."""
 
     name = "custom"
@@ -247,14 +248,16 @@ class CustomStrategy(SwarmStrategy):
 
         def make(step_def: dict[str, Any]) -> Step:
             deps = list(step_def.get("depends_on") or [])
+            own = str(step_def.get("instruction") or "").strip()
+            own = f"\n\n---\nYour part of this:\n{own}" if own else ""
 
             def text(done: dict[str, dict]) -> str:
                 if not deps:
-                    return prompt
+                    return prompt + own
                 context_text = "\n\n".join(
                     f"— {d} —\n{done[d]['result']}" for d in deps if d in done and done[d]["status"] == "success"
                 )
-                return f"{prompt}\n\n---\nInputs from prior steps:\n{context_text}"
+                return f"{prompt}\n\n---\nInputs from prior steps:\n{context_text}{own}"
 
             return Step(id=step_def["id"], instance_id=step_def["instance_id"], role=step_def.get("role", "worker"),
                         label=step_def["id"], prompt=text, deps=deps, tolerate=True)
@@ -310,3 +313,64 @@ STRATEGIES: dict[str, type[SwarmStrategy]] = {
     "decompose_delegate": DecomposeDelegateStrategy,
     "custom": CustomStrategy,
 }
+
+
+_SPECIAL = {"fanout_synthesize": ("synthesizer", False), "leader_vote": ("leader", True)}
+MAX_STEPS = 100
+
+
+def _is_id(v: Any) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and v > 0
+
+
+def member_ids(strategy: str, cfg: dict) -> list[int]:
+    """Every bot a (checked) config uses."""
+    if strategy == "custom":
+        return [s["instance_id"] for s in cfg.get("steps") or []]
+    ids = [m["instance_id"] if isinstance(m, dict) else m for m in cfg.get("members") or []]
+    return ids + [cfg[k] for k in ("synthesizer", "leader", "planner", "aggregator") if cfg.get(k)]
+
+
+def problem(strategy: str, cfg: Any) -> str:
+    """What is wrong with a config, in words for the person who made it; "" when it can run. Whether the bots exist is the
+    caller's to check (member_ids)."""
+    if strategy not in STRATEGIES:
+        return f"unknown strategy {strategy!r}"
+    if not isinstance(cfg, dict):
+        return "config must be an object"
+    if strategy == "custom":
+        steps = cfg.get("steps")
+        if not isinstance(steps, list) or not steps or not all(isinstance(s, dict) for s in steps):
+            return "a custom swarm needs a list of steps"
+        if len(steps) > MAX_STEPS:
+            return f"at most {MAX_STEPS} steps"
+        ids = [s.get("id") for s in steps]
+        if not all(isinstance(i, str) and i.strip() for i in ids):
+            return "every step needs an id (text)"
+        if len(set(ids)) != len(ids):
+            return "two steps have the same id"
+        for s in steps:
+            deps = s.get("depends_on") or []
+            if not _is_id(s.get("instance_id")):
+                return f"step {s['id']!r} needs an instance_id"
+            if not isinstance(deps, list) or not all(isinstance(d, str) and d in ids for d in deps):
+                return f"step {s['id']!r} depends on a step that is not there"
+            if not isinstance(s.get("instruction") or "", str):
+                return f"the instruction of step {s['id']!r} must be text"
+        try:
+            CustomStrategy._check_cycles(steps)
+        except SwarmStrategyError:
+            return "the steps wait for each other in a circle"
+        return ""
+    members = cfg.get("members")
+    if not isinstance(members, list) or not members:
+        return "the swarm references no bot instances: members is empty"
+    if strategy == "sequential_relay":
+        members = [m.get("instance_id") if isinstance(m, dict) else m for m in members]
+    if not all(_is_id(m) for m in members):
+        return "members must be bot instance ids"
+    special = [("planner", True), ("aggregator", True)] if strategy == "decompose_delegate" else [_SPECIAL[strategy]] if strategy in _SPECIAL else []
+    for key, needed in special:
+        if (needed or cfg.get(key)) and not _is_id(cfg.get(key)):
+            return f"{strategy} needs a {key}" if not cfg.get(key) else f"{key} must be a bot instance id"
+    return ""

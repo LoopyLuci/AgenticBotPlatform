@@ -383,6 +383,28 @@ def test_a_stale_record_under_a_reused_pid_is_replaced_by_the_process_that_has_i
         child.wait()
 
 
+def test_a_process_that_may_not_be_read_does_not_stop_the_accounting(tmp_path, monkeypatch):
+    """One refused question used to end the whole pass, so every other cell went unmeasured too."""
+    def refuse(self, *_a, **_k):
+        raise psutil.AccessDenied(self.pid)
+
+    reg = Registry(path=tmp_path / "live.json", run_id="denied")
+    reg.record(pid=os.getpid(), argv=["me"], owner="test")
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        for question in ("cmdline", "cwd", "cpu_percent"):
+            monkeypatch.setattr(psutil.Process, question, refuse)
+        reg.sample(reflexes=False)
+        row = reg.record_for(child.pid)
+        assert row is not None and row.alive() and row.create_time > 0 and row.parent_pid == os.getpid()
+        monkeypatch.undo()
+    finally:
+        for p in psutil.Process(child.pid).children(recursive=True) if child.poll() is None else []:
+            p.kill()
+        child.kill()
+        child.wait()
+
+
 @windows_only
 @pytest.mark.skipif(sys.executable == getattr(sys, "_base_executable", ""),
                     reason="this interpreter is not behind a venv launcher, so a spawn is only one process")
