@@ -25,6 +25,7 @@ import logging
 import time
 from typing import Any
 
+from bot import fsutil
 from bot.agent_runtime.state import state_dir
 
 logger = logging.getLogger("bot.agent_runtime.mcp_pins")
@@ -56,7 +57,7 @@ def _load() -> dict:
 def _save(data: dict) -> None:
     tmp = _path().with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=1, sort_keys=True), encoding="utf-8")
-    tmp.replace(_path())
+    fsutil.replace(tmp, _path())
 
 
 def fingerprint(tool: dict) -> str:

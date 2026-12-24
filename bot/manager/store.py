@@ -6,11 +6,12 @@ toward the manager's token total; a peek costs the reader tokens too but does no
 from __future__ import annotations
 
 import json
-import os
 import threading
 import time
 from pathlib import Path
 from typing import Any
+
+from bot import fsutil
 
 _lock = threading.RLock()
 KEEP_CHECKINS = 30
@@ -41,7 +42,7 @@ def save(data: dict) -> None:
         p = _path()
         tmp = p.with_suffix(".tmp")
         tmp.write_text(json.dumps(data), encoding="utf-8")
-        os.replace(tmp, p)
+        fsutil.replace(tmp, p)
 
 
 def update(**fields: Any) -> dict:

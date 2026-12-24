@@ -37,7 +37,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import shutil
 import sqlite3
 import time
@@ -45,6 +44,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Optional
 
+from bot import fsutil
 from bot.envfile import PROJECT_ROOT
 
 logger = logging.getLogger("bot.snapshots")
@@ -145,7 +145,7 @@ def _swap_database_file(db_module: Any, tmp: Path, dest: Path, attempts: int = 1
                 stale = Path(str(dest) + suffix)
                 if stale.exists():
                     stale.unlink()
-            os.replace(tmp, dest)
+            fsutil.replace(tmp, dest)
             return
         except PermissionError:
             if attempt == attempts - 1:
@@ -180,7 +180,7 @@ def restore_snapshot(name: str) -> dict:
         dest = PROJECT_ROOT / rel
         tmp = dest.with_suffix(dest.suffix + ".tmp")
         shutil.copy2(src, tmp)
-        os.replace(tmp, dest)
+        fsutil.replace(tmp, dest)
 
     db_src = src_dir / "bot.db"
     if db_src.exists():

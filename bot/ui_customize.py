@@ -38,6 +38,7 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
+from bot import fsutil
 from bot.envfile import CODE_ROOT, PROJECT_ROOT
 
 TARGETS = {
@@ -457,7 +458,7 @@ def _load_manifest() -> list[dict]:
 def _save_manifest(entries: list[dict]) -> None:
     tmp = MANIFEST_PATH.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(entries, indent=2), encoding="utf-8")
-    tmp.replace(MANIFEST_PATH)
+    fsutil.replace(tmp, MANIFEST_PATH)
 
 
 async def generate_change(target: str, instruction: str) -> dict:
@@ -544,7 +545,7 @@ def apply_change(change_id: str, *, actor: str = "dashboard") -> dict:
 
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(new_content, encoding="utf-8")
-    tmp.replace(path)
+    fsutil.replace(tmp, path)
 
     entry = {
         "entry_id": uuid.uuid4().hex[:16],
@@ -618,7 +619,7 @@ def revert_change(entry_id: str, *, actor: str = "dashboard") -> dict:
 
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(backup_content, encoding="utf-8")
-    tmp.replace(path)
+    fsutil.replace(tmp, path)
 
     new_entry = {
         "entry_id": uuid.uuid4().hex[:16],

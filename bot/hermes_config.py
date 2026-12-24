@@ -26,6 +26,8 @@ import sys
 from pathlib import Path
 from typing import Any, Optional
 
+from bot import fsutil
+
 logger = logging.getLogger("bot.hermes_config")
 
 
@@ -103,7 +105,7 @@ def _atomic_write_yaml(path: Path, data: dict, yaml) -> None:
     tmp_path = path.with_suffix(".yaml.tmp")
     with tmp_path.open("w", encoding="utf-8") as f:
         yaml.dump(data, f)
-    tmp_path.replace(path)  # atomic on the same filesystem
+    fsutil.replace(tmp_path, path)  # atomic on the same filesystem
 
 
 def read_delegation_config(hermes_home: Optional[str] = None) -> dict[str, Any]:

@@ -21,7 +21,7 @@ from typing import Any, Callable
 
 import yaml
 
-from bot import extensions
+from bot import extensions, fsutil
 from bot.envfile import PROJECT_ROOT
 
 logger = logging.getLogger("bot.config")
@@ -93,6 +93,7 @@ class ConfigManager:
         # crash. Left False for files the app can't run without.
         self.missing_ok = missing_ok
         self._lock = threading.Lock()
+        self._write_lock = threading.Lock()
         self._data: dict[str, Any] = {}
         self.version = 0
         self._on_reload: list[Callable[[dict, dict], None]] = []
@@ -218,29 +219,34 @@ class ConfigManager:
         y.indent(mapping=2, sequence=4, offset=2)
         # ruamel writes None as an empty value; keep the file's own `null`s so a save does not rewrite unrelated lines.
         y.representer.add_representer(type(None), lambda r, _v: r.represent_scalar("tag:yaml.org,2002:null", "null"))
-        with open(target, encoding="utf-8") as f:
-            data = y.load(f)
-        if data is None:
-            data = {}
-        for path, value in changes.items():
-            node = data
-            for key in path[:-1]:
-                child = node.get(key)
-                if not isinstance(child, dict):
-                    child = {}
-                    node[key] = child
-                node = child
-            node[path[-1]] = value
+        with self._write_lock:  # read, change, write as one step: two saves at once must not undo each other
+            with open(target, encoding="utf-8") as f:
+                data = y.load(f)
+            if data is None:
+                data = {}
+            for path, value in changes.items():
+                node = data
+                for key in path[:-1]:
+                    child = node.get(key)
+                    if not isinstance(child, dict):
+                        child = {}
+                        node[key] = child
+                    node = child
+                node[path[-1]] = value
 
-        tmp_path = target.with_suffix(".yaml.tmp")
-        with open(tmp_path, "w", encoding="utf-8") as f:
-            y.dump(data, f)
-            f.flush()
-            os.fsync(f.fileno())  # on disk before the rename: a power cut right after a save left a zero-filled file
-        from bot import config_backups
+            tmp_path = target.with_suffix(".yaml.tmp")
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                y.dump(data, f)
+                f.flush()
+                os.fsync(f.fileno())  # on disk before the rename: a power cut right after a save left a zero-filled file
+            from bot import config_backups
 
-        config_backups.before_write(target, actor)  # the version about to be replaced is kept
-        tmp_path.replace(target)  # atomic on the same filesystem
+            config_backups.before_write(target, actor)  # the version about to be replaced is kept
+            try:
+                fsutil.replace(tmp_path, target)  # atomic on the same filesystem
+            except OSError:
+                tmp_path.unlink(missing_ok=True)
+                raise
         self.reload(actor=actor)
 
     def overlay_path(self) -> "Path | None":

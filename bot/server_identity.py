@@ -19,11 +19,11 @@ valid.
 from __future__ import annotations
 
 import logging
-import os
 import threading
 import uuid
 from pathlib import Path
 
+from bot import fsutil
 from bot.envfile import PROJECT_ROOT
 
 logger = logging.getLogger("bot.server_identity")
@@ -60,7 +60,7 @@ def get_server_id(path: Path | None = None) -> str:
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(".tmp")
             tmp.write_text(new_id, encoding="utf-8")
-            os.replace(tmp, path)
+            fsutil.replace(tmp, path)
         except OSError as exc:
             logger.warning("couldn't persist the server id (%s) — using a per-process id", exc)
         if path == ID_PATH:

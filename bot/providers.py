@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urlparse
 
+from bot import fsutil
 from bot.config import ConfigManager
 from bot.envfile import PROJECT_ROOT
 
@@ -97,7 +98,7 @@ def _atomic_write_yaml(path, data: dict, yaml) -> None:
     tmp_path = path.with_suffix(".yaml.tmp")
     with tmp_path.open("w", encoding="utf-8") as f:
         yaml.dump(data, f)
-    tmp_path.replace(path)  # atomic on the same filesystem
+    fsutil.replace(tmp_path, path)  # atomic on the same filesystem
 
 
 def on_reload(callback) -> None:

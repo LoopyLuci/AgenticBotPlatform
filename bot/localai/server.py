@@ -27,7 +27,6 @@ import argparse
 import asyncio
 import hashlib
 import json
-import os
 import sys
 import threading
 import time
@@ -40,6 +39,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
 from starlette.routing import Route
 
+from bot import fsutil
 from bot.localai import engine, gguf, mesh, modelfile, models, pull
 from bot.localai.paths import LocalAIError
 
@@ -574,7 +574,7 @@ async def blobs(request: Request):
     if "sha256:" + h.hexdigest() != digest.replace("-", ":", 1):
         tmp.unlink()
         return _err("digest mismatch")
-    os.replace(tmp, p)
+    fsutil.replace(tmp, p)
     return Response(status_code=201)
 
 

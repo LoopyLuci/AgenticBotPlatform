@@ -38,6 +38,8 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
+from bot import fsutil
+
 log = logging.getLogger("abp.netguard")
 
 MODULE_ID = "sentinel"
@@ -297,7 +299,7 @@ def refresh_lists(only: Optional[str] = None, actor: str = "dashboard") -> dict:
             text = bl.fetch(cat[lid]["url"])
             tmp = _list_path(lid).with_suffix(".tmp")
             tmp.write_text(text, encoding="utf-8")
-            tmp.replace(_list_path(lid))
+            fsutil.replace(tmp, _list_path(lid))
             results[lid] = {"ok": True, "domains": len(bl.parse(text).block)}
         except Exception as e:  # noqa: BLE001 - one bad list never stops the others
             results[lid] = {"ok": False, "error": str(e)[:300]}
@@ -464,7 +466,7 @@ def _write_json(name: str, value: Any) -> None:
     p = data_dir() / name
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(value, indent=1), encoding="utf-8")
-    tmp.replace(p)
+    fsutil.replace(tmp, p)
 
 
 def _last_apply_summary() -> Optional[dict]:

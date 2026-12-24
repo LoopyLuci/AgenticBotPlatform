@@ -8,6 +8,8 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from bot import fsutil
+
 _lock = threading.RLock()
 
 
@@ -42,7 +44,7 @@ def save(name: str, value: Any) -> None:
     with _lock:
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(value, indent=1, sort_keys=True), encoding="utf-8")
-        os.replace(tmp, path)
+        fsutil.replace(tmp, path)
 
 
 def update(name: str, default: Any, fn) -> Any:

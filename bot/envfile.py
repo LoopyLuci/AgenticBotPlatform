@@ -43,6 +43,8 @@ from typing import Any, Optional
 
 import yaml
 
+from bot import fsutil
+
 _PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -231,7 +233,7 @@ def write_content(content: str, actor: str = "dashboard") -> Optional[Path]:
     try:
         for attempt in range(20):
             try:
-                tmp.replace(path)
+                fsutil.replace(tmp, path)
                 break
             except PermissionError:
                 # Windows refuses to replace a file another process is replacing or reading at that instant.

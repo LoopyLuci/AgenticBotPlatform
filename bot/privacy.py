@@ -24,6 +24,8 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urlparse
 
+from bot import fsutil
+
 CLOUD_BACKENDS = frozenset({"api", "cli", "ui", "hermes_cli", "hermes_gateway", "opencode", "openclaw", "grok"})
 NETWORK_TOOLS = frozenset({"web_search", "web_fetch", "browser_navigate", "browser_click", "browser_type", "browser_snapshot",
                            "browser_screenshot", "browser", "consult_models", "dispatch_batch_completions",
@@ -66,7 +68,7 @@ def set_settings(enabled: Optional[bool] = None, allow_lan: Optional[bool] = Non
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_name(p.name + ".tmp")
     tmp.write_text(json.dumps(st, indent=1), encoding="utf-8")
-    os.replace(tmp, p)
+    fsutil.replace(tmp, p)
     _cache.clear()
     return st
 

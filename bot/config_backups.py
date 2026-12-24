@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from bot import fsutil
 from bot.envfile import PROJECT_ROOT
 
 logger = logging.getLogger("bot.config_backups")
@@ -100,7 +101,7 @@ def _keep(path: Path, actor: str, reason: str, root: Optional[Path] = None) -> O
         f.write(data)
         f.flush()
         os.fsync(f.fileno())   # a power cut must not leave a zero-filled "backup"
-    tmp.replace(target)
+    fsutil.replace(tmp, target)
     meta = d / (target.name + ".reason")
     meta.write_text(reason[:300], encoding="utf-8")
     for old in existing[KEEP - 1:]:
@@ -219,7 +220,7 @@ def restore(name: str, version: str, actor: str = "dashboard", root: Optional[Pa
     before_write(live, actor, f"before restoring {version}", root=root)
     tmp = live.with_suffix(live.suffix + ".restore.tmp")
     shutil.copyfile(src, tmp)
-    tmp.replace(live)
+    fsutil.replace(tmp, live)
     changed, summary = _reload(name, actor)
     return {"file": name, "restored": version, "reloaded": changed, "summary": summary}
 

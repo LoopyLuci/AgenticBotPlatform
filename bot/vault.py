@@ -35,6 +35,8 @@ from urllib.parse import urlparse
 
 from cryptography.fernet import Fernet, InvalidToken
 
+from bot import fsutil
+
 FIELDS = ("username", "password", "totp")
 
 
@@ -104,7 +106,7 @@ def _save(data: dict) -> None:
     path = _dir() / "vault.enc"
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(_fernet().encrypt(json.dumps(data).encode("utf-8")))
-    os.replace(tmp, path)
+    fsutil.replace(tmp, path)
 
 
 def add(name: str, *, origin: str, username: str = "", password: str = "", totp_secret: str = "", note: str = "") -> None:

@@ -110,7 +110,7 @@ DENYLIST: frozenset[str] = frozenset({
     "bot.sentinel.security", "bot.sentinel.bug_hunter", "bot.sentinel.watchdog", "bot.sentinel.bootguard",
     "bot.sentinel.guardian", "bot.dashboard.sentinel_api", "bot.dashboard.editors_api",
     "bot.provider_store",  # owns a lock and the path of the on-disk provider store; a reload would orphan both
-    "bot.envfile", "bot.handlers", "bot.outbox", "bot.plugins", "bot.attachments",
+    "bot.envfile", "bot.fsutil", "bot.handlers", "bot.outbox", "bot.plugins", "bot.attachments",
     # The wasm plugin registry holds live compiled components (an engine reference, a few MB
     # each) and a module-level dict of them; a reload would orphan both, the way the MCP
     # client above loses its connections.
