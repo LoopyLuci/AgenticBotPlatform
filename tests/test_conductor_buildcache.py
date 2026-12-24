@@ -245,6 +245,50 @@ def test_a_selected_non_deploy_run_skips_cached_files_only(lp, monkeypatch):
     assert stages == [["tests/test_b.py"]] and spy.recorded == [["tests/test_b.py"]]
 
 
+def test_the_pipeline_waits_for_another_suite_on_this_machine(lp, monkeypatch, tmp_path, capsys):
+    import subprocess
+    import time
+
+    import psutil
+
+    lock = tmp_path / "suite.lock"
+    monkeypatch.setenv("ABP_SUITE_LOCK", str(lock))
+    spy = _Spy(cached=set())
+    monkeypatch.setattr(lp, "_FULL_SUITE_REQUIRED", "")
+    held = []
+    stages = _plan(lp, monkeypatch, ["tests/test_b.py"], False, spy)
+    real = lp._pytest_stage
+    monkeypatch.setattr(lp, "_pytest_stage", lambda *a, **k: held.append(lock.exists()) or real(*a, **k))
+
+    def other(seconds):
+        p = subprocess.Popen([sys.executable, "-c", f"import time; time.sleep({seconds})"])
+        lock.write_text(json.dumps({"pid": p.pid, "started": psutil.Process(p.pid).create_time(), "label": "other suite"}))
+        return p
+
+    # Busy for too long: the gate fails and says why, and no test ran.
+    p = other(60)
+    try:
+        monkeypatch.setattr(lp, "SUITE_LOCK_WAIT_S", 0.5)
+        assert not lp._check_tests_and_audit("py")
+        assert stages == [] and lock.exists()
+        # 0 takes no lock at all.
+        monkeypatch.setattr(lp, "SUITE_LOCK_WAIT_S", 0)
+        assert lp._check_tests_and_audit("py") and len(stages) == 1
+    finally:
+        p.kill()
+        p.wait()
+    said = capsys.readouterr()
+    assert "other suite" in said.out + said.err and "machine is busy" in said.out + said.err
+
+    # The other run ends: this one goes on, and holds the lock while its tests run.
+    p = other(2)
+    monkeypatch.setattr(lp, "SUITE_LOCK_WAIT_S", 60)
+    t0 = time.time()
+    assert lp._check_tests_and_audit("py")
+    p.wait()
+    assert time.time() - t0 > 0.5 and held[-1] is True and not lock.exists()
+
+
 def test_a_failing_selected_run_records_nothing(lp, monkeypatch):
     spy = _Spy(cached=set())
     monkeypatch.setattr(lp, "_FULL_SUITE_REQUIRED", "")

@@ -772,8 +772,41 @@ def _test_plan():
     return sel, quick, full, state
 
 
+# How long the tests wait for another suite on this machine (the conductor's integrator, another checkout's pipeline) to
+# finish; 0 takes no lock.
+SUITE_LOCK_WAIT_S = float(os.environ.get("ABP_PIPELINE_SUITE_LOCK_WAIT_S", "1800"))
+
+
 def _check_tests_and_audit(py: str) -> bool:
-    sel, quick, full, state = _test_plan()
+    return _check_tests(py) and _check_audit(py)
+
+
+def _check_tests(py: str) -> bool:
+    """The test stages, under the machine-wide suite lock the integrator takes too: two suites at once starve each other, and
+    a timing test then fails for no fault of the change. The lock is held from the first stage to the last."""
+    from bot.conductor import shards
+
+    plan = _test_plan()
+    if SUITE_LOCK_WAIT_S <= 0 or not (plan[2] or plan[0].tests):
+        return _run_test_stages(py, plan)
+    try:
+        lock = shards.machine_lock(SUITE_LOCK_WAIT_S, label="local pipeline suite", waiting=lambda who: Step.doing(
+            f"waiting up to {SUITE_LOCK_WAIT_S / 60:.0f} min for another test run on this machine: {who}"))
+        lock.__enter__()
+    except shards.MachineBusy as exc:
+        Step.err(f"the machine is busy: {exc}")
+        return False
+    except (OSError, RuntimeError) as exc:                   # no lock is no reason to skip the tests
+        Step.warn(f"no machine-wide suite lock ({type(exc).__name__}: {exc}); running without it")
+        return _run_test_stages(py, plan)
+    try:
+        return _run_test_stages(py, plan)
+    finally:
+        lock.__exit__(None, None, None)
+
+
+def _run_test_stages(py: str, plan) -> bool:
+    sel, quick, full, state = plan
     has_dev, _ = _run([py, "-c", "import xdist, pytest_cov"])
     if not has_dev:
         Step.warn("pytest-xdist/pytest-cov not installed — serial run without the coverage floor "
@@ -818,7 +851,10 @@ def _check_tests_and_audit(py: str) -> bool:
     else:
         Step.skip("pytest: no test is affected by this change (and no deploy follows)")
         state.record(TESTSELECT_STATE, full=False, passed=True)
+    return True
 
+
+def _check_audit(py: str) -> bool:
     lock = ROOT / "requirements.lock"
     target = lock if lock.is_file() else ROOT / "requirements.txt"
     ok, out = _run([py, "-m", "pip_audit", "-r", str(target), "--strict", "--disable-pip", "--no-deps"])

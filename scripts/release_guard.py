@@ -574,19 +574,63 @@ class PipelineLock:
         return abs(started - float(data.get("started", 0))) < 5.0
 
     def __enter__(self) -> "PipelineLock":
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            data = None
-        if isinstance(data, dict) and self._owner_alive(data):
-            if data["pid"] in _ancestor_pids():
-                return self  # we are running inside the owner's run
-            raise Busy(f"another {data.get('label') or 'pipeline'} run is active (pid {data['pid']})")
         me = psutil.Process()
-        self.path.write_text(json.dumps({"pid": me.pid, "started": me.create_time(), "label": self.label}),
-                             encoding="utf-8")
-        self._owned = True
-        return self
+        mine = json.dumps({"pid": me.pid, "started": me.create_time(), "label": self.label})
+        # The file appears complete or not at all (a hard link of a finished file), and only if none is there: of two runs
+        # that start in the same instant exactly one gets it.
+        tmp = self.path.with_name(f"{self.path.name}.{me.pid}-{threading.get_ident()}")
+        tmp.write_text(mine, encoding="utf-8")
+        try:
+            for _ in range(20):
+                try:
+                    os.link(tmp, self.path)
+                    self._owned = True
+                    return self
+                except FileExistsError:
+                    pass
+                except OSError:              # a disk without hard links
+                    try:
+                        with open(self.path, "x", encoding="utf-8") as f:
+                            f.write(mine)
+                        self._owned = True
+                        return self
+                    except FileExistsError:
+                        pass
+                data = self._read(self.path)
+                if data is not None and self._owner_alive(data):
+                    if data["pid"] in _ancestor_pids():
+                        return self  # we are running inside the owner's run
+                    raise Busy(f"another {data.get('label') or 'pipeline'} run is active (pid {data['pid']})")
+                self._drop_stale(tmp.with_name(tmp.name + "-stale"))
+            raise Busy(f"{self.path} keeps changing hands")
+        finally:
+            tmp.unlink(missing_ok=True)
+
+    @staticmethod
+    def _read(path: Path) -> Optional[dict]:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def _drop_stale(self, aside: Path) -> None:
+        """Take a dead run's file away. If a live run replaced it since it was read, that one is put back."""
+        try:
+            os.replace(self.path, aside)
+        except FileNotFoundError:
+            return
+        except OSError:                      # being read or replaced by another run right now (Windows)
+            time.sleep(0.05)
+            return
+        try:
+            now = self._read(aside)
+            if now is not None and self._owner_alive(now):
+                os.link(aside, self.path)
+        except OSError:
+            pass
+        finally:
+            aside.unlink(missing_ok=True)
 
     def __exit__(self, *exc) -> None:
         if not self._owned:

@@ -18,7 +18,7 @@ import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator, Optional, Sequence
+from typing import Callable, Iterator, Optional, Sequence
 
 import psutil
 
@@ -90,8 +90,10 @@ def _release_guard():
 
 
 @contextmanager
-def machine_lock(wait_s: float = 1800, path: Optional[Path] = None, label: str = "conductor suite", poll_s: float = 2.0) -> Iterator[None]:
-    """Hold the machine-wide suite lock; wait up to `wait_s` for a live holder, then raise MachineBusy."""
+def machine_lock(wait_s: float = 1800, path: Optional[Path] = None, label: str = "conductor suite", poll_s: float = 2.0,
+                 waiting: Optional[Callable[[str], None]] = None) -> Iterator[None]:
+    """Hold the machine-wide suite lock; wait up to `wait_s` for a live holder (`waiting` is told once who it is), then raise
+    MachineBusy."""
     rg = _release_guard()
     deadline = time.monotonic() + max(0.0, wait_s)
     lock = rg.PipelineLock(path or lock_path(), label)
@@ -102,6 +104,9 @@ def machine_lock(wait_s: float = 1800, path: Optional[Path] = None, label: str =
         except rg.Busy as exc:
             if time.monotonic() >= deadline:
                 raise MachineBusy(f"{exc}; waited {wait_s:.0f}s") from exc
+            if waiting is not None:
+                waiting(str(exc))
+                waiting = None
             time.sleep(poll_s)
     try:
         yield

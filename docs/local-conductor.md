@@ -178,7 +178,7 @@ The suite then runs **under a machine-wide lock** (`shards.machine_lock`, built 
 holder blocks, a dead or recycled one is stale and replaced). The lock file is one per machine (`ABP_SUITE_LOCK`, else
 `%PROGRAMDATA%/abp/suite.lock`, or `/tmp/abp/suite.lock`), so two integrator runs, or an integrator run and any other job that takes
 the same lock, never run their suites at once. A run waits up to `suite_lock_wait_s` (1800) and is then `red` with "the machine is
-busy". pytest `-n` is **sized from the budget** when `suite_workers` is `auto` (idle CPUs and free RAM at 1.5 GB per worker, at
+busy". ABP's own pipeline takes the same lock for its tests (`ABP_PIPELINE_SUITE_LOCK_WAIT_S`). pytest `-n` is **sized from the budget** when `suite_workers` is `auto` (idle CPUs and free RAM at 1.5 GB per worker, at
 least 1, at most `max_workers`; the budget used is recorded as `budget`), or set to a number; a suite command without `-n` is left
 alone. `suite_shards: N` splits `tests/**/test_*.py` by file size into N shards run one after another, each with its own exit
 code, summary, failed tests and seconds in `shards`; the log has a section per shard. Failures from all shards are re-run together
@@ -267,6 +267,6 @@ refuses anything that is not a local provider).
 
 ## Still to do
 
-other pipelines (LF6) taking the same machine lock as the integrator; LF5 reading the blocked contexts; agent turns in
+LF5 reading the blocked contexts; agent turns in
 separate processes (so they can truly run in parallel and be killed by PID); measuring plan quality and review false
 positives over more live runs.

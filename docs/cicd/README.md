@@ -196,6 +196,11 @@ distinguishes a flake from a real failure instead of aborting the deploy on the 
   `ABP_PIPELINE_PYTEST_TIMEOUT_MIN`. More than `FLAKY_RERUN_LIMIT` failures, or any collection error, is a
   regression and is never re-run.
 
+The tests run **under one lock for the whole machine** (`shards.machine_lock`), the same one the local conductor's integrator
+takes, so two suites never compete for the CPU. The pipeline waits up to 30 minutes for another run and says which one it is
+waiting for; then the `python` gate fails with "the machine is busy". `ABP_PIPELINE_SUITE_LOCK_WAIT_S` changes the wait (seconds), `0`
+runs without the lock. A lock left by a run that died is replaced.
+
 Diagnostics written to `logs/local_pipeline/`:
 
 - `*-startup diagnostics` (journalled + printed): git HEAD + dirty flag, interpreter, platform, free disk,

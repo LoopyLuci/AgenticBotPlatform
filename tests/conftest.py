@@ -53,6 +53,9 @@ os.environ["AGENTICBOTPLATFORM_SUPPORT_BOT_MANIFEST_PATH"] = str(_STATE / "suppo
 # confinement stress tests try escapes on purpose): off for the session; tests/test_redblue_live.py turns it on with a tmp journal.
 os.environ["ABP_REDBLUE_WATCHDOG"] = "off"
 
+# The machine-wide suite lock (bot/conductor/shards.py): a test must neither wait for a real run on this machine nor block one.
+os.environ["ABP_SUITE_LOCK"] = str(_STATE / "suite.lock")
+
 # Same rule, same reason, for the process layer: bot/sandbox_ns/guard.py wraps subprocess.Popen so
 # every process this session starts is windowless. In the real app this is a boot-time call from
 # every entry point (bot/main.py, abp_cli, bot/tui, ...); in the test session it belongs here, in

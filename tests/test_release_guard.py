@@ -298,6 +298,28 @@ def test_a_recycled_pid_is_not_treated_as_the_owner(tmp_path):
         pass
 
 
+def test_of_many_runs_starting_at_once_only_one_gets_the_lock(tmp_path):
+    path, go = tmp_path / ".pipeline.lock", tmp_path / "go"
+    # a dead run's file is there too: a pid in use again, by a process that started at another time
+    path.write_text(json.dumps({"pid": psutil.Process().pid, "started": 1.0}), encoding="utf-8")
+    code = ("import sys, time\nfrom pathlib import Path\nsys.path.insert(0, %r)\nimport release_guard as g\n"
+            "print('ready', flush=True)\n"
+            "while not Path(%r).exists(): time.sleep(0.001)\n"
+            "try:\n    with g.PipelineLock(Path(%r)):\n        print('got', flush=True)\n        time.sleep(3)\n"
+            "except g.Busy:\n    print('busy', flush=True)\n") % (str(Path(g.__file__).parent), str(go), str(path))
+    procs = [subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True) for _ in range(6)]
+    try:
+        for p in procs:
+            assert p.stdout.readline().strip() == "ready"
+        go.write_text("x")
+        said = sorted(p.communicate(timeout=60)[0].strip() for p in procs)
+    finally:
+        for p in procs:
+            p.kill()
+    assert said == ["busy"] * 5 + ["got"]
+    assert list(tmp_path.glob(".pipeline.lock*")) == []                              # no lock and no leftovers
+
+
 def test_a_descendant_of_the_owner_may_reenter(tmp_path):
     path = tmp_path / ".pipeline.lock"
     with g.PipelineLock(path, "release"):
