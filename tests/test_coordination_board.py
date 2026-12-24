@@ -292,7 +292,7 @@ def test_listing_tasks_filters(board):
 
 
 # ------------------------------------------------------------ WorkSession
-def test_a_work_session_ends_the_task_whatever_happens(board):
+def test_a_work_session_ends_the_task_whatever_happens(board, monkeypatch):
     async def scenario():
         ok = mk(board, "ok")
         async with await WorkSession.claim(board, ok["id"], "a", lease_s=30) as w:
@@ -320,11 +320,13 @@ def test_a_work_session_ends_the_task_whatever_happens(board):
         assert board.get_task(cancelled["id"])["state"] == "open"
 
         early = mk(board, "stopped while claiming")
-        task = asyncio.ensure_future(WorkSession.claim(board, early["id"], "a", lease_s=30))
-        await asyncio.sleep(0)                                        # the claim is on its way, nobody holds it yet
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
+        with monkeypatch.context() as m:
+            m.setattr(board, "blocking", True, raising=False)         # claims in a thread, as a board on the network does
+            task = asyncio.ensure_future(WorkSession.claim(board, early["id"], "a", lease_s=30))
+            await asyncio.sleep(0)                                    # the claim is on its way, nobody holds it yet
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
         assert board.get_task(early["id"])["state"] == "open"
 
         entering = mk(board, "stopped while starting")
