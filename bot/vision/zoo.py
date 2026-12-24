@@ -8,6 +8,7 @@ import hashlib
 import os
 import shutil
 import threading
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -127,8 +128,13 @@ def _fetch(f: File) -> str:
             os.replace(tmp, dest)
             return "copied from the opencv-zoo checkout"
     req = urllib.request.Request(f.url, headers={"User-Agent": "AgenticBotPlatform-vision/1"})
-    with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as out:
-        shutil.copyfileobj(r, out, 1 << 20)
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as out:
+            shutil.copyfileobj(r, out, 1 << 20)
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+        tmp.unlink(missing_ok=True)
+        raise VisionError(f"{f.name} is not on this computer yet and could not be downloaded: {getattr(exc, 'reason', None) or exc}. "
+                          "Check the internet connection and try again") from exc
     if not _verified(tmp, f):
         got = tmp.stat().st_size
         tmp.unlink(missing_ok=True)

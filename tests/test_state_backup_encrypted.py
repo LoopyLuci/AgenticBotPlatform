@@ -28,6 +28,7 @@ def live(tmp_path, monkeypatch):
     conn.commit()
     conn.close()
     monkeypatch.setattr(sb, "_defaults", lambda: (data, root, None, []))
+    monkeypatch.setattr(sb, "_runtime_part", lambda: None)      # what an earlier test in this process left running is not this data
     monkeypatch.setenv("ABP_VAULT_DIR", str(tmp_path / "vault"))
     return data
 

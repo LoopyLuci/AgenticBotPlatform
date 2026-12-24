@@ -248,7 +248,23 @@ def test_the_api(tmp_path, monkeypatch, temp_db):
     assert c.post("/api/vision/analyze", headers=H, json={"image": "http://10.0.0.1/x.png"}).status_code == 400
 
 
-def test_every_vision_tool_answers(tmp_path):
+def test_a_model_that_cannot_be_downloaded_says_so_plainly(tmp_path, monkeypatch):
+    import urllib.error
+
+    from bot.vision import zoo
+
+    def offline(*a, **k):
+        raise urllib.error.URLError("getaddrinfo failed")
+    monkeypatch.setattr(zoo, "_path", lambda f: tmp_path / "models" / f.name)
+    monkeypatch.setattr(zoo, "_local_zoo", lambda: None)
+    monkeypatch.setattr(zoo.urllib.request, "urlopen", offline)
+    with pytest.raises(zoo.VisionError, match="could not be downloaded.*Check the internet connection"):
+        zoo.ensure(next(iter(zoo.MODELS)))
+    assert list((tmp_path / "models").iterdir()) == []
+
+
+def test_every_vision_tool_answers(tmp_path, monkeypatch):
+    from bot.vision import pipelines
     from bot.agent_runtime import toolspec
     from bot.agent_runtime import tools  # noqa: F401
     a, b = tmp_path / "a.png", tmp_path / "b.png"
@@ -263,6 +279,7 @@ def test_every_vision_tool_answers(tmp_path):
     cv2.imwrite(str(t), img[40:96, 280:421])
     found = json.loads(asyncio.run(toolspec.dispatch("vision_find", {"image": str(a), "template": str(t)})))
     assert found["found"] >= 1 and found["matches"][0]["box"][:2] == [280, 40]
+    monkeypatch.setattr(pipelines, "faces", lambda *a, **k: [])      # the tool, not the detector: its model is a download
     nofaces = json.loads(asyncio.run(toolspec.dispatch("vision_faces", {"a": str(a), "b": str(b)})))
     assert nofaces["same_person"] is None
     assert asyncio.run(toolspec.dispatch("vision_find", {"image": "camera"})).startswith("Error: the camera")
