@@ -356,3 +356,51 @@ def test_the_scheduler_poll_loop_drives_the_tick(monkeypatch):
     assert calls == []                                    # no schedule configured: the tick is not even started
     asyncio.run(go("03:30"))
     assert calls == [1]
+
+
+# ---- changing the settings from the Storage page --------------------------------------------------------------------------------
+def test_a_settings_change_is_checked_before_anything_is_saved(env):
+    root, arch, cfg = env
+    off = {"enabled": False, "archive_dir": ""}
+    assert st.check_change({"enabled": True, "archive_dir": f" {arch} ", "daily_at": "3:30",
+                            "categories": {"logs": {"enabled": False, "after_days": 7}}}, root, off) == {
+        ("storage_tiering", "enabled"): True, ("storage_tiering", "archive_dir"): str(arch),
+        ("storage_tiering", "schedule", "daily_at"): "3:30",
+        ("storage_tiering", "categories", "logs", "enabled"): False, ("storage_tiering", "categories", "logs", "after_days"): 7}
+    for bad in ({"enabled": True}, {"enabled": True, "archive_dir": str(root / "data" / "x")}, {"enabled": "yes"}, {"daily_at": "25:00"},
+                {"categories": {"databases": {"enabled": True}}}, {"categories": {"logs": {"after_days": 0}}}, {"max_files": 1}):
+        with pytest.raises(st.TieringError):
+            st.check_change(bad, root, off)
+    assert st.check_change({"enabled": False}, root, cfg) == {("storage_tiering", "enabled"): False}
+
+
+def test_the_archive_folder_cannot_change_while_files_are_in_it(env, tmp_path):
+    root, arch, cfg = env
+    _file(root / "data" / "attachments" / "a_old.png")
+    assert st.apply(root, cfg, NOW)["files"] == 1
+    with pytest.raises(st.TieringError, match="bring them back"):
+        st.check_change({"archive_dir": str(tmp_path / "elsewhere")}, root, cfg)
+    assert st.check_change({"archive_dir": str(arch), "enabled": True}, root, cfg)            # the same folder is no change
+    st.recall("data/attachments/a_old.png", root, cfg)
+    assert st.check_change({"archive_dir": str(tmp_path / "elsewhere")}, root, cfg)
+
+
+def test_the_settings_route_saves_for_the_dashboard_token_only(env, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from bot.config import config
+    from bot.dashboard import fileserver_api
+
+    root, arch, _ = env
+    saved = []
+    monkeypatch.setattr(st, "_state_root", lambda r=None: root)
+    monkeypatch.setattr(config, "set_values", lambda changes, actor="": saved.append(changes))
+    monkeypatch.setenv("DASHBOARD_TOKEN", "t0ken")
+    app = FastAPI()
+    fileserver_api.register(app, lambda: None)
+    c, h, url = TestClient(app), {"x-dashboard-token": "t0ken"}, "/api/fileserver/tiering/settings"
+    assert c.put(url, json={"enabled": False}).status_code == 403
+    assert c.put(url, json={"enabled": True, "archive_dir": ""}, headers=h).status_code == 400 and saved == []
+    assert c.put(url, json={"enabled": True, "archive_dir": str(arch)}, headers=h).status_code == 200
+    assert saved == [{("storage_tiering", "enabled"): True, ("storage_tiering", "archive_dir"): str(arch)}]

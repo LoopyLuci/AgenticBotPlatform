@@ -65,6 +65,36 @@
   }
   const runInto = async (p, logId) => { try { await follow(await p, logId); } catch (e) { toast(errText(e), 'error'); } st.o = null; };
 
+  // ---- cold data tier and context vault (cards of the overview) ----
+  const CATEGORY = { attachments: 'Chat attachments', logs: 'Rotated logs', support_bundles: 'Support bundles' };
+  const CAPTURE = { compaction: 'Summaries of long conversations', turn_end: 'Results of finished turns', board: 'Task briefs and results', swarm: 'Swarm results', api_turns: 'Turns of API models', local_turns: 'Turns of local models' };
+  function tierCard(t) {
+    const files = (t.archived || {}).files || 0, last = t.last_scheduled_run, v = st.tier;
+    const rows = v && (v.kind === 'scan' ? v.data.candidates : v.data);
+    const list = !v ? '' : `<div class="stp-row"><b>${v.kind === 'scan' ? `${E(v.data.files)} file(s), ${human(v.data.bytes)} would move` : `${E(rows.length)} file(s) in the archive`}</b>
+${v.kind === 'scan' && v.data.over_budget ? `<span class="stp-muted">${E(v.data.over_budget)} more wait for the next run</span>` : ''}<button class="btn ghost" id="stp-t-hide">Close</button></div>
+<div style="max-height:260px;overflow:auto"><table class="stp-table">${rows.map((r) => `<tr><td class="stp-mono">${E(r.path)}</td><td>${human(r.size)}</td><td>${v.kind === 'scan' ? `${E(Math.round(r.age_days))} days old` : `<button class="btn ghost" data-trecall="${E(r.path)}">Bring back</button>`}</td></tr>`).join('') || '<tr><td class="stp-muted">none</td></tr>'}</table></div>
+${v.kind === 'scan' && v.data.files ? `<div class="stp-row"><button class="btn" id="stp-t-apply">Move these ${E(v.data.files)} now</button></div>` : ''}`;
+    return `<div class="stp-card"><b>Cold data tier</b>
+<div>${t.enabled ? (t.ready ? chip('ok', 'on') : chip('warn', 'needs setup')) : chip('', 'off')} ${E(files)} file(s), ${human((t.archived || {}).bytes || 0)} moved to the archive</div>
+${t.error && t.enabled ? `<div class="stp-muted">${E(t.error)}</div>` : ''}${last ? `<div class="stp-muted">Last daily run ${when(last.at)}: ${last.error ? E(last.error) : `${E(last.files || 0)} file(s), ${human(last.bytes || 0)}`}</div>` : ''}
+<div class="stp-muted">Moves old files that are rarely opened to a folder on another drive. Each move is checked before the original goes, and an attachment comes back by itself when it is opened.</div>
+<label class="stp-row"><input type="checkbox" id="stp-t-on"${t.enabled ? ' checked' : ''}> On</label>
+<div class="stp-form"><label for="stp-t-dir">Archive folder</label><input id="stp-t-dir" value="${E(t.archive_dir)}" placeholder="a folder on another drive">
+<label for="stp-t-at">Every day at</label><span class="stp-row"><input id="stp-t-at" type="time" value="${E((t.schedule || {}).daily_at || '')}"> <span class="stp-muted">empty: only when you press Move</span></span>
+${Object.entries(t.categories || {}).map(([k, c]) => `<label><input type="checkbox" data-tcat="${E(k)}"${c.enabled ? ' checked' : ''}> ${E(CATEGORY[k] || k)} older than</label><span><input type="number" min="1" data-tdays="${E(k)}" value="${E(c.after_days)}" aria-label="${E(CATEGORY[k] || k)}: age in days" style="width:80px"> days</span>`).join('')}</div>
+<div class="stp-row"><button class="btn" id="stp-t-save">Save</button><button class="btn ghost" id="stp-t-scan"${t.enabled && t.ready ? '' : ' disabled title="Switch it on first"'}>See what would move</button><button class="btn ghost" id="stp-t-index"${files ? '' : ' disabled'}>What is in the archive</button></div>${list}</div>`;
+  }
+  function vaultCard(cv) {
+    const w = cv.switches || { enabled: cv.enabled, inject_for_local: true, capture: {} };
+    const box = (key, on, label) => `<label class="stp-row"><input type="checkbox" data-cv="${E(key)}"${on ? ' checked' : ''}> ${E(label)}</label>`;
+    return `<div class="stp-card"><b>Context vault</b><div>${cv.enabled ? chip('ok', 'on') : chip('', 'off')} ${E(cv.items)} item(s)${cv.hit_rate == null ? '' : ` · hit rate ${Math.round(cv.hit_rate * 100)}%`}</div>
+<div class="stp-muted">Keeps what models worked out (decisions, plans, fixes) on this computer, so local models can use it later.</div>
+${box('enabled', w.enabled, 'On')}${box('inject_for_local', w.inject_for_local, 'Give local models what fits their question')}
+<details${st.cvOpen ? ' open' : ''} id="stp-cv-more"><summary>What is kept</summary>${Object.entries(w.capture).map(([k, on]) => box('capture.' + k, on, CAPTURE[k] || k)).join('')}</details>
+${(cv.tiers || []).map((t) => `<div class="stp-muted">${E(t.name)}${t.volatile ? ' (RAM cache)' : ''}: ${E(t.items)} item(s), ${human(t.bytes)}${t.max_bytes ? ` of ${human(t.max_bytes)}` : ''}</div>${t.max_bytes ? meter(t.bytes, t.max_bytes) : ''}`).join('')}${cv.counters && Object.keys(cv.counters).length ? `<div class="stp-muted">captured ${E(cv.counters.captured || 0)}, deduped ${E(cv.counters.deduped || 0)}, promoted ${E(cv.counters.promoted || 0)}, demoted ${E(cv.counters.demoted || 0)}</div>` : ''}</div>`;
+  }
+
   // ---- tabs ----
   async function overviewTab() {
     const o = st.o, s = o.server;
@@ -80,11 +110,8 @@ ${stats ? `<div class="stp-card"><b>This machine</b><div>CPU ${E(stats.cpu_perce
 <div class="stp-muted">Up ${Math.round(stats.uptime_s / 3600)} h · network ${human(stats.net.recv)} in, ${human(stats.net.sent)} out since boot</div></div>` : ''}
 <div class="stp-card"><b>Alerts</b>${o.alerts.length ? o.alerts.map((a) => `<div>${chip('bad', 'ransomware?')} <b>${E(a.share)}</b> score ${E(a.score)} ${a.frozen ? '(frozen)' : ''}<div class="stp-muted">${E(a.detail.entropy_jumps)} files became random, ${E(a.detail.renamed_to_new_extensions)} renamed, notes: ${E((a.detail.ransom_notes || []).join(', ') || 'none')}</div></div>`).join('') : '<div class="stp-muted">none</div>'}
 ${o.frozen.length ? `<div>Frozen (read-only): ${E(o.frozen.join(', '))} <button class="btn ghost" id="stp-unfreeze">Unfreeze</button></div>` : ''}</div>
-${o.tiering ? `<div class="stp-card"><b>Cold data tier</b>
-<div>${o.tiering.enabled ? (o.tiering.ready ? chip('ok', 'on') : chip('warn', 'needs setup')) : chip('', 'off')} ${E(o.tiering.archived ? o.tiering.archived.files : 0)} file(s), ${human((o.tiering.archived || {}).bytes || 0)} moved to the archive</div>
-${o.tiering.error && o.tiering.enabled ? `<div class="stp-muted">${E(o.tiering.error)}</div>` : ''}
-<div class="stp-muted">Old attachments and rotated logs move to storage_tiering.archive_dir and come back when opened. Scan, apply and recall: <span class="stp-mono">python -m bot.storage_tiering</span>.</div></div>` : ''}
-${cv ? `<div class="stp-card"><b>Context vault</b><div>${cv.enabled ? chip('ok', 'on') : chip('', 'off')} ${E(cv.items)} item(s)${cv.hit_rate == null ? '' : ` · hit rate ${Math.round(cv.hit_rate * 100)}%`}</div>${(cv.tiers || []).map((t) => `<div class="stp-muted">${E(t.name)}${t.volatile ? ' (RAM cache)' : ''}: ${E(t.items)} item(s), ${human(t.bytes)}${t.max_bytes ? ` of ${human(t.max_bytes)}` : ''}</div>${t.max_bytes ? meter(t.bytes, t.max_bytes) : ''}`).join('')}${cv.counters ? `<div class="stp-muted">captured ${E(cv.counters.captured || 0)}, deduped ${E(cv.counters.deduped || 0)}, promoted ${E(cv.counters.promoted || 0)}, demoted ${E(cv.counters.demoted || 0)}</div>` : ''}<div class="stp-muted">What API models work on is copied here passively and recalled for local models. Off until context_vault.enabled; tiers and caps: <span class="stp-mono">python -m bot.context_vault status|tiers|recall|rebalance</span>.</div></div>` : ''}
+${o.tiering ? tierCard(o.tiering) : ''}
+${cv ? vaultCard(cv) : ''}
 <div class="stp-card"><b>Recent events</b><table class="stp-table">${o.events.map((e) => `<tr><td class="stp-muted">${when(e.at)}</td><td>${chip(e.level === 'info' ? '' : e.level === 'alert' ? 'bad' : 'warn', e.kind)}</td><td>${E(e.text)}</td></tr>`).join('') || '<tr><td class="stp-muted">nothing yet</td></tr>'}</table></div></div>`;
   }
 
@@ -231,6 +258,21 @@ ${(run.unlisted || []).length ? `<div>${chip('warn', `${run.unlisted.length} dat
     on('stp-srv', () => act(() => send(`${A}/server/${st.o.server.running ? 'stop' : 'start'}`, 'POST'), st.o.server.running ? 'Stopped' : 'Started'));
     const auto = $('stp-auto'); if (auto) auto.addEventListener('change', () => act(() => send(`${A}/settings`, 'PUT', { autostart: auto.checked })));
     on('stp-unfreeze', () => { if (confirm('Unfreeze the shares? Only do this once the cause is found and stopped.')) act(() => send(`${A}/guard/unfreeze`, 'POST', {}), 'Unfrozen'); });
+    // cold data tier, context vault
+    const T = `${A}/tiering`;
+    on('stp-t-save', () => act(() => {
+      const cats = {};
+      root.querySelectorAll('[data-tcat]').forEach((c) => { cats[c.dataset.tcat] = { enabled: c.checked, after_days: +root.querySelector(`[data-tdays="${c.dataset.tcat}"]`).value }; });
+      return send(`${T}/settings`, 'PUT', { enabled: $('stp-t-on').checked, archive_dir: $('stp-t-dir').value.trim(), daily_at: $('stp-t-at').value, categories: cats });
+    }, 'Saved'));
+    const tierList = async (kind, path) => { try { st.tier = { kind, data: await api(path) }; render(); } catch (e) { toast(errText(e), 'error'); } };
+    on('stp-t-scan', () => tierList('scan', `${T}/scan`));
+    on('stp-t-index', () => tierList('index', `${T}/index`));
+    on('stp-t-hide', () => { st.tier = null; render(); });
+    on('stp-t-apply', () => act(async () => { const r = await send(`${T}/apply`, 'POST'); st.tier = null; toast(`${r.files} file(s) moved, ${human(r.bytes)}` + (r.skipped.length ? `; ${r.skipped.length} left where they were (${r.skipped[0].reason})` : '')); }));
+    each('[data-trecall]', (b) => act(async () => { await send(`${T}/recall`, 'POST', { path: b.dataset.trecall }); st.tier = { kind: 'index', data: await api(`${T}/index`) }; }, 'Brought back'));
+    const more = $('stp-cv-more'); if (more) more.addEventListener('toggle', () => { st.cvOpen = more.open; });
+    root.querySelectorAll('[data-cv]').forEach((c) => c.addEventListener('change', () => { const [k, sub] = c.dataset.cv.split('.'); act(() => send('/api/context-vault/settings', 'PUT', sub ? { [k]: { [sub]: c.checked } } : { [k]: c.checked }), 'Saved'); }));
     // array
     each('[data-arr]', (b) => { const a = b.dataset.arr; runInto(a === 'sync' ? send(`${A}/array/sync`, 'POST', {}) : a === 'fix' ? send(`${A}/array/fix`, 'POST', {}) : send(`${A}/array/scrub`, 'POST', { percent: a === 'scrub100' ? 100 : 10 }), 'stp-a-log'); });
     on('stp-a-changes', async () => { try { const r = await api(`${A}/array?changes=true`); toast(r.status.disks.map((d) => `${d.name}: ${d.unsynced ?? '?'} unsynced`).join(' · ')); } catch (e) { toast(errText(e), 'error'); } });

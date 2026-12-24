@@ -4,7 +4,7 @@
   "action": 102,
   "module": 10,
   "page": 61,
-  "route": 1130,
+  "route": 1132,
   "setting": 72
  },
  "entries": [
@@ -12540,6 +12540,16 @@
   },
   {
    "cloud": false,
+   "desc": "API (context-vault)",
+   "id": "route:PUT /api/context-vault/settings",
+   "keywords": "context-vault",
+   "kind": "route",
+   "label": "Cv Settings",
+   "network": false,
+   "where": "PUT /api/context-vault/settings"
+  },
+  {
+   "cloud": false,
    "desc": "API (fileserver)",
    "id": "route:PUT /api/fileserver/array",
    "keywords": "fileserver",
@@ -12607,6 +12617,16 @@
    "label": "Fs Settings Put",
    "network": false,
    "where": "PUT /api/fileserver/settings"
+  },
+  {
+   "cloud": false,
+   "desc": "API (fileserver)",
+   "id": "route:PUT /api/fileserver/tiering/settings",
+   "keywords": "fileserver",
+   "kind": "route",
+   "label": "Fs Tiering Settings",
+   "network": false,
+   "where": "PUT /api/fileserver/tiering/settings"
   },
   {
    "cloud": false,

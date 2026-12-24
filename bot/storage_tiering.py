@@ -94,7 +94,7 @@ def check_archive(cfg: dict, root: Optional[Path] = None) -> Path:
     and writable."""
     raw = cfg.get("archive_dir") or ""
     if not str(raw).strip():
-        raise TieringError("storage_tiering.archive_dir is not set: choose the archive location explicitly")
+        raise TieringError("choose an archive folder first (storage_tiering.archive_dir is not set)")
     state = _state_root(root).resolve()
     arch = Path(str(raw)).expanduser().resolve()
     if arch == state or arch.is_relative_to(state):
@@ -109,6 +109,44 @@ def check_archive(cfg: dict, root: Optional[Path] = None) -> Path:
     except OSError as e:
         raise TieringError(f"storage_tiering.archive_dir is not writable: {e}") from e
     return arch
+
+
+def check_change(values: dict, root: Optional[Path] = None, cfg: Optional[dict] = None) -> dict[tuple[str, ...], Any]:
+    """A settings change from a screen as config edits ({key path: value}), or TieringError: unknown keys, wrong types, switching
+    on without a usable archive folder, and leaving the archive folder while files are still in it."""
+    root = _state_root(root)
+    now = settings(cfg)
+    out: dict[tuple[str, ...], Any] = {}
+    new = {"enabled": now["enabled"], "archive_dir": now["archive_dir"]}
+    for k, v in values.items():
+        if k == "enabled" and isinstance(v, bool):
+            new[k] = out[("storage_tiering", k)] = v
+        elif k == "archive_dir" and isinstance(v, str):
+            new[k] = out[("storage_tiering", k)] = v.strip()
+        elif k == "daily_at" and isinstance(v, str):
+            if v.strip() and _parse_daily(v) is None:
+                raise TieringError(f"{v!r} is not a time of day like 03:30")
+            out[("storage_tiering", "schedule", "daily_at")] = v.strip()
+        elif k == "categories" and isinstance(v, dict) and set(v) <= set(CATEGORIES) and all(isinstance(c, dict) for c in v.values()):
+            for name, c in v.items():
+                if "enabled" in c:
+                    if not isinstance(c["enabled"], bool):
+                        raise TieringError(f"{name}: enabled is true or false")
+                    out[("storage_tiering", "categories", name, "enabled")] = c["enabled"]
+                if "after_days" in c:
+                    days = c["after_days"]
+                    if isinstance(days, bool) or not isinstance(days, (int, float)) or not 1 <= days <= 36500:
+                        raise TieringError(f"{name}: the age is a number of days, 1 or more")
+                    out[("storage_tiering", "categories", name, "after_days")] = days
+        else:
+            raise TieringError(f"not a storage-tiering setting, or not a value it can have: {k}")
+    if new["archive_dir"] != now["archive_dir"]:
+        held = sum(1 for r in listing(root, limit=-1) if r["state"] in ("archived", "copied"))
+        if held:
+            raise TieringError(f"{held} file(s) are in the archive at {now['archive_dir']}: bring them back before choosing another folder")
+    if new["enabled"]:
+        check_archive(new, root)
+    return out
 
 
 def _need_ready(cfg: dict, root: Optional[Path]) -> Path:

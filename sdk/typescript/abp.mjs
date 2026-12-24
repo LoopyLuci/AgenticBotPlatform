@@ -8950,6 +8950,13 @@ export const operations = {
   "path_params": [],
   "query_params": []
  },
+ "PUT /api/context-vault/settings": {
+  "body": true,
+  "method": "PUT",
+  "path": "/api/context-vault/settings",
+  "path_params": [],
+  "query_params": []
+ },
  "PUT /api/fileserver/array": {
   "body": true,
   "method": "PUT",
@@ -9002,6 +9009,13 @@ export const operations = {
   "body": true,
   "method": "PUT",
   "path": "/api/fileserver/settings",
+  "path_params": [],
+  "query_params": []
+ },
+ "PUT /api/fileserver/tiering/settings": {
+  "body": true,
+  "method": "PUT",
+  "path": "/api/fileserver/tiering/settings",
   "path_params": [],
   "query_params": []
  },
@@ -12869,6 +12883,13 @@ export const operations = {
    "limit"
   ]
  },
+ "cv_settings_api_context_vault_settings_put": {
+  "body": true,
+  "method": "PUT",
+  "path": "/api/context-vault/settings",
+  "path_params": [],
+  "query_params": []
+ },
  "cv_status_api_context_vault_status_get": {
   "body": false,
   "method": "GET",
@@ -13662,6 +13683,13 @@ export const operations = {
   "body": false,
   "method": "GET",
   "path": "/api/fileserver/tiering/scan",
+  "path_params": [],
+  "query_params": []
+ },
+ "fs_tiering_settings_api_fileserver_tiering_settings_put": {
+  "body": true,
+  "method": "PUT",
+  "path": "/api/fileserver/tiering/settings",
   "path_params": [],
   "query_params": []
  },

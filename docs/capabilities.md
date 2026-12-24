@@ -6,7 +6,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 |---|---|
 | page | 61 |
 | action | 102 |
-| route | 1130 |
+| route | 1132 |
 | module | 10 |
 | setting | 72 |
 
@@ -529,10 +529,11 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 - `GET /api/context/{name}` Api Context Get
 - `POST /api/context/{name}` Api Context Set
 
-### context-vault (2)
+### context-vault (3)
 
 - `GET /api/context-vault/items` Cv Items
 - `GET /api/context-vault/status` Cv Status
+- `PUT /api/context-vault/settings` Cv Settings
 
 ### coordination (3)
 
@@ -657,7 +658,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 - `GET /api/files/{root}/download` Api Files Download
 - `POST /api/files` Api Files Add Root
 
-### fileserver (57)
+### fileserver (58)
 
 - `DELETE /api/fileserver/backups/{name}` Fs Backup Rm
 - `DELETE /api/fileserver/links/{token}` Fs Link Rm
@@ -715,6 +716,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 - `PUT /api/fileserver/recovery/schedule` Fs Schedule Set
 - `PUT /api/fileserver/remotes/{name}` Fs Remote Set
 - `PUT /api/fileserver/settings` Fs Settings Put
+- `PUT /api/fileserver/tiering/settings` Fs Tiering Settings
 - `PUT /api/fileserver/transfers/{name}` Fs Transfer Set
 
 ### googlechat (1)

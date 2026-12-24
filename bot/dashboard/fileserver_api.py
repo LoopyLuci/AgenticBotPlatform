@@ -300,6 +300,19 @@ def register(app: FastAPI, require_token: Callable) -> None:
     async def fs_tiering_status():
         return await _tier(storage_tiering.status)
 
+    @app.put(f"{A}/tiering/settings", dependencies=[Depends(operator)])
+    async def fs_tiering_settings(body: dict = Body(...)):
+        """{enabled, archive_dir, daily_at ("" = only on demand), categories: {name: {enabled, after_days}}}: only what is given
+        changes. Audited."""
+        from bot import db
+        from bot.config import config
+
+        changes = await _tier(storage_tiering.check_change, body)
+        await asyncio.to_thread(config.set_values, changes, "storage_tiering")
+        db.log_audit(actor="dashboard", action="storage_tiering_settings",
+                     detail=", ".join(f"{'.'.join(k[1:])}={v}" for k, v in changes.items())[:300])
+        return await _tier(storage_tiering.status)
+
     @app.get(f"{A}/tiering/scan", dependencies=dep)
     async def fs_tiering_scan():
         return await _tier(storage_tiering.scan)

@@ -20368,6 +20368,62 @@
     "summary": "Cv Items"
    }
   },
+  "/api/context-vault/settings": {
+   "put": {
+    "operationId": "cv_settings_api_context_vault_settings_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-dashboard-token",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dashboard-Token"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cv Settings"
+   }
+  },
   "/api/context-vault/status": {
    "get": {
     "operationId": "cv_status_api_context_vault_status_get",
@@ -29485,6 +29541,63 @@
      }
     },
     "summary": "Fs Tiering Scan"
+   }
+  },
+  "/api/fileserver/tiering/settings": {
+   "put": {
+    "description": "{enabled, archive_dir, daily_at (\"\" = only on demand), categories: {name: {enabled, after_days}}}: only what is given\nchanges. Audited.",
+    "operationId": "fs_tiering_settings_api_fileserver_tiering_settings_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-dashboard-token",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Dashboard-Token"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Fs Tiering Settings"
    }
   },
   "/api/fileserver/transfers": {

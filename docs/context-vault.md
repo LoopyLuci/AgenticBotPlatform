@@ -1,8 +1,9 @@
 # Context vault
 
 The most useful context API models work with (decisions, plans, file summaries, error fixes, preferences, rules, task
-state, board briefs and reviews) is copied **passively** into a local store, and recalled for local models. Off until
-`context_vault.enabled: true`; nothing is created or captured while it is off.
+state, board briefs and reviews) is copied **passively** into a local store, and recalled for local models. Off until it is
+switched on: the Storage page (Overview, "Context vault") has the switch, what is kept, and whether local models are given it;
+`context_vault.enabled: true` does the same. Nothing is created or captured while it is off.
 
 ## Tiers
 
@@ -75,5 +76,5 @@ For local-model turns `inject_for_local` adds a budgeted block (`inject_k`, `inj
 
 ## Surfaces
 
-`python -m bot.context_vault status|tiers|recall|import|export|rebalance`; `GET /api/context-vault/status` and `/items`
+`python -m bot.context_vault status|tiers|recall|import|export|rebalance`; `GET /api/context-vault/status` and `/items`, `PUT /api/context-vault/settings`
 (read-only); a card on the Storage page: per-tier items and bytes, captured / deduped / promoted / demoted, hit rate.

@@ -570,3 +570,36 @@ context_vault:
         assert v.durable[0].root == tmp_path / "nv" and v.add("x" * 40 + " owner shape works", "note")["tier"] == "nvme"
     finally:
         v.close()
+
+
+def test_the_switches_are_saved_and_the_running_vault_follows(tmp_path, monkeypatch):
+    import bot.context_vault as cv
+    from bot.config import config
+    from bot.dashboard.server import build_app
+
+    monkeypatch.setenv("DASHBOARD_TOKEN", "test-token")
+    monkeypatch.setattr(settings, "data_dir", lambda: tmp_path / "data")
+    block: dict = {}
+    real = settings.load
+    monkeypatch.setattr(settings, "load", lambda raw=None: real(block if raw is None else raw))
+
+    def save(changes, actor=""):
+        for path, value in changes.items():
+            node = block
+            for k in path[1:-1]:
+                node = node.setdefault(k, {})
+            node[path[-1]] = value
+    monkeypatch.setattr(config, "set_values", save)
+    cv.reset()
+    c, h, url = TestClient(build_app()), {"X-Dashboard-Token": "test-token"}, "/api/context-vault/settings"
+    assert c.put(url, json={"enabled": True}).status_code in (401, 403)
+    for bad in ({"enabled": "yes"}, {"capture": {"queue_max": True}}, {"capture": {"nope": True}}, {"tiers": []}):
+        assert c.put(url, json=bad, headers=h).status_code == 400, bad
+    assert block == {}
+    try:
+        on = c.put(url, json={"enabled": True, "capture": {"local_turns": True}}, headers=h).json()
+        assert on["enabled"] is True and on["switches"]["capture"]["local_turns"] is True and cv.get_vault() is not None
+        off = c.put(url, json={"enabled": False}, headers=h).json()
+        assert off["enabled"] is False and cv.get_vault() is None              # really off, not only in the file
+    finally:
+        cv.reset()

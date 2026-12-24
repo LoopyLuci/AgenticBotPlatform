@@ -56,8 +56,9 @@ The code lives in `bot/fileserver/`. Management goes through `bot/dashboard/file
 ## Cold data tier (storage tiering)
 
 ABP can move cold, write-once files out of its hot data folder to an archive location and keep an index, so they can be
-found and brought back. Off by default; set `storage_tiering.enabled: true` and an explicit `storage_tiering.archive_dir`
-(for example `/mnt/archive/abp`) in `config/backends.yaml`. The archive must be writable and outside ABP's data folder;
+found and brought back. Off by default. Set it up on the Storage page (Overview, "Cold data tier": switch it on, choose the
+archive folder, the ages and a daily time) or in `config/backends.yaml` (`storage_tiering.enabled: true` and an explicit
+`storage_tiering.archive_dir`, for example `/mnt/archive/abp`). The archive must be writable and outside ABP's data folder;
 otherwise every command refuses.
 
 - **Categories** (each with `after_days`): `attachments` (chat attachments, 90 days), `logs` (rotated `*.log.N` files, never
@@ -67,8 +68,9 @@ otherwise every command refuses.
   copy. A run that stopped half-way is finished or rolled back at the start of the next one. A file that is open elsewhere
   or changed while copying is skipped, never forced. `max_files` / `max_bytes` cap a run (oldest files first).
 - **Use:** `python -m bot.storage_tiering scan` (dry run), `apply`, `recall <path>`, `status`; or `GET /api/fileserver/tiering`,
-  `/tiering/scan`, `/tiering/index` and, with the dashboard token only, `POST /tiering/apply` and `/tiering/recall`. The Storage
-  overview has a "Cold data tier" card.
+  `/tiering/scan`, `/tiering/index` and, with the dashboard token only, `PUT /tiering/settings`, `POST /tiering/apply` and
+  `/tiering/recall`. The card on the Storage page shows every file that would move before you press Move, and every file in
+  the archive with a "Bring back" button. The archive folder cannot be changed while files are in it.
 - **Recall:** opening an archived chat attachment (the dashboard and Server Chat download routes) brings it back first,
   verified by hash. Other categories are recalled explicitly.
 - **Schedule:** `storage_tiering.schedule.daily_at: "03:30"` (local time, `HH:MM`; empty = off, the default) runs `apply` once a
