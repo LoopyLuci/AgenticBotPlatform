@@ -97,7 +97,7 @@ def _key(section: dict) -> str:
 # One copy of the wording, so a person who speaks to the bot on Telegram, Discord or Slack is told the
 # same thing in the same words. The handlers use these instead of their own literals. NO_DOWNLOAD is the
 # platform adapters' extra case: Telegram's own file fetch reports its failures as a Bot API error.
-NO_STT = "Voice messages need speech-to-text, which isn't set up (voice.stt in config/backends.yaml)."
+NO_STT = "Voice messages need speech-to-text, which isn't set up (ABP Agents page, Voice & chat apps)."
 TOO_LONG = "That voice message is too long for me to transcribe."
 NO_DOWNLOAD = "I couldn't download that audio to listen to it."
 

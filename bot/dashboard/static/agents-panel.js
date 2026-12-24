@@ -11,7 +11,7 @@
   if (!root) return;
 
   const FIXED_TABS = { overview: 'Overview', skills: 'Skills', editors: 'Editors' };
-  const ORDER = ['overview', 'runtime', 'safety', 'tools', 'subagents', 'skills', 'models', 'editors'];
+  const ORDER = ['overview', 'runtime', 'safety', 'tools', 'subagents', 'skills', 'models', 'channels', 'upkeep', 'editors'];
   const AGENT_BACKENDS = ['native_agent', 'api', 'custom_model'];
   const MODES = ['default', 'plan', 'accept_edits', 'bypass'];
   const MODE_LABEL = { default: 'Default', plan: 'Plan (read-only)', accept_edits: 'Accept edits', bypass: 'Bypass (no approval)' };

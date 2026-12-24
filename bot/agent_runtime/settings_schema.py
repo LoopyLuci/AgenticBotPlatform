@@ -23,6 +23,8 @@ TABS = [
     {"id": "tools", "title": "Tools", "description": "The web, a browser, code intelligence, skills and MCP."},
     {"id": "subagents", "title": "Sub-agents & swarms", "description": "Parallel workers, swarm spending limits and cross-bot control."},
     {"id": "models", "title": "Models", "description": "How model limits and free-tier allowances are enforced."},
+    {"id": "channels", "title": "Voice & chat apps", "description": "Speaking with a bot, replies that appear while they are written, and limits per chat app. These apply to every bot."},
+    {"id": "upkeep", "title": "Upkeep", "description": "How ABP looks after itself: checks and repairs, backups, clean-up, time limits, and what to do when a cloud provider runs out."},
 ]
 
 # Settings that live in config/backends.yaml but are edited there, not on the page.
@@ -31,6 +33,8 @@ YAML_ONLY = [
     {"key": "native_agent.mcp_trust", "why": "which MCP servers are trusted (set it on the MCP tab)"},
     {"key": "native_agent.sandbox.docker.extra_args / .ssh.extra_args / .wsl.extra_args", "why": "raw command-line arguments, which can undo the sandbox's own limits"},
     {"key": "sandbox_ns", "why": "the Sandbox Nervous System's memory and processor thresholds and its per-preset overrides (the processors to keep off are on the Safety tab)"},
+    {"key": "voice.stt.command / voice.tts.command", "why": "your own speech programs, which ABP starts by itself"},
+    {"key": "turn.secret", "why": "a password shared with your relay server (the rest of the relay is on the Voice & chat apps tab)"},
     {"key": "native_agent.skills.external_dirs", "why": "linked skill libraries: folders, or {path, exclude: [skill names]} (abp_import hermes / openclaw writes these)"},
 ]
 
@@ -53,7 +57,7 @@ def _f(key: str, type: str, label: str, help: str, tab: str, section: str, defau
 
 
 BACKUP_BACKENDS = ("opencode", "hermes_cli", "hermes_gateway", "openclaw", "native_agent")
-R, S, T, W, M = "runtime", "safety", "tools", "subagents", "models"
+R, S, T, W, M, C, U = "runtime", "safety", "tools", "subagents", "models", "channels", "upkeep"
 
 _LIMIT_COLUMNS = {"rpm": "int", "rpd": "int", "tpm": "int", "tpd": "int", "concurrent": "int", "scope": ("model", "provider"),
                   "reset": ("rolling", "utc_midnight", "pacific_midnight"), "note": "text"}
@@ -224,8 +228,96 @@ FIELDS: list[dict] = [
     _f("router.auto_failover", "bool", "Automatic failover", "When a bot's model fails mid-turn, try more models from the router (beyond its own configured fallback model) before giving up.", M, "Automatic routing", False),
     _f("router.max_failover_hops", "int", "Failover attempts", "How many extra models to try, at most, when automatic failover is on.", M, "Automatic routing", 2, min=0, max=5, advanced=True),
     _f("router.allow_web_in_auto", "bool", "Let \"auto\" pick a browser-session model", "Off (default): \"auto\" never spends a logged-in chat session (Grok, Gemini, ...) - only you choosing \"web/...\" by name does. On lets the router pick one like any other model.", M, "Automatic routing", False, advanced=True),
+    # ------------------------------------------------------------------ learning from past work
+    _f("enabled", "bool", "Learn from past work", "Remember what each finished task needed, and which tools, skills and models worked for it.", R, "Learning from past work", True, root="memory_graph"),
+    _f("semantic", "bool", "Find similar work by meaning", "Also match earlier tasks that say the same thing in other words. Uses the embedding model on this computer that memories use; without one, only shared words count.", R, "Learning from past work", False, root="memory_graph"),
+    _f("codeintel", "bool", "Match by related code", "Also count earlier tasks that touched files connected to the ones named now.", R, "Learning from past work", True, root="memory_graph", advanced=True),
+    _f("vault_fixes", "bool", "Remember how errors were fixed", "Link an error to the fix that worked, from the context vault.", R, "Learning from past work", True, root="memory_graph", advanced=True),
+    _f("recall_k", "int", "Suggestions per question", "How many tools, skills and earlier tasks an agent is shown at most.", R, "Learning from past work", 5, root="memory_graph", min=1, max=50, advanced=True),
+    _f("half_life_days", "float", "How fast old work fades", "After this many days an earlier task counts half as much.", R, "Learning from past work", 30.0, root="memory_graph", min=1, max=3650, unit="days", advanced=True),
+    _f("max_episodes", "int", "Tasks to remember", "The oldest are forgotten beyond this many.", R, "Learning from past work", 5000, root="memory_graph", min=100, max=100000, advanced=True),
+    # ------------------------------------------------------------------ voice and chat apps
+    _f("stt.engine", "enum", "Understand voice messages", "Turn a voice message into text so the bot can answer it. A service or a local server needs the address, model and key below.", C, "Voice messages", "off", root="voice", choices=[["off", "Off"], ["openai_compatible", "A service or local server"], ["command", "My own program (config file)"]], applies="next message"),
+    _f("stt.base_url", "text", "Speech service address", "Any server that speaks the OpenAI audio API, on this computer or online. Recordings are sent there.", C, "Voice messages", "https://api.groq.com/openai/v1", root="voice", applies="next message"),
+    _f("stt.model", "text", "Speech model", "The name the service gives its speech-to-text model.", C, "Voice messages", "whisper-large-v3", root="voice", applies="next message"),
+    _f("stt.api_key_env", "text", "Name of the speech key", "The environment variable that holds the key, never the key itself. Blank for a server without one.", C, "Voice messages", "GROQ_API_KEY", root="voice", applies="next message"),
+    _f("stt.language", "text", "Spoken language", "A code such as en or de. Blank lets the model work it out.", C, "Voice messages", "", root="voice", applies="next message", advanced=True),
+    _f("max_seconds", "int", "Longest voice message", "Longer ones are refused with a short explanation.", C, "Voice messages", 300, root="voice", min=5, max=7200, unit="seconds", applies="next message"),
+    _f("reply_with_voice", "bool", "Answer voice with voice", "Send a spoken reply to a voice message. Needs a voice below.", C, "Spoken replies", False, root="voice", applies="next message"),
+    _f("tts.engine", "enum", "Voice for replies", "The Windows voice is free and stays on this computer.", C, "Spoken replies", "off", root="voice", choices=[["off", "Off"], ["sapi", "Windows voice"], ["openai_compatible", "A service or local server"], ["command", "My own program (config file)"]], applies="next message"),
+    _f("tts.voice", "text", "Voice name", "A voice of the service, or an installed Windows voice.", C, "Spoken replies", "alloy", root="voice", applies="next message"),
+    _f("tts.base_url", "text", "Voice service address", "Any server that speaks the OpenAI audio API. The reply's text is sent there.", C, "Spoken replies", "https://api.openai.com/v1", root="voice", applies="next message"),
+    _f("tts.model", "text", "Voice model", "The name the service gives its text-to-speech model.", C, "Spoken replies", "tts-1", root="voice", applies="next message"),
+    _f("tts.api_key_env", "text", "Name of the voice key", "The environment variable that holds the key, never the key itself.", C, "Spoken replies", "OPENAI_API_KEY", root="voice", applies="next message"),
+    _f("tts.format", "text", "Audio format", "What the service returns: opus, mp3, aac, flac or wav.", C, "Spoken replies", "opus", root="voice", applies="next message", advanced=True),
+    _f("telegram", "bool", "Telegram", "Show the reply while it is being written, in one message that keeps updating. Off sends it when it is finished.", C, "Replies that appear while written", True, root="streaming", applies="next message"),
+    _f("discord", "bool", "Discord", "Show the reply while it is being written, in one message that keeps updating. Off sends it when it is finished.", C, "Replies that appear while written", True, root="streaming", applies="next message"),
+    _f("slack", "bool", "Slack", "Show the reply while it is being written, in one message that keeps updating. Off sends it when it is finished.", C, "Replies that appear while written", True, root="streaming", applies="next message"),
+    _f("matrix", "bool", "Matrix", "Show the reply while it is being written, in one message that keeps updating. Off sends it when it is finished.", C, "Replies that appear while written", True, root="streaming", applies="next message"),
+    _f("teams", "bool", "Teams", "Show the reply while it is being written, in one message that keeps updating. Off sends it when it is finished.", C, "Replies that appear while written", True, root="streaming", applies="next message"),
+    _f("googlechat", "bool", "Google Chat", "Show the reply while it is being written, in one message that keeps updating. Off sends it when it is finished.", C, "Replies that appear while written", True, root="streaming", applies="next message"),
+    _f("require_authentication", "bool", "Only trust verified senders", "Ignore mail whose sender could not be verified. A sender's address is easy to fake.", C, "E-mail, SMS and Signal", True, root="email", applies="next message", danger="Anyone who fakes an allowed address could then give the bot orders.", danger_value=False),
+    _f("max_replies_per_hour", "int", "E-mail replies per hour", "Per sender, so two automatic mailboxes cannot answer each other forever.", C, "E-mail, SMS and Signal", 20, root="email", min=1, max=1000, applies="next message"),
+    _f("poll_interval_s", "int", "Check e-mail every", "How often the inbox is read.", C, "E-mail, SMS and Signal", 30, root="email", min=5, max=86400, unit="seconds", applies="next start of the bot", advanced=True),
+    _f("poll_interval_s", "float", "Check Signal every", "How often new Signal messages are fetched.", C, "E-mail, SMS and Signal", 2, root="signal", min=0.5, max=3600, unit="seconds", applies="next start of the bot", advanced=True),
+    _f("public_url", "text", "Public address for SMS", "The exact address you entered at Twilio, if this server sits behind a proxy. Blank otherwise.", C, "E-mail, SMS and Signal", "", root="sms", applies="next message", advanced=True),
+    _f("max_bytes", "int", "Largest canvas page", "The biggest page an agent may put on the canvas.", C, "Canvas and phone relay", 500000, root="canvas", min=10000, max=50000000, unit="bytes", applies="next page", advanced=True),
+    _f("enabled", "bool", "Use a relay for phones", "When two devices cannot reach each other directly, pass their traffic through your own TURN server. Needs its addresses here and its password in the config file.", C, "Canvas and phone relay", False, root="turn", applies="next connection", advanced=True),
+    _f("urls", "list", "Relay addresses", "One per line, for example turn:relay.example.com:3478.", C, "Canvas and phone relay", [], root="turn", applies="next connection", advanced=True),
+    _f("ttl_s", "int", "Relay pass lasts", "How long the pass a device gets for the relay stays valid.", C, "Canvas and phone relay", 3600, root="turn", min=60, max=86400, unit="seconds", applies="next connection", advanced=True),
+    # ------------------------------------------------------------------ upkeep
+    _f("enabled", "bool", "Let ABP look after itself", "The checks, backups and repairs below.", U, "Checks and repairs", True, root="sentinel", applies="next check", danger="No daily backup, no damage check and no security check while this is off.", danger_value=False),
+    _f("integrity.every_minutes", "int", "Check the database every", "Looks for damage and for a full disk.", U, "Checks and repairs", 60, root="sentinel", min=5, max=10080, unit="minutes", applies="next check", advanced=True),
+    _f("integrity.auto_repair", "bool", "Repair a damaged database", "Rebuild it, save what can be read, or bring back the newest good backup. The damaged file is kept.", U, "Checks and repairs", True, root="sentinel", applies="next check"),
+    _f("security.every_hours", "int", "Security check every", "Who can reach ABP, weak access tokens, open secret files, secrets in logs and changed program files.", U, "Checks and repairs", 6, root="sentinel", min=1, max=720, unit="hours", applies="next check", advanced=True),
+    _f("security.auto_fix", "bool", "Fix simple security problems", "Close open file permissions and blank out secrets found in the log.", U, "Checks and repairs", True, root="sentinel", applies="next check"),
+    _f("cve.enabled", "bool", "Look for known weaknesses", "Compare the installed packages with a public list of known security problems.", U, "Checks and repairs", True, root="sentinel", applies="next check"),
+    _f("cve.every_hours", "int", "Look for them every", "How often the list is checked.", U, "Checks and repairs", 24, root="sentinel", min=1, max=720, unit="hours", applies="next check", advanced=True),
+    _f("cve.include_checkout", "bool", "Include the source folder", "Also check the package lists of a source checkout, when there is one.", U, "Checks and repairs", True, root="sentinel", applies="next check", advanced=True),
+    _f("cve.auto_fix", "bool", "Update weak packages by itself", "Install the fixed version, test that ABP still starts, and go back if it does not.", U, "Checks and repairs", False, root="sentinel", applies="next check", danger="ABP changes its own packages without asking first."),
+    _f("bug_hunter.enabled", "bool", "Watch for new errors", "Tell you when an error is new, comes back, or suddenly happens often.", U, "Checks and repairs", True, root="sentinel", applies="next check"),
+    _f("bug_hunter.kanban_instance_id", "int", "Put new errors on a bot's board", "The number of the bot whose board gets a card for each new error. Blank means none.", U, "Checks and repairs", None, root="sentinel", min=1, nullable=True, applies="next check", advanced=True),
+    _f("watchdog.enabled", "bool", "Notice when ABP hangs", "Record what it was busy with, and restart it if something is there to do so.", U, "Checks and repairs", True, root="sentinel", applies="next start"),
+    _f("watchdog.lag_warn_s", "float", "Report a pause longer than", "A shorter pause is not written down.", U, "Checks and repairs", 2.0, root="sentinel", min=0.1, max=600, unit="seconds", applies="next start", advanced=True),
+    _f("watchdog.hang_after_s", "int", "Treat it as hung after", "No answer for this long.", U, "Checks and repairs", 180, root="sentinel", min=30, max=3600, unit="seconds", applies="next start", advanced=True),
+    _f("watchdog.memory_limit_mb", "int", "Warn above this much memory", "How much memory ABP itself may use before you are told.", U, "Checks and repairs", 4096, root="sentinel", min=256, max=1048576, unit="MB", applies="next start", advanced=True),
+    _f("backup.every_hours", "int", "Back up every", "The automatic backup on this computer. Bring one back on Storage, Recovery.", U, "Automatic backups", 24, root="sentinel", min=1, max=720, unit="hours", applies="next backup"),
+    _f("backup.mirror_dir", "text", "Second place for backups", "A folder on another drive, a synced folder or a network drive that gets a copy of each one. It holds your keys and passwords too, so keep it private. Blank means none.", U, "Automatic backups", "", root="sentinel", applies="next backup"),
+    _f("backup.keep_recent", "int", "Newest to keep", "Always keep this many of the newest.", U, "Automatic backups", 7, root="sentinel", min=1, max=1000, applies="next backup", advanced=True),
+    _f("backup.keep_daily", "int", "Days to keep", "And one for each of this many days.", U, "Automatic backups", 14, root="sentinel", min=0, max=3650, applies="next backup", advanced=True),
+    _f("backup.keep_weekly", "int", "Weeks to keep", "And one for each of this many weeks.", U, "Automatic backups", 8, root="sentinel", min=0, max=520, applies="next backup", advanced=True),
+    _f("enabled", "bool", "Clean up old records", "Once a day, delete old measurements, job attempts and connection notes. Chats and the activity log are never touched.", U, "Clean-up", True, root="retention", applies="next clean-up"),
+    _f("days", "int", "Keep records for", "Older ones are deleted.", U, "Clean-up", 90, root="retention", min=1, max=3650, unit="days", applies="next clean-up"),
+    _f("checkpoints_days", "int", "Keep undo history for", "The saved states of a project folder, counted from its last one. 0 keeps them all.", U, "Clean-up", 30, root="retention", min=0, max=3650, unit="days", applies="next clean-up"),
+    _f("bot_instances_backups_max_count", "int", "Copies of the bot list", "One is saved at every change to a bot; the oldest go beyond this many.", U, "Clean-up", 50, root="retention", min=1, max=10000, applies="next change to a bot", advanced=True),
+    _f("auto_vacuum_every_days", "int", "Shrink the database every", "Give freed space back to the disk. ABP cannot save for a moment while it runs. 0 means never.", U, "Clean-up", 0, root="retention", min=0, max=365, unit="days", applies="next clean-up", advanced=True),
+    _f("confirm_destructive", "bool", "Ask before risky chat commands", "A chat command that deletes or restarts something asks for a yes first.", U, "Everyday use", True, root="security", applies="next message", danger="Such a command then runs at once.", danger_value=False),
+    _f("ui_automation_enabled", "bool", "Allow controlling Claude Desktop", "Let a bot work through the Claude Desktop window.", U, "Everyday use", True, root="features", applies="next message"),
+    _f("verbose_telemetry", "bool", "Detailed measurements", "Record more about each request, for finding problems.", U, "Everyday use", True, root="features", applies="next message", advanced=True),
+    _f("max_consecutive_failures", "int", "Stop a schedule after", "A scheduled command that fails this many times in a row is switched off, and you are told once.", U, "Everyday use", 5, root="scheduler", min=1, max=1000, unit="failures", applies="next run"),
+    _f("", "bool", "Apply program changes while running", "Load a changed program file without a restart.", U, "Everyday use", True, root="hot_reload_enabled", applies="next change", advanced=True),
+    _f("api", "int", "Claude API", "Give up on a reply after this long.", U, "Longest wait for a reply", 30, root="timeouts", min=5, max=86400, unit="seconds", applies="next message", advanced=True),
+    _f("cli", "int", "Claude Code", "Give up on a reply after this long.", U, "Longest wait for a reply", 60, root="timeouts", min=5, max=86400, unit="seconds", applies="next message", advanced=True),
+    _f("ui", "int", "Claude Desktop", "Give up on a reply after this long.", U, "Longest wait for a reply", 45, root="timeouts", min=5, max=86400, unit="seconds", applies="next message", advanced=True),
+    _f("hermes_cli", "int", "Hermes", "Give up on a reply after this long.", U, "Longest wait for a reply", 300, root="timeouts", min=5, max=86400, unit="seconds", applies="next message", advanced=True),
+    _f("hermes_gateway", "int", "Hermes gateway", "Give up on a reply after this long.", U, "Longest wait for a reply", 900, root="timeouts", min=5, max=86400, unit="seconds", applies="next message", advanced=True),
+    _f("opencode", "int", "OpenCode", "Give up on a reply after this long.", U, "Longest wait for a reply", 600, root="timeouts", min=5, max=86400, unit="seconds", applies="next message", advanced=True),
+    _f("openclaw", "int", "OpenClaw", "Give up on a reply after this long.", U, "Longest wait for a reply", 600, root="timeouts", min=5, max=86400, unit="seconds", applies="next message", advanced=True),
+    _f("enabled", "bool", "Switch to local models when the cloud runs out", "Notice a used-up allowance and send new work to models on this computer until it is back.", U, "When a cloud provider runs out", True, root="capacity", applies="next task"),
+    _f("mode", "enum", "Where work goes", "Automatic follows the allowances. The buttons on the Coordination page win over this.", U, "When a cloud provider runs out", "auto", root="capacity", choices=[["auto", "Automatic"], ["cloud-led", "Cloud first"], ["hybrid", "Only hard work to the cloud"], ["local-only", "This computer only"]], applies="next task"),
+    _f("reroute_fixed_models", "bool", "Also move bots with a fixed cloud model", "They use a local model until the allowance is back, instead of failing.", U, "When a cloud provider runs out", True, root="capacity", applies="next message"),
+    _f("local_providers", "list", "Local providers, in order", "One per line; the first that answers is used.", U, "When a cloud provider runs out", ["modelmistress", "ollama", "unsloth", "lmstudio", "llamacpp", "vllm"], root="capacity", applies="next task", advanced=True),
+    _f("hybrid.cloud_classes", "list", "Work that stays in the cloud", "The kinds of task that still go to a cloud model while capacity is short.", U, "When a cloud provider runs out", ["hard_reasoning", "long_context"], root="capacity", applies="next task", advanced=True),
+    _f("rate_limit_threshold", "int", "Short refusals before saving", "This many \"too many requests\" in a short time count as running out.", U, "When a cloud provider runs out", 3, root="capacity", min=1, max=604800, unit="refusals", applies="next task", advanced=True),
+    _f("rate_limit_window_s", "int", "Counted within", "The time those refusals are counted in.", U, "When a cloud provider runs out", 300, root="capacity", min=1, max=604800, unit="seconds", applies="next task", advanced=True),
+    _f("hybrid_hold_s", "int", "Save capacity for", "How long only hard work goes to the cloud after that.", U, "When a cloud provider runs out", 600, root="capacity", min=1, max=604800, unit="seconds", applies="next task", advanced=True),
+    _f("long_retry_s", "int", "Used up when told to wait", "A longer wait than this counts as a used-up allowance.", U, "When a cloud provider runs out", 900, root="capacity", min=1, max=604800, unit="seconds", applies="next task", advanced=True),
+    _f("cap_hold_s", "int", "Stay local for", "When the provider does not say when the allowance is back. Doubles each time.", U, "When a cloud provider runs out", 3600, root="capacity", min=1, max=604800, unit="seconds", applies="next task", advanced=True),
+    _f("max_hold_s", "int", "Stay local for at most", "The longest such wait.", U, "When a cloud provider runs out", 21600, root="capacity", min=1, max=604800, unit="seconds", applies="next task", advanced=True),
+    _f("probation_s", "int", "Return carefully for", "Only hard work goes to the cloud for this long after the wait.", U, "When a cloud provider runs out", 600, root="capacity", min=1, max=604800, unit="seconds", applies="next task", advanced=True),
 ]
 
+FIELDS.sort(key=lambda f: [t["id"] for t in TABS].index(f["tab"]))      # each tab in one piece, whatever the order above
 BY_ID: dict[str, dict] = {f["id"]: f for f in FIELDS}
 
 

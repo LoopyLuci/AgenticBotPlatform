@@ -30,11 +30,12 @@ def shipped_text() -> str:
         pass
     return SHIPPED.read_text(encoding="utf-8")
 TOKEN = {"X-Dashboard-Token": "unused-dashboard-token"}
-ROOTS = ("native_agent", "swarm_budget", "swarm_observability", "agent_control")
+ROOTS = ("native_agent", "swarm_budget", "swarm_observability", "agent_control", "backend_backup", "voice", "streaming", "email", "sms", "signal",
+         "canvas", "turn", "sentinel", "retention", "security", "features", "scheduler", "timeouts", "coordination", "capacity")
 # Settings that are edited in the YAML on purpose (see schema.YAML_ONLY); matched as path prefixes.
 YAML_ONLY_PREFIXES = (
     "native_agent.code_intel.lsp.servers", "native_agent.code_intel.formatters", "native_agent.mcp_trust",
-    "native_agent.skills.external_dirs",
+    "native_agent.skills.external_dirs", "turn.secret",
 )
 
 
@@ -51,7 +52,8 @@ def test_every_setting_in_the_shipped_config_has_an_entry_on_the_page():
     cfg = yaml.safe_load(shipped_text())
     missing = []
     for root in ROOTS:
-        for leaf in _leaves(cfg.get(root) or {}, root):
+        node = cfg.get(root)
+        for leaf in _leaves(node, root) if isinstance(node, dict) else [root]:
             if leaf in schema.BY_ID or leaf.startswith(YAML_ONLY_PREFIXES):
                 continue
             missing.append(leaf)
@@ -164,6 +166,55 @@ def test_the_settings_that_were_only_in_the_file_are_saved_where_the_code_reads_
     assert config.current["backend_backup"] == ["opencode", "hermes_cli", "hermes_gateway"]
 
 
+def test_voice_upkeep_and_learning_settings_are_saved_where_the_code_reads_them(temp_config):
+    from bot import sentinel, voice
+    from bot.memory_graph import settings as learning
+    from bot.platforms import _stream_edit
+
+    _values, errors = schema.apply({"voice.tts.engine": "sapi", "voice.reply_with_voice": True, "voice.stt.engine": "off", "streaming.slack": False,
+                                    "sentinel.backup.keep_recent": 9, "sentinel.bug_hunter.kanban_instance_id": 4, "timeouts.cli": 75,
+                                    "capacity.mode": "hybrid", "memory_graph.semantic": True, "hot_reload_enabled": False})
+    assert errors == {}
+    assert voice.reply_with_voice() and not voice.stt_enabled()
+    assert not _stream_edit.streaming_enabled("slack") and _stream_edit.streaming_enabled("discord")
+    kept = sentinel.settings()
+    assert kept["backup"]["keep_recent"] == 9 and kept["backup"]["keep_daily"] == 14 and kept["bug_hunter"]["kanban_instance_id"] == 4
+    assert config.current["timeouts"]["cli"] == 75 and config.current["capacity"]["mode"] == "hybrid"
+    assert learning.load()["semantic"] is True and config.current["hot_reload_enabled"] is False
+    assert schema.apply({"sentinel.bug_hunter.kanban_instance_id": None})[1] == {} and sentinel.settings()["bug_hunter"]["kanban_instance_id"] is None
+
+
+def test_a_save_waits_for_a_program_that_has_the_file_open(temp_config, monkeypatch):
+    import os
+    from types import SimpleNamespace
+
+    from bot import fsutil
+
+    tries = []
+
+    def busy(src, dst):
+        tries.append(1)
+        if len(tries) < 4:
+            raise PermissionError(5, "Access is denied")
+        return os.replace(src, dst)
+    monkeypatch.setattr(fsutil, "os", SimpleNamespace(name="nt", replace=busy))
+    assert schema.apply({"timeouts.cli": 91})[1] == {} and config.current["timeouts"]["cli"] == 91 and len(tries) >= 4
+
+
+def test_two_saves_at_the_same_time_both_count(temp_config):
+    from concurrent.futures import ThreadPoolExecutor
+
+    ids = ["timeouts.cli", "timeouts.api", "timeouts.ui", "retention.days", "voice.max_seconds", "scheduler.max_consecutive_failures"]
+    with ThreadPoolExecutor(6) as pool:
+        assert [e for _v, e in pool.map(lambda i: schema.apply({i: 77}), ids)] == [{}] * 6
+    now = schema.current_values(config.read_raw())
+    assert [now[i] for i in ids] == [77] * 6
+
+
+def test_the_shared_relay_password_never_reaches_the_page():
+    assert "turn.secret" not in schema.current_values({"turn": {"secret": "s3cret", "urls": []}})
+
+
 def test_a_true_or_false_in_the_file_shows_as_on_or_off():
     assert schema.current_values({"native_agent": {"small_model": {"enabled": True}}})["native_agent.small_model.enabled"] == "on"
     assert schema.current_values({})["backend_backup"] == []          # not in the file: the router tries none
@@ -238,7 +289,7 @@ def client(monkeypatch, temp_config):
 
 def test_the_routes_describe_read_and_save_settings(client):
     described = client.get("/api/agent/config/schema", headers=TOKEN).json()
-    assert {t["id"] for t in described["tabs"]} == {"runtime", "safety", "tools", "subagents", "models"}
+    assert {t["id"] for t in described["tabs"]} == {"runtime", "safety", "tools", "subagents", "models", "channels", "upkeep"}
     assert len(described["fields"]) == len(schema.FIELDS) and described["yaml_only"]
 
     got = client.get("/api/agent/config", headers=TOKEN).json()
