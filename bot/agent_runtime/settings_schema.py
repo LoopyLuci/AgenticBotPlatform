@@ -7,8 +7,9 @@ Agents page. The page renders its forms from this description, so a setting cann
 (tests/test_agent_settings_schema.py fails if a key in the shipped config has no entry here), and the same rules
 validate what the page saves.
 
-A few settings are maps or nested structures that a form cannot express honestly (per-model limit overrides, LSP server
-commands, MCP trust). They are listed in YAML_ONLY so the page can say where to edit them instead of hiding them.
+Per-model tables (limits, prices, context sizes) are edited as lines, `name = value` or `name = key value, key value`
+(type "map"). The few settings left in YAML_ONLY are commands ABP would start by itself or raw arguments; the page says where
+to edit them instead of hiding them.
 """
 from __future__ import annotations
 
@@ -26,20 +27,11 @@ TABS = [
 
 # Settings that live in config/backends.yaml but are edited there, not on the page.
 YAML_ONLY = [
-    {"key": "native_agent.budget.prices", "why": "your own model prices in dollars per million tokens (input, output, cache_read, cache_write), by provider/model or pattern; see docs/agents/models.md"},
-    {"key": "native_agent.models.limits / native_agent.models.overrides", "why": "per-model limit tables (see docs/agents/models.md)"},
-    {"key": "native_agent.context_windows", "why": "a map of model name to context size"},
-    {"key": "native_agent.tool_call_modes", "why": "a map of model to how its tool calls are run (native, text or grammar)"},
-    {"key": "native_agent.small_model", "why": "small-model mode for local models with a small window: enabled (auto/true/false), max_window, the core tool list, compact prompt, keep_tool_results, compact_at (see docs/agents/models.md)"},
-    {"key": "native_agent.code_intel.lsp.servers / .formatters", "why": "language-server commands per language"},
-    {"key": "native_agent.mcp_trust", "why": "a map of MCP server to trusted (also settable from the MCP tab)"},
-    {"key": "native_agent.sandbox.docker", "why": "the docker image, network and resource limits"},
-    {"key": "native_agent.sandbox.ssh", "why": "the ssh host, user, identity file and remote workspace root"},
-    {"key": "native_agent.sandbox.wsl", "why": "the WSL distro name and extra wsl.exe arguments"},
-    {"key": "native_agent.sandbox.windows_job", "why": "the job object's memory and process-count limits"},
-    {"key": "sandbox_ns", "why": "the Sandbox Nervous System: processors to keep off (sandbox_ns.avoid_cpus - this machine's faulty cores), the memory/CPU thresholds reflexes.py acts on, and per-preset Policy overrides; a top-level key, so it applies to every process ABP starts, not just an agent's"},
+    {"key": "native_agent.code_intel.lsp.servers / .formatters", "why": "language-server and formatter commands: programs ABP starts by itself"},
+    {"key": "native_agent.mcp_trust", "why": "which MCP servers are trusted (set it on the MCP tab)"},
+    {"key": "native_agent.sandbox.docker.extra_args / .ssh.extra_args / .wsl.extra_args", "why": "raw command-line arguments, which can undo the sandbox's own limits"},
+    {"key": "sandbox_ns", "why": "the Sandbox Nervous System's memory and processor thresholds and its per-preset overrides (the processors to keep off are on the Safety tab)"},
     {"key": "native_agent.skills.external_dirs", "why": "linked skill libraries: folders, or {path, exclude: [skill names]} (abp_import hermes / openclaw writes these)"},
-    {"key": "backend_backup", "why": "backends (e.g. opencode, hermes_cli, hermes_gateway) tried, in order, when a bot's own backend fails — never Claude, per the standing 'never by default' instruction; a top-level key, not under native_agent, so it applies to every bot regardless of its own backend choice"},
 ]
 
 _PERMISSION_MODE_HELP = {
@@ -52,13 +44,22 @@ _PERMISSION_MODE_HELP = {
 
 def _f(key: str, type: str, label: str, help: str, tab: str, section: str, default: Any, *, root: str = "native_agent",
        min: Optional[float] = None, max: Optional[float] = None, choices: Optional[list] = None, nullable: bool = False,
-       advanced: bool = False, danger: str = "", danger_value: Any = True, applies: str = "next turn", unit: str = "") -> dict:
-    return {"id": f"{root}.{key}", "root": root, "key": key, "type": type, "label": label, "help": help, "tab": tab,
+       advanced: bool = False, danger: str = "", danger_value: Any = True, applies: str = "next turn", unit: str = "",
+       example: str = "", columns: Any = None) -> dict:
+    """`columns` (type "map") says what each name holds: one kind ("int" or a tuple of words), or {column: kind}."""
+    return {"id": f"{root}.{key}" if key else root, "root": root, "example": example, "columns": columns, "key": key, "type": type, "label": label, "help": help, "tab": tab,
             "section": section, "default": default, "min": min, "max": max, "choices": choices, "nullable": nullable,
             "advanced": advanced, "danger": danger, "danger_value": danger_value, "applies": applies, "unit": unit}
 
 
+BACKUP_BACKENDS = ("opencode", "hermes_cli", "hermes_gateway", "openclaw", "native_agent")
 R, S, T, W, M = "runtime", "safety", "tools", "subagents", "models"
+
+_LIMIT_COLUMNS = {"rpm": "int", "rpd": "int", "tpm": "int", "tpd": "int", "concurrent": "int", "scope": ("model", "provider"),
+                  "reset": ("rolling", "utc_midnight", "pacific_midnight"), "note": "text"}
+_OVERRIDE_COLUMNS = {"context": "int", "max_output": "int", "tool_call": "bool", "vision": "bool", "reasoning": "bool", "free": "bool",
+                     "price_input": "float", "price_output": "float", "knowledge": "text"}
+_PRICE_COLUMNS = {"input": "float", "output": "float", "cache_read": "float", "cache_write": "float", "free": "bool"}
 
 FIELDS: list[dict] = [
     # ------------------------------------------------------------------ runtime
@@ -67,6 +68,7 @@ FIELDS: list[dict] = [
     _f("limits.max_tokens", "int", "Token limit per turn", "Stop a turn after this many tokens have been spent on it. 0 means no limit.", R, "Limits", 0, min=0, unit="tokens"),
     _f("budget.max_usd_per_turn", "float", "Money limit per turn", "Stop a turn once its model calls have cost this many US dollars, counting any helper agents it started. Works from the prices ABP already has saved (nothing is looked up while a turn runs); models on this computer or your own network cost nothing. 0 means no limit.", R, "Limits", 0, min=0, unit="USD"),
     _f("budget.unknown_price", "enum", "Models with no known price", "What the money limit does when a model's price is not known: carry on (and note it once in the run's trace), or stop the turn.", R, "Limits", "allow", choices=[["allow", "Carry on"], ["stop", "Stop the turn"]]),
+    _f("budget.prices", "map", "Your own model prices", "Dollars per million tokens, for models ABP has no price for. One per line; * matches any text. input and output are needed, or free yes for a model that costs nothing.", R, "Limits", {}, columns=_PRICE_COLUMNS, advanced=True, example="openrouter/some-model = input 0.5, output 1.5"),
     _f("prompt.guidance", "bool", "Built-in guidance", "The operating guidance ABP gives every agent (how to use tools, how to be careful). Turn off only if you supply your own.", R, "Instructions", True),
     _f("prompt.environment", "bool", "Describe the environment", "Tell the agent the date, operating system, working folder and git state.", R, "Instructions", True),
     _f("prompt.extra", "textarea", "Extra instructions", "Text added to every agent's instructions, after the built-in guidance. Applies to all bots.", R, "Instructions", ""),
@@ -104,6 +106,23 @@ FIELDS: list[dict] = [
     _f("sandbox.env.mode", "enum", "Environment passed to commands", "Which environment variables a command can see.", S, "Sandbox", "secrets",
        choices=[["secrets", "Secrets removed - everything except keys and tokens"], ["minimal", "Minimal - only what is needed to run"], ["inherit", "Inherit - everything, including keys"]], applies="new sessions",
        danger="Commands can read every key and token in this app's environment.", danger_value="inherit"),
+    _f("sandbox.docker.image", "text", "Docker: image", "The container image commands run in.", S, "Sandbox: Docker", "python:3.11-slim", advanced=True, applies="next command"),
+    _f("sandbox.docker.network", "enum", "Docker: network", "None keeps the container off every network.", S, "Sandbox: Docker", "none", choices=[["none", "None"], ["bridge", "Bridge - the internet and your network"]], advanced=True, applies="next command"),
+    _f("sandbox.docker.memory", "text", "Docker: memory limit", "Such as 512m or 2g.", S, "Sandbox: Docker", "1g", advanced=True, applies="next command"),
+    _f("sandbox.docker.cpus", "text", "Docker: processors", "How many processors a command may use, such as 2 or 0.5.", S, "Sandbox: Docker", "2", advanced=True, applies="next command"),
+    _f("sandbox.docker.pids", "int", "Docker: programs at once", "The most programs one command may have running.", S, "Sandbox: Docker", 256, min=1, max=100000, advanced=True, applies="next command"),
+    _f("sandbox.docker.user", "text", "Docker: user", "Blank uses the image's own user.", S, "Sandbox: Docker", "", advanced=True, applies="next command"),
+    _f("sandbox.docker.proxy_image", "text", "Docker: image of the filtering proxy", "Used when only listed sites are allowed. It needs Python. Blank uses the image above.", S, "Sandbox: Docker", "", advanced=True, applies="next command"),
+    _f("sandbox.ssh.host", "text", "SSH: computer", "The computer commands run on. ABP uses your existing SSH key and never asks for a password; connect to it once yourself first.", S, "Sandbox: SSH", "", advanced=True, applies="next command"),
+    _f("sandbox.ssh.port", "int", "SSH: port", "The port it listens on.", S, "Sandbox: SSH", 22, min=1, max=65535, advanced=True, applies="next command"),
+    _f("sandbox.ssh.user", "text", "SSH: user", "Blank uses your SSH settings.", S, "Sandbox: SSH", "", advanced=True, applies="next command"),
+    _f("sandbox.ssh.identity_file", "text", "SSH: key file", "The path of the private key. Blank uses your SSH settings.", S, "Sandbox: SSH", "", advanced=True, applies="next command"),
+    _f("sandbox.ssh.remote_workspace_root", "text", "SSH: working folder there", "The folder on that computer that matches this one's working folder. ABP does not copy files between them.", S, "Sandbox: SSH", "", advanced=True, applies="next command"),
+    _f("sandbox.ssh.connect_timeout", "int", "SSH: wait for a connection", "Give up after this long.", S, "Sandbox: SSH", 10, min=1, max=300, unit="seconds", advanced=True, applies="next command"),
+    _f("sandbox.wsl.distro", "text", "WSL: distribution", "The name of the Linux distribution. Blank uses the default one.", S, "Sandbox: Windows", "", advanced=True, applies="next command"),
+    _f("sandbox.windows_job.memory_mb", "int", "Windows job: memory limit", "For each program a command starts. 0 means no limit.", S, "Sandbox: Windows", 0, min=0, max=1048576, unit="MB", advanced=True, applies="next command"),
+    _f("sandbox.windows_job.active_process_limit", "int", "Windows job: programs at once", "0 means no limit.", S, "Sandbox: Windows", 0, min=0, max=10000, advanced=True, applies="next command"),
+    _f("avoid_cpus", "list", "Processors to keep off", "Numbers of logical processors (from 0) that no program ABP starts may use, for example ones with a fault. One per line.", S, "Sandbox: Windows", [], root="sandbox_ns", columns="int", advanced=True, applies="next command"),
     _f("shell.persistent", "bool", "Keep one shell between commands", "Let run_shell commands share one shell per conversation, so cd and exported variables carry over. An agent can also ask for it per command. Only the local and Windows job backends with the network allowed can do this; others run each command in a fresh shell.", S, "Sandbox", False, applies="next command"),
     _f("shell.idle_minutes", "int", "Close an unused shell after", "A kept shell that has not been used for this long is closed.", S, "Sandbox", 30, min=1, max=1440, unit="minutes", advanced=True, applies="next command"),
     _f("mcp_pinning", "bool", "Pin MCP tool descriptions", "Block an MCP tool whose description or inputs change after you approved it, since that is how a tool can be turned against you.", S, "External tools", True),
@@ -187,6 +206,17 @@ FIELDS: list[dict] = [
     _f("models.enforce", "bool", "Enforce model limits", "Hold back a call that would cross a known per-minute or daily limit, and switch to a fallback when one is exhausted. Off keeps counting but never holds a call back.", M, "Limits", True),
     _f("models.max_wait_s", "int", "Longest wait for a limit to clear", "A call that would cross a per-minute limit waits up to this long instead of failing.", M, "Limits", 15, min=0, max=600, unit="seconds"),
     _f("models.timezone", "text", "Time zone for daily limits", "An IANA name such as America/New_York. Blank uses this computer's time zone.", M, "Limits", "", nullable=True),
+    _f("models.limits", "map", "Your own limits per model", "What a provider really allows you, when ABP does not know it or has it wrong. One model per line; * matches any text. rpm / rpd: requests a minute / a day, tpm / tpd: tokens, concurrent: calls at once, scope: model or provider, reset: rolling, utc_midnight or pacific_midnight.", M, "Model limits", {}, columns=_LIMIT_COLUMNS, example="openrouter/*:free = rpm 20, rpd 1000"),
+    _f("models.overrides", "map", "Corrections to what ABP knows about a model", "Figures that replace the model catalog's. One model per line: context, max_output, tool_call, vision, reasoning, free, price_input, price_output (dollars per million tokens), knowledge.", M, "Model limits", {}, columns=_OVERRIDE_COLUMNS, advanced=True, example="myprovider/my-model = context 32768, tool_call yes, vision no"),
+    _f("context_windows", "map", "Context size per model", "How many tokens a model can hold, for a model ABP cannot look up. One per line; the start of a name is enough.", M, "Model limits", {}, columns="int", advanced=True, example="my-local-model = 32768"),
+    _f("tool_call_modes", "map", "How a model calls tools", "native: the API's own tool calls. text: tools are described in the prompt, for a model or server without them. grammar: as text, with a strict reply format. One model per line; * is every model.", M, "Local and small models", {}, columns=("native", "text", "grammar"), example="modelmistress/qwen3 = text"),
+    _f("small_model.enabled", "enum", "Small-model mode", "Sends a small model a short list of tools and a shorter prompt, so that more of its small window is left for the work.", M, "Local and small models", "auto", choices=[["auto", "Automatic - local models with a small window"], ["on", "Always on"], ["off", "Off"]]),
+    _f("small_model.max_window", "int", "Small means at most", "Automatic mode treats a local model as small up to this context size.", M, "Local and small models", 32768, min=1024, max=2000000, unit="tokens", advanced=True),
+    _f("small_model.tools", "list", "Tools a small model gets", "One tool name per line. Empty uses the core set: read, search, edit, write, run commands and tests.", M, "Local and small models", [], advanced=True),
+    _f("small_model.compact_prompt", "bool", "Shorter prompt for small models", "Leave out the long optional parts: skills, the list of agents and code-navigation hints.", M, "Local and small models", True, advanced=True),
+    _f("small_model.keep_tool_results", "int", "Tool results a small model keeps", "Older results are shortened once there are more than this.", M, "Local and small models", 3, min=0, max=100, advanced=True),
+    _f("small_model.compact_at", "float", "Shorten a small model's conversation at", "The share of the context window that may fill before older messages are summarised.", M, "Local and small models", 0.6, min=0.1, max=0.95, advanced=True),
+    _f("", "list", "Backup backends for every bot", "When a bot's own backend fails, these are tried in this order. One per line; empty means none. The Claude backends cannot be used here: a bot only uses Claude when you choose it for that bot.", M, "Automatic routing", ["opencode", "hermes_cli", "hermes_gateway"], root="backend_backup", columns=BACKUP_BACKENDS, applies="next message"),
     # ------------------------------------------------------------------ automatic routing
     _f("router.enabled", "bool", "Allow automatic model routing", "Let a bot whose model is set to \"auto\" actually use the model router to pick one. Off makes an \"auto\" bot fail with a clear error instead of picking anything.", M, "Automatic routing", True),
     _f("router.candidates", "list", "Models the router may pick from", "One \"provider/model\" per line. Blank uses every free model this app knows of (never an Anthropic model unless you list one here yourself).", M, "Automatic routing", []),
@@ -200,7 +230,7 @@ BY_ID: dict[str, dict] = {f["id"]: f for f in FIELDS}
 
 
 def _path(field: dict) -> tuple[str, ...]:
-    return (field["root"], *field["key"].split("."))
+    return (field["root"], *(field["key"].split(".") if field["key"] else ()))
 
 
 def _lookup(tree: Any, path: tuple[str, ...]) -> Any:
@@ -245,6 +275,63 @@ def lines_to_rules(lines: list[str]) -> list[dict]:
     return out
 
 
+# ------------------------------------------------------------------- tables as lines
+def _word(value: Any) -> str:
+    return ("yes" if value else "no") if isinstance(value, bool) else str(value)
+
+
+def map_to_lines(table: Any) -> list[str]:
+    if not isinstance(table, dict):
+        return []
+    return [f"{name} = " + (", ".join(f"{k} {_word(v)}" for k, v in row.items()) if isinstance(row, dict) else _word(row)) for name, row in table.items()]
+
+
+def _cell(kind: Any, text: str) -> Any:
+    if isinstance(kind, tuple):
+        if text.lower() not in kind:
+            raise ValueError(f"{text!r} must be one of: {', '.join(kind)}")
+        return text.lower()
+    if kind == "bool":
+        if text.lower() not in ("yes", "no", "true", "false", "on", "off"):
+            raise ValueError(f"{text!r} must be yes or no")
+        return text.lower() in ("yes", "true", "on")
+    if kind in ("int", "float"):
+        try:
+            number = int(text.replace("_", "")) if kind == "int" else float(text)
+        except ValueError:
+            raise ValueError(f"{text!r} must be a {'whole ' if kind == 'int' else ''}number") from None
+        if not 0 <= number < 1e12:                 # also refuses nan and inf
+            raise ValueError(f"{text!r} must be 0 or more")
+        return number
+    return text
+
+
+def lines_to_map(lines: list[str], columns: Any) -> dict:
+    out: dict = {}
+    for raw in lines:
+        if not raw.strip():
+            continue
+        name, eq, rest = (part.strip() for part in raw.partition("="))
+        if not (name and eq and rest):
+            raise ValueError(f"{raw.strip()!r} must look like: name = value")
+        if name in out:
+            raise ValueError(f"{name} is listed twice")
+        try:
+            if not isinstance(columns, dict):
+                out[name] = _cell(columns, rest)
+                continue
+            row: dict = {}
+            for part in rest.split(","):
+                key, _, value = part.strip().partition(" ")
+                if key not in columns or not value.strip():
+                    raise ValueError(f"{part.strip()!r} must be a word and its value; the words are {', '.join(columns)}")
+                row[key] = _cell(columns[key], value.strip())
+            out[name] = row
+        except ValueError as exc:
+            raise ValueError(f"{name}: {exc}") from None
+    return out
+
+
 # ------------------------------------------------------------------- read
 def current_values(cfg: dict) -> dict[str, Any]:
     """id -> the value in effect (the configured one, else the default). Rules come back as text lines."""
@@ -256,6 +343,10 @@ def current_values(cfg: dict) -> dict[str, Any]:
             value = rules_to_lines(raw)
         elif f["type"] == "list":
             value = [str(v) for v in (raw or [])]
+        elif f["type"] == "map":
+            value = map_to_lines(raw)
+        elif f["type"] == "enum" and isinstance(raw, bool):       # `enabled: true` in the file
+            value = "on" if raw else "off"
         values[f["id"]] = value
     return values
 
@@ -266,7 +357,8 @@ def configured_ids(cfg: dict) -> list[str]:
 
 
 def describe() -> dict:
-    return {"tabs": TABS, "fields": FIELDS, "yaml_only": YAML_ONLY}
+    fields = [{**f, "default": map_to_lines(f["default"])} if f["type"] == "map" else f for f in FIELDS]
+    return {"tabs": TABS, "fields": fields, "yaml_only": YAML_ONLY}
 
 
 # ------------------------------------------------------------------- write
@@ -328,7 +420,17 @@ def _coerce(f: dict, value: Any) -> Any:
         items = [v.strip() for v in value if v.strip()]
         if len(items) > 200 or any(len(v) > 500 for v in items):
             raise ValueError("is too long (at most 200 entries of 500 characters)")
-        return items
+        return [_cell(f["columns"], v) for v in items] if f["columns"] else items
+    if kind == "map":
+        if isinstance(value, dict):
+            value = map_to_lines(value)
+        if isinstance(value, str):
+            value = value.splitlines()
+        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+            raise ValueError("must be a list of text lines")
+        if len(value) > 500 or any(len(v) > 500 for v in value):
+            raise ValueError("is too long (at most 500 lines of 500 characters)")
+        return lines_to_map(value, f["columns"])
     if kind == "rules":
         if isinstance(value, str):
             value = value.splitlines()

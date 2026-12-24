@@ -235,13 +235,22 @@ def test_agent_settings_screen_loads_global_schema_and_saves(dashboard_client):
             await pilot.pause()                  # the widgets it just mounted (a Select takes its value on mount) settle
             assert screen._schema.get("fields")
 
+            sent = []
+            real = dashboard_client.set_agent_config
+
+            async def save(changes):
+                sent.append(dict(changes))
+                return await real(changes)
+            dashboard_client.set_agent_config = save
             box = screen.query_one(box_id, Checkbox)
             box.value = True
+            screen.query_one(f"#{_widget_id('native_agent.context_windows')}").text = "my-model = 9000"
             screen.query_one("#as-save", Button).press()
             await _wait(pilot, lambda: str(screen.query_one("#as-status", Label).content) == "Saved.", timeout=30)
 
             config = await dashboard_client.get_agent_config()
             assert config["values"]["native_agent.web.enabled"] is True
+            assert sent == [{"native_agent.web.enabled": True, "native_agent.context_windows": ["my-model = 9000"]}]   # nothing else
 
     asyncio.run(_run())
 

@@ -31,7 +31,7 @@
   function setHtml(el, html) { if (el.__ag !== html) { el.innerHTML = html; el.__ag = html; } }
 
   // ------------------------------------------------------------------ values
-  const isList = (f) => f.type === 'list' || f.type === 'rules';
+  const isList = (f) => f.type === 'list' || f.type === 'rules' || f.type === 'map';
   function norm(f, v) {
     if (isList(f)) return (Array.isArray(v) ? v : String(v || '').split('\n')).map(s => String(s).trim()).filter(Boolean);
     if (f.type === 'text' || f.type === 'textarea') return v == null ? '' : String(v);
@@ -58,7 +58,7 @@
       return `<span class="ag-num"><input type="number" data-f="${id}" value="${v == null ? '' : esc(v)}" step="${step}" ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''}>${f.unit ? `<small>${esc(f.unit)}</small>` : ''}</span>`;
     }
     if (f.type === 'textarea') return `<textarea rows="4" data-f="${id}">${esc(v == null ? '' : v)}</textarea>`;
-    if (isList(f)) return `<textarea rows="4" data-f="${id}" placeholder="one per line" spellcheck="false">${esc((v || []).join('\n'))}</textarea>`;
+    if (isList(f)) return `<textarea rows="4" data-f="${id}" placeholder="${esc(f.example ? `one per line, like\n${f.example}` : 'one per line')}" spellcheck="false">${esc((v || []).join('\n'))}</textarea>`;
     return `<input type="text" data-f="${id}" value="${esc(v == null ? '' : v)}" autocomplete="off" spellcheck="false">`;
   }
 
@@ -204,7 +204,7 @@
     </div>`;
   }
   function yamlOnly() {
-    return S.schema.yaml_only.length ? `<div class="card ag-card"><h3>Edited in the config file</h3><p class="cardnote">These settings hold tables or commands that a form cannot show honestly. Edit them in <span class="mono">config/backends.yaml</span>:</p>
+    return S.schema.yaml_only.length ? `<div class="card ag-card"><h3>Edited in the config file</h3><p class="cardnote">These hold commands ABP would start by itself, or raw arguments, so they are changed only in this file: <span class="mono">config/backends.yaml</span>:</p>
       <ul class="ag-yaml">${S.schema.yaml_only.map(y => `<li><span class="mono">${esc(y.key)}</span> — ${esc(y.why)}</li>`).join('')}</ul></div>` : '';
   }
 

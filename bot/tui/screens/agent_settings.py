@@ -110,7 +110,7 @@ class AgentSettingsScreen(Screen):
         if ftype == "enum" and field.get("choices"):
             options = [(label, val) for val, label in field["choices"]]
             return Select(options, value=value if value is not None else _NO_CHOICE, id=fid)
-        if ftype in ("list", "rules"):
+        if ftype in ("list", "rules", "map"):
             text = "\n".join(value) if isinstance(value, list) else (value or "")
             return TextArea(text, id=fid)
         if ftype == "textarea":
@@ -129,10 +129,13 @@ class AgentSettingsScreen(Screen):
                 widget = self.query_one(f"#{fid}")
             except Exception:
                 continue
-            changes[field["id"]] = self._read_widget(field, widget)
+            value, before = self._read_widget(field, widget), self._values.get(field["id"])
+            if value != before and not (value in (None, "", []) and before in (None, "", [])):
+                changes[field["id"]] = value          # only what was changed here: the rest stays out of the config file
         try:
             if changes:
                 await self.app.client.set_agent_config(changes)
+                self._values.update(changes)
             if self._instance_id is not None:
                 own_fields = self._read_own_fields()
                 await self.app.client.set_agent_settings(self._instance_id, **own_fields)
@@ -147,7 +150,7 @@ class AgentSettingsScreen(Screen):
             return bool(widget.value)
         if ftype == "enum":
             return None if widget.value is _NO_CHOICE or widget.value is Select.BLANK else widget.value
-        if ftype in ("list", "rules"):
+        if ftype in ("list", "rules", "map"):
             return [line.strip() for line in widget.text.split("\n") if line.strip()]
         if ftype == "textarea":
             return widget.text

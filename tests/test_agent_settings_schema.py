@@ -33,10 +33,8 @@ TOKEN = {"X-Dashboard-Token": "unused-dashboard-token"}
 ROOTS = ("native_agent", "swarm_budget", "swarm_observability", "agent_control")
 # Settings that are edited in the YAML on purpose (see schema.YAML_ONLY); matched as path prefixes.
 YAML_ONLY_PREFIXES = (
-    "native_agent.models.limits", "native_agent.models.overrides", "native_agent.context_windows",
     "native_agent.code_intel.lsp.servers", "native_agent.code_intel.formatters", "native_agent.mcp_trust",
-    "native_agent.sandbox.docker", "native_agent.skills.external_dirs", "native_agent.budget.prices",
-    "native_agent.tool_call_modes", "native_agent.small_model",
+    "native_agent.skills.external_dirs",
 )
 
 
@@ -115,6 +113,60 @@ def test_valid_values_become_config_edits_by_path():
 def test_bad_values_are_refused_with_a_reason(fid, value, fragment):
     edits, errors = _one(fid, value)
     assert edits == {} and fragment in errors[fid]
+
+
+@pytest.mark.parametrize("fid, value, stored", [
+    ("native_agent.models.limits", ["openrouter/*:free = rpm 20, rpd 1000, reset pacific_midnight", ""],
+     {"openrouter/*:free": {"rpm": 20, "rpd": 1000, "reset": "pacific_midnight"}}),
+    ("native_agent.models.overrides", ["p/m = context 32768, tool_call yes, vision no"], {"p/m": {"context": 32768, "tool_call": True, "vision": False}}),
+    ("native_agent.budget.prices", ["a/b = input 0.5, output 1.5", "c = free yes"], {"a/b": {"input": 0.5, "output": 1.5}, "c": {"free": True}}),
+    ("native_agent.context_windows", ["my-model = 32768"], {"my-model": 32768}),
+    ("native_agent.tool_call_modes", ["* = Text"], {"*": "text"}),
+])
+def test_tables_are_written_as_lines_and_come_back_the_same(fid, value, stored):
+    edits, errors = _one(fid, value)
+    assert errors == {} and list(edits.values()) == [stored]
+    again, errors = _one(fid, schema.map_to_lines(stored))
+    assert errors == {} and again == edits
+    assert _one(fid, stored) == (edits, {})                    # a caller that sends the table itself
+
+
+@pytest.mark.parametrize("fid, value, fragment", [
+    ("native_agent.models.limits", ["openrouter/x"], "name = value"),
+    ("native_agent.models.limits", ["x = rpm lots"], "whole number"),
+    ("native_agent.models.limits", ["x = speed 3"], "the words are"),
+    ("native_agent.models.limits", ["x = rpm 1", "x = rpm 2"], "twice"),
+    ("native_agent.budget.prices", ["x = input nan"], "0 or more"),
+    ("native_agent.tool_call_modes", ["x = maybe"], "one of"),
+    ("backend_backup", ["opencode", "api"], "one of"),
+    ("sandbox_ns.avoid_cpus", ["two"], "whole number"),
+])
+def test_a_table_line_that_makes_no_sense_is_refused_with_the_reason(fid, value, fragment):
+    edits, errors = _one(fid, value)
+    assert edits == {} and fragment in errors[fid]
+
+
+def test_the_settings_that_were_only_in_the_file_are_saved_where_the_code_reads_them(temp_config):
+    from bot.agent_runtime import context_window, sandbox, text_toolcalls, turn_budget
+    from bot.sandbox_ns import policy
+
+    values, errors = schema.apply({
+        "native_agent.budget.prices": ["p/m = input 2, output 4"], "native_agent.context_windows": ["my-model = 9000"],
+        "native_agent.tool_call_modes": ["my-model = grammar"], "native_agent.sandbox.docker.memory": "3g",
+        "native_agent.small_model.enabled": "off", "backend_backup": ["hermes_cli"], "sandbox_ns.avoid_cpus": ["3"]})
+    assert errors == {}
+    assert values["native_agent.budget.prices"] == ["p/m = input 2.0, output 4.0"] and values["backend_backup"] == ["hermes_cli"]
+    assert turn_budget._from_table("p", "m").output == 4 and context_window._override("my-model") == 9000
+    assert text_toolcalls.mode_for("my-model") == "grammar" and config.current["backend_backup"] == ["hermes_cli"]
+    argv = sandbox._docker_argv("ls", temp_config.parent, temp_config.parent, "n", config.current["native_agent"]["sandbox"], [])
+    assert argv[argv.index("--memory") + 1] == "3g" and 3 in policy.avoid_cpus()
+    assert schema.reset(["backend_backup", "native_agent.budget.prices"])["native_agent.budget.prices"] == []
+    assert config.current["backend_backup"] == ["opencode", "hermes_cli", "hermes_gateway"]
+
+
+def test_a_true_or_false_in_the_file_shows_as_on_or_off():
+    assert schema.current_values({"native_agent": {"small_model": {"enabled": True}}})["native_agent.small_model.enabled"] == "on"
+    assert schema.current_values({})["backend_backup"] == []          # not in the file: the router tries none
 
 
 def test_nullable_settings_accept_blank():

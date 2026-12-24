@@ -37,7 +37,8 @@ Providers change these numbers without notice, so ABP treats the table as a star
   `retry-after`) is remembered and used while it is fresh. Note that some providers send them only
   with an error (OpenRouter) and some are per minute where others are per day (Groq's request figures
   are daily) - ABP records what was sent without assuming which.
-* Your own figures replace both: `native_agent.models.limits` in `config/backends.yaml`, keyed by
+* Your own figures replace both: the Agents page, Models tab (one line each: `openrouter/*:free = rpm 20, rpd 1000`), or
+  `native_agent.models.limits` in `config/backends.yaml`, keyed by
   `provider/model` or a pattern (`openrouter/*:free`), or `PUT /api/models/limits`.
 
 ## What is counted, and what happens at a limit
