@@ -215,7 +215,7 @@ def test_factory_cloud_assist_and_the_right_panel_are_wired():
     assert "['factory', 'Factory'," in JS
     assert "'/factory/run'" in JS and "confirm: !!confirmed" in JS and "d.needs_confirmation" in JS
     assert "'/api/conductor/queue/'" in JS and "(approve ? 'approve' : 'reject')" in JS     # approve from the chat (never pushes)
-    assert "cloud ? { text, cloud: true } : { text }" in JS and "assist === 'off'" in JS
+    assert "{ text, ...(cloud ? { cloud: true } : {}), ...(toMisty || misty ? { misty: true } : {}) }" in JS and "assist === 'off'" in JS
     for route in ("'/context'", "'/factory'", "/api/manager/digest", "/api/manager/escalations", "/api/redblue/summary"):
         assert route in JS, route
     assert 'role="meter"' in JS and "badge('estimated')" in JS
@@ -226,3 +226,11 @@ def test_long_session_ui_is_wired():
     assert "mm.compaction" in JS and "lc-compacted" in JS and "mm.chapter" in JS and "'/chapters'" in JS
     assert "mm.steps" in JS and "mm.next" in JS and 'data-lc="answer"' in JS
     assert "'/compact'" in JS and "/export?format=" in JS and "local_chat_compacted" in JS
+
+
+def test_misty_is_a_model_and_a_command():
+    assert "['/misty [question]'," in JS and "misty: 'Misty, ModelMistress" in JS
+    assert "if (cmd === '/misty' && !arg) { useMisty(i); return true; }" in JS                # alone: this session talks to her
+    assert "startsWith('misty/')); }" in JS                                                   # Retry asks her again
+    # she is no model file: nothing to load, unload or benchmark from her rows
+    assert JS.count("r.group !== 'misty'") == 3

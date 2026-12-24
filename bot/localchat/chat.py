@@ -101,6 +101,14 @@ def model_ref(model: str) -> str:
     return model if model.startswith("modelmistress/") else f"modelmistress/{model}"
 
 
+def agent_model(model: str) -> str:
+    """The hub model ABP's own agent (a Factory run, a summary) works on for a session, or "" to let it choose: Misty and Grok
+    are agents themselves, not models it can run."""
+    from bot.localchat import misty_turn
+
+    return "" if not model or misty_turn.is_misty(model) or is_grok(model) else model_ref(model)
+
+
 def is_running(sid: str) -> bool:
     t = _running.get(sid)
     return t is not None and not t.done()
@@ -145,7 +153,8 @@ def wants_cloud(session: dict, cloud: bool) -> bool:
     return False
 
 
-async def send(sid: str, text: str, broadcast: Broadcast, *, cloud: bool = False) -> dict[str, Any]:
+async def send(sid: str, text: str, broadcast: Broadcast, *, cloud: bool = False, misty: bool = False) -> dict[str, Any]:
+    """misty: this one message goes to Misty (/misty <question>), whatever the session's model is."""
     text = (text or "").strip()
     if not text:
         raise ValueError("nothing to send")
@@ -156,8 +165,15 @@ async def send(sid: str, text: str, broadcast: Broadcast, *, cloud: bool = False
         raise RuntimeError("this session is still answering; steer it, queue the message, or cancel it first")
     if session.get("link") == "worker":
         raise ValueError("a Factory worker's session is read-only: talk to the session that started the run")
-    if session["mode"] == "factory":
+    from bot.localchat import misty_turn
+
+    to_misty = misty or (misty_turn.is_misty(session.get("model") or "") and not cloud and session["mode"] != "factory")
+    if session["mode"] == "factory" and not to_misty:
         return await _factory_send(sid, text, session, broadcast)
+    if to_misty:
+        model = session["model"] if misty_turn.is_misty(session.get("model") or "") else misty_turn.AUTO
+        await asyncio.to_thread(_hub_or_raise)
+        return _start(sid, text, model, session, broadcast, False)
     if is_grok(session.get("model") or "") and (session.get("cloud_assist") or "ask") == "off":
         raise ValueError("this session's model is Grok, which runs in the cloud, but cloud assist is off: switch it to Ask "
                          "or Auto, or pick a local model")
@@ -179,9 +195,16 @@ async def send(sid: str, text: str, broadcast: Broadcast, *, cloud: bool = False
         store.update(sid, model=model)
     if not to_cloud:
         gpu_check(model)
+    return _start(sid, text, model, session, broadcast, to_cloud)
+
+
+def _start(sid: str, text: str, model: str, session: dict, broadcast: Broadcast, to_cloud: bool) -> dict[str, Any]:
     turn_id = store.start_turn(sid)
     store.add_message(sid, "user", text, turn_id=turn_id, model=CLOUD if to_cloud else model, meta={"cloud": True} if to_cloud else None)
-    _steer[sid] = asyncio.Queue()
+    from bot.localchat import misty_turn
+
+    if to_cloud or not misty_turn.is_misty(model):      # Misty cannot be steered: a message sent meanwhile is queued instead
+        _steer[sid] = asyncio.Queue()
     task = asyncio.create_task(_turn(sid, turn_id, text, model, store.get(sid) or session, broadcast, to_cloud),
                                name=f"localchat-{sid}")
     _running[sid] = task
@@ -365,12 +388,16 @@ async def _turn(sid: str, turn_id: str, text: str, model: str, session: dict, br
         if session.get("effort"):
             context["effort"] = session["effort"]
         ws = _workspace(worktrees.cwd_of(session))
+        from bot.localchat import housekeeping, links, misty_turn
+
+        if misty_turn.is_misty(model) and not to_cloud:      # she answers in the hub and changes no files: nothing below applies
+            reply, tokens, meta = await misty_turn.run(sid, turn_id, text, model, cwd=ws, notify=stream_notify)
+            store.add_message(sid, "assistant", reply, turn_id=turn_id, model=model, tokens=tokens, meta=meta)
+            return
         if ws:
             context["cwd"] = ws
         wt_root = (session.get("worktree") or {}).get("path")
         await _checkpoint(sid, turn_id, wt_root if wt_root and Path(wt_root).is_dir() else ws, session["mode"])   # the whole worktree
-        from bot.localchat import housekeeping, links
-
         if not to_cloud:
             await _maybe_compact(sid, model, broadcast)
         prompt = text
@@ -383,8 +410,8 @@ async def _turn(sid: str, turn_id: str, text: str, model: str, session: dict, br
                       "(pass a 'conversation' label to keep a multi-turn session) or delegate_to_bots for several at once; "
                       "find_tools('delegate to a bot') loads those tools.]")
         brief = links.pending_context(sid)             # a fork / task / hand-off starts with its parent's context
-        summary = housekeeping.pending_summary(sid)     # the first turn after a compaction starts from the summary
-        for head in (summary, brief):
+        # the first turn after a compaction starts from the summary, one after Misty answered from what she said
+        for head in (*reversed(misty_turn.heads(sid, turn_id, for_misty=False)), brief):
             if head:
                 prompt = f"{head}\n\n---\n\n{prompt}"
         if session["mode"] in ("build", "plan", "review") and localchat.settings().get("next_step_box"):

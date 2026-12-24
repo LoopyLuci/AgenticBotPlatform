@@ -137,9 +137,11 @@ def children(sid: str) -> list[dict]:
 
 def pending_context(sid: str) -> str:
     """The context a linked session's first turn starts with ("" for an ordinary session or after its first turn)."""
-    if len(store.turns(sid)) > 1:          # the turn being started is already recorded
+    msgs = store.messages(sid)
+    misty = {m["turn_id"] for m in msgs if (m.get("meta") or {}).get("misty")}      # she answers without taking up the brief
+    if len([t for t in store.turns(sid) if t["id"] not in misty]) > 1:          # the turn being started is already recorded
         return ""
-    parts = [m["text"] for m in store.messages(sid) if m["role"] == "system" and (m.get("meta") or {}).get("context_for_agent")]
+    parts = [m["text"] for m in msgs if m["role"] == "system" and (m.get("meta") or {}).get("context_for_agent")]
     return "\n\n".join(parts)
 
 

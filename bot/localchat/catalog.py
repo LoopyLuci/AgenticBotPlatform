@@ -340,3 +340,10 @@ def with_cloud(doc: dict, rows: list[dict]) -> dict:
         return doc
     groups = list(doc.get("groups") or [])
     return {**doc, "models": [*(doc.get("models") or []), *rows], "groups": [*groups, "cloud"] if "cloud" not in groups else groups}
+
+
+def with_misty(doc: dict, rows: list[dict]) -> dict:
+    """Misty's rows (misty_turn.rows) come first: she is an agent of her own, not one more model file."""
+    if not rows:
+        return doc
+    return {**doc, "models": [*rows, *(doc.get("models") or [])], "groups": ["misty", *(doc.get("groups") or [])]}

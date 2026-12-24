@@ -46,11 +46,11 @@
   const CLOUD = [['off', 'Cloud off'], ['ask', 'Cloud: ask'], ['auto', 'Cloud: auto']];
   const GROK_BOX = { wsl_vm: 'Grok box: Linux VM', appcontainer: 'Grok box: AppContainer' };
   const GROK = { off: 'Grok off', advisor: 'Grok: advisor', confined: 'Grok: confined', auto: 'Grok: auto' };
-  const GROUP_LABEL = { loaded: 'Loaded', gpu: 'Fits on the GPU', cpu: 'Runs on the CPU (slow)', too_big: 'Too big for this machine', other: 'Other (not planned by the hub)', cloud: 'Cloud (Grok, xAI)' };
+  const GROUP_LABEL = { loaded: 'Loaded', gpu: 'Fits on the GPU', cpu: 'Runs on the CPU (slow)', too_big: 'Too big for this machine', other: 'Other (not planned by the hub)', cloud: 'Cloud (Grok, xAI)', misty: 'Misty, ModelMistress\'s own agent' };
   const SOURCE_LABEL = { measured: 'measured', estimated: 'estimated', rough_estimate: 'rough estimate', planned: 'planned', metadata: 'metadata', unknown: 'unknown' };
-  const RUNS_ON = { gpu: 'GPU', cpu: 'CPU', none: 'does not fit', unknown: 'unknown', cloud: 'xAI cloud' };
+  const RUNS_ON = { gpu: 'GPU', cpu: 'CPU', none: 'does not fit', unknown: 'unknown', cloud: 'xAI cloud', auto: 'picked per question' };
   const STATUS_LABEL = { working: 'working', needs_you: 'needs you', idle: 'idle', error: 'error', done: 'done' };
-  const SLASH = [['/new', 'Start a new session'], ['/model', 'Open the model picker'], ['/mode chat|build|plan|review|factory', 'Switch the agent type'],
+  const SLASH = [['/new', 'Start a new session'], ['/model', 'Open the model picker'], ['/misty [question]', 'Ask Misty one question; without one, use her for this session'], ['/mode chat|build|plan|review|factory', 'Switch the agent type'],
     ['/autonomy 0-5', 'Set autonomy'], ['/cloud off|ask|auto', 'Set cloud assist'], ['/export', 'Download this session as Markdown'],
     ['/settings', 'Open the settings']];
 
@@ -111,7 +111,7 @@
   // ---- helpers -------------------------------------------------------------------------------------------------------
   const pane = (i) => S.panes[i == null ? S.active : i];
   const modelRow = (id) => ((S.catalog && S.catalog.models) || []).find((r) => r.id === id) || null;
-  const shortModel = (id) => { const r = modelRow(id); const s = String((r && r.name) || id || ''); return s.split(':').pop().split('/').pop(); };
+  const shortModel = (id) => { const r = modelRow(id); if (!r && String(id || '').startsWith('misty/')) return id === 'misty/auto' ? 'Misty' : `Misty (${id.slice(6)})`; const s = String((r && r.name) || id || ''); return s.split(':').pop().split('/').pop(); };
   const fmtTps = (v) => (v ? (v >= 10 ? Math.round(v) : v.toFixed(1)) + ' tok/s' : '');
   const gb = (mib) => (mib ? (mib / 1024).toFixed(1) + ' GB' : '?');
   const badge = (src) => `<span class="lc-src lc-src-${E(src || 'unknown')}" title="Where this figure came from">${E(SOURCE_LABEL[src] || src || 'unknown')}</span>`;
@@ -345,6 +345,7 @@
     const p = pane(i);
     if (cmd === '/new') { newSession(i); return true; }
     if (cmd === '/model') { openPicker(i); return true; }
+    if (cmd === '/misty' && !arg) { useMisty(i); return true; }
     if (cmd === '/mode' && MODES.some((m) => m[0] === arg)) { setField(i, 'mode', arg); return true; }
     if (cmd === '/autonomy' && /^[0-5]$/.test(arg || '')) { setField(i, 'autonomy', Number(arg)); return true; }
     if (cmd === '/cloud' && CLOUD.some((c) => c[0] === arg)) { setField(i, 'cloud_assist', arg); return true; }
@@ -352,12 +353,27 @@
     if (cmd === '/settings') { const a = document.querySelector('nav.sidenav a[href="#settings"]') || document.querySelector('nav.sidenav a[href="#control"]'); if (a) a.click(); return true; }
     return false;
   }
-  async function send(i, textArg, cloud) {
+  async function useModel(i, id) {
+    S.defaults.model = id;
+    if (pane(i) && pane(i).sid) await setField(i, 'model', id); else renderTop(i);
+    renderRight(i);
+  }
+  async function useMisty(i) {
+    if (!S.catalog) await loadCatalog(false);
+    const row = modelRow('misty/auto');
+    if (!row || row.runs_on === 'none') { toast(row ? row.warnings.join(' ') : 'Misty is not available: ModelMistress is not running, or it is a version without her.', 'error'); return; }
+    await useModel(i, 'misty/auto');
+    toast('This session now talks to Misty. /model switches back.');
+  }
+  async function send(i, textArg, cloud, misty) {
     const p = pane(i);
     const box = p.el.querySelector('.lc-input');
-    const text = (textArg != null ? textArg : box.value).trim();
+    let text = (textArg != null ? textArg : box.value).trim();
     if (!text) return;
-    if (text.startsWith('/') && textArg == null && slash(i, text)) { box.value = ''; hideSlash(i); return; }
+    const toMisty = textArg == null && !cloud ? /^\/misty\s+([\s\S]+)$/.exec(text) : null;
+    if (toMisty && p.running) { toast('This session is still answering. Ask Misty when it is done.', 'error'); return; }
+    if (toMisty) text = toMisty[1].trim();
+    else if (text.startsWith('/') && textArg == null && slash(i, text)) { box.value = ''; hideSlash(i); return; }
     if (p.running) { steer(i, text, 'steer'); return; }
     p.err = '';
     try {
@@ -367,7 +383,7 @@
       p.messages.push({ id: (p.messages.length ? p.messages[p.messages.length - 1].id : 0) + 0.5, role: 'user', text, created: Date.now() / 1000, pending: true });
       p.running = true; p.draft = { text: '', tools: [] };
       renderMsgs(i); renderComposerState(i);
-      const r = await post('/api/local-chat/sessions/' + encodeURIComponent(sid) + '/send', cloud ? { text, cloud: true } : { text });
+      const r = await post('/api/local-chat/sessions/' + encodeURIComponent(sid) + '/send', { text, ...(cloud ? { cloud: true } : {}), ...(toMisty || misty ? { misty: true } : {}) });
       p.turn = r.turn_id;
       p.messages = p.messages.filter((m) => !m.pending);
       await refreshMessages(i);
@@ -929,8 +945,8 @@ ${d.would_lose.commits.length ? `<p>Commits not on the base:</p><ul>${d.would_lo
       md0.quant && ['Quantization', md0.quant, 'metadata'],
       md0.experts && ['Experts', `${md0.experts_used || '?'} of ${md0.experts} active`, 'metadata'],
       md0.context_max && ['Context', `${md0.context_max.toLocaleString()} max` + (pl.n_ctx_per_slot ? ` · ${pl.n_ctx_per_slot.toLocaleString()} served per request` : ''), pl.n_ctx_per_slot ? 'planned' : 'metadata'],
-      ['Runs on', (RUNS_ON[row.runs_on] || row.runs_on) + (pl.vram_mib ? ` · needs ${gb(pl.vram_mib)} of ${gb(pl.free_mib)} free` : ''), row.plan ? 'planned' : 'unknown'],
-      ['Speed', spd.tokens_per_s ? fmtTps(spd.tokens_per_s) : 'not known', spd.source || 'unknown'],
+      ['Runs on', (RUNS_ON[row.runs_on] || row.runs_on) + (pl.vram_mib ? ` · needs ${gb(pl.vram_mib)} of ${gb(pl.free_mib)} free` : ''), row.plan ? 'planned' : row.group === 'misty' ? 'metadata' : 'unknown'],
+      row.group !== 'misty' && ['Speed', spd.tokens_per_s ? fmtTps(spd.tokens_per_s) : 'not known', spd.source || 'unknown'],
     ].filter(Boolean);
     return `<h4>${E(row.name)}</h4><div class="lc-kv">${facts.map(([k, v, src]) => `<div><span>${E(k)}</span><b>${E(v)}</b>${badge(src)}</div>`).join('')}</div>
 ${(row.strengths || []).length ? `<p class="lc-note">Good for</p><ul class="lc-good">${row.strengths.map((s) => `<li>${E(s.text)} ${badge(s.source)}</li>`).join('')}</ul>` : ''}
@@ -954,7 +970,7 @@ ${pct != null && pct > 85 ? '<p class="lc-warn">Near the model\'s context: older
 <button type="button" class="lc-mini" data-lc="compact" aria-label="Summarize the older turns now">Compact now</button>`;
     })() : '<p class="lc-note">A session starts with your first message.</p>';
     const agent = c ? `<div class="lc-kv"><div><span>Autonomy</span><b>${E(c.autonomy.level)} ${E(c.autonomy.label)}</b></div><div><span>Means</span><b>${E(c.autonomy.summary)}</b></div>
-<div><span>Tools</span><b>${c.tools === 'all' ? 'the agent\'s full set' : c.tools === 'none' ? 'none (chat)' : E(c.tools.length) + ' read-only'}</b></div>
+<div><span>Tools</span><b>${c.tools === 'all' ? 'the agent\'s full set' : c.tools === 'none' ? 'none (chat)' : c.tools === 'misty' ? 'Misty\'s own, reading only' : E(c.tools.length) + ' read-only'}</b></div>
 <div><span>Cloud</span><b>${E(c.cloud.assist)}${c.cloud.governor ? ' · governor ' + E(c.cloud.governor) : ''}</b></div></div>
 <p class="lc-note">Destructive commands always ask; pushing only happens through the push queue.</p>` : '';
     const fb = p.factory;
@@ -1171,12 +1187,12 @@ ${closed ? '' : inS.map((s) => sessionRows(s, open, 0)).join('') || '<p class="l
     const good = (r.strengths || []).slice(0, 3).map((s) => `${E(s.text)} ${badge(s.source)}`).join(' · ');
     return `<div class="lc-prow${r.id === current ? ' on' : ''}${r.kind !== 'chat' ? ' lc-dim' : ''}">
 <div class="lc-prow-main"><b>${E(r.name)}</b> <span class="lc-note">${E(bits.join(' · '))}</span>
-<div class="lc-prow-line">Runs on: ${runs} · ${speedTxt}</div>${good ? `<div class="lc-prow-line">Good for: ${good}</div>` : ''}
+<div class="lc-prow-line">Runs on: ${r.group === 'misty' ? E(RUNS_ON[r.runs_on] || r.runs_on) : `${runs} · ${speedTxt}`}</div>${good ? `<div class="lc-prow-line">Good for: ${good}</div>` : ''}
 ${(r.warnings || []).map((w) => `<div class="lc-warn">${E(w)}</div>`).join('')}
 ${(pl.unload || []).filter((u) => ((S.catalog && S.catalog.factory_models) || []).includes(u)).map((u) => `<div class="lc-warn">A Factory run is using ${E(shortModel(u))}: this model would unload it, so chat turns on it wait until the run ends.</div>`).join('')}</div>
 <div class="lc-prow-act">${r.kind === 'chat' && r.runs_on !== 'none' ? `<button type="button" class="btn primary" data-lcp="use" data-id="${E(r.id)}">${r.id === current ? 'In use' : 'Use'}</button>` : ''}
-${r.loaded ? `<button type="button" class="btn" data-lcp="unload" data-id="${E(r.id)}">Unload</button>` : (r.runs_on === 'gpu' || r.runs_on === 'cpu') && r.group !== 'other' ? `<button type="button" class="btn" data-lcp="load" data-id="${E(r.id)}">Load</button>` : ''}
-${r.group !== 'other' && r.runs_on !== 'none' && r.runs_on !== 'cloud' ? `<button type="button" class="btn" data-lcp="bench" data-id="${E(r.id)}" title="Measure its speed on this machine">Benchmark</button>` : ''}</div></div>`;
+${r.loaded && r.group !== 'misty' ? `<button type="button" class="btn" data-lcp="unload" data-id="${E(r.id)}">Unload</button>` : (r.runs_on === 'gpu' || r.runs_on === 'cpu') && r.group !== 'other' && r.group !== 'misty' ? `<button type="button" class="btn" data-lcp="load" data-id="${E(r.id)}">Load</button>` : ''}
+${r.group !== 'other' && r.group !== 'misty' && r.runs_on !== 'none' && r.runs_on !== 'cloud' ? `<button type="button" class="btn" data-lcp="bench" data-id="${E(r.id)}" title="Measure its speed on this machine">Benchmark</button>` : ''}</div></div>`;
   }
   function renderPicker() {
     const el = $('lc-picker');
@@ -1206,7 +1222,7 @@ ${c ? `<p class="lc-note lc-pad">Device: ${E(c.device)} · ${E(c.ram_free_gb)} G
   async function pickerAction(action, id) {
     const i = S.pickerFor;
     try {
-      if (action === 'use') { S.defaults.model = id; if (pane(i) && pane(i).sid) await setField(i, 'model', id); else renderTop(i); closePicker(); renderRight(i); return; }
+      if (action === 'use') { await useModel(i, id); closePicker(); return; }
       if (action === 'refresh') { S.catalog = null; renderPicker(); await loadCatalog(true); return; }
       if (action === 'close' || action === 'more') { closePicker(); return; }
       if (action === 'load' || action === 'unload') {
@@ -1337,7 +1353,7 @@ ${(st.running || []).length ? `<span>${st.running.length} answering</span>` : ''
       else if (a === 'approve') decide(i, t.dataset.id, t.dataset.v);
       else if (a === 'copy-code') { const code = t.closest('.lc-code').querySelector('code').textContent; copyOut(code); }
       else if (a === 'copy-msg') { const m = p.messages.find((x) => String(x.id) === t.dataset.id); if (m) copyOut(m.text); }
-      else if (a === 'retry') { const m = p.messages.find((x) => String(x.id) === t.dataset.id); if (m) send(i, m.text); }
+      else if (a === 'retry') { const m = p.messages.find((x) => String(x.id) === t.dataset.id); if (m) send(i, m.text, false, String(m.model || '').startsWith('misty/')); }
       else if (a === 'edit') { const m = p.messages.find((x) => String(x.id) === t.dataset.id); if (m) { const box = p.el.querySelector('.lc-input'); box.value = m.text; box.focus(); } }
       else if (a === 'cap') goCapability(i, t.dataset.where);
       else if (a === 'slash') { const box = p.el.querySelector('.lc-input'); box.value = t.dataset.v + ' '; box.focus(); showSlash(i); }

@@ -18,11 +18,25 @@ misty.status", and the tools below report that.
 | `abp misty ingest <path>` | add a file or folder on the ModelMistress machine to her index |
 | `abp misty setup [--install default\|prism,cactus,bonsai-4b,...]` | what can be installed (sizes first); `--install` starts the downloads, checked by size and SHA-256 |
 | `abp misty doctor` | checks what she relies on and says how to fix what fails (exit 1 if a check fails) |
+| Agentic Workspace (Local Chat) | a "Misty" group at the top of the model picker, and `/misty`; see below |
 | Agent tools | `misty_status`, `misty_ask`, `misty_search` (read, no approval) and `misty_ingest` (asks first) |
 | Dashboard API | `GET /api/modelmistress/misty/status`, `.../search?q=`, `.../setup`; `POST .../ask`, `.../ingest`, `.../setup`, `.../doctor` (the desktop token for the POSTs) |
 | Any OpenAI client through ABP's relay | the model `misty` (and `misty-fast`, `misty-main`, `misty-deep`) at `/api/modelmistress/v1` |
 
 `--json` works on every `abp misty` command.
+
+## In the Agentic Workspace
+
+- **Pick her** in the model picker: "Misty" lets her router choose the size, "Misty (fast)" and so on hold her to one of her
+  roles that has a model. She is never the default. Loading and benchmarking belong to model files, so her rows have neither.
+- **`/misty <question>`** asks her once and leaves the session's model as it is; `/misty` alone switches the session to her.
+- Her words stream in, her sources are listed under the answer, and Stop ends her run in the hub.
+- She and ABP's own agent each keep their own history. When the other one answered in between, the next turn starts with what
+  was said (the last 6,000 characters), so the conversation reads as one.
+- She reads and answers only, in every mode: a tool that needs an approval is refused, and if her own settings let her write,
+  run or fetch without asking, a turn here offers her only a few tools that read. She may read the session's workspace.
+- A Factory run does not use her as its model. While one works on the GPU, a role of hers that would load a model there is
+  refused, and "Misty" uses her fast role when that runs on the CPU.
 
 ## What `ask` does not do
 
@@ -37,8 +51,8 @@ belong to the owner.
 
 ## Not covered
 
-- ABP's Local Chat model picker does not list her: it builds its list from the hub's `model.list`, which has real models
-  only. Use the OpenAI model id `misty` directly, or the tools.
-- There is no `/misty` chat command: the agent tools reach her in every chat platform already.
-- Tested against a stand-in hub (`tests/test_misty.py`: the client, the tools, the routes, the CLI). The pieces that need
-  her models running have not been exercised from ABP.
+- `/misty` is a command of the Agentic Workspace only: on the chat platforms the agent tools reach her already.
+- She cannot be steered while she answers: a message sent meanwhile waits for her answer.
+- Deleting a Local Chat session does not delete her side of it: she keeps her conversations in the hub, where they are listed.
+- The tests use a stand-in hub (`tests/test_misty.py`, `tests/test_localchat_misty.py`). A turn in the Agentic Workspace (an
+  answer, a file read, a stop) was also tried once against a real hub with her fast role, on the CPU.

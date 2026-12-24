@@ -225,9 +225,10 @@ def register(app: FastAPI, read_auth: Callable, write_auth: Callable) -> None:
 
     @app.get("/api/local-chat/models", dependencies=read)
     async def local_chat_models(refresh: bool = Query(False)):
-        from bot.localchat import catalog
+        from bot.localchat import catalog, misty_turn
 
-        cloud = await asyncio.to_thread(catalog.cloud_rows)          # Grok models: picked explicitly, never a default
+        # Grok models and Misty: picked explicitly, never a default
+        cloud, hers = await asyncio.gather(asyncio.to_thread(catalog.cloud_rows), asyncio.to_thread(misty_turn.rows, refresh=refresh))
         try:
             doc = await asyncio.to_thread(catalog.get, refresh=refresh)
         except Exception as e:  # noqa: BLE001 - no hub is a normal state on the first screen: say why, not an HTTP error
@@ -235,8 +236,8 @@ def register(app: FastAPI, read_auth: Callable, write_auth: Callable) -> None:
                                        "error": f"ModelMistress did not answer: {e}"}, cloud)
         from bot.localchat import factory
 
-        return catalog.with_cloud({**doc, "default_model": catalog.default_model(doc), "factory_models": sorted(factory.busy_models())},
-                                  cloud)
+        return catalog.with_misty(catalog.with_cloud(
+            {**doc, "default_model": catalog.default_model(doc), "factory_models": sorted(factory.busy_models())}, cloud), hers)
 
     @app.post("/api/local-chat/models/benchmark", dependencies=write)
     async def local_chat_benchmark(payload: dict = Body(...)):
@@ -390,7 +391,8 @@ def register(app: FastAPI, read_auth: Callable, write_auth: Callable) -> None:
 
         _session_or_404(sid)
         try:
-            return await chat.send(sid, str(payload.get("text") or ""), _broadcast, cloud=bool(payload.get("cloud")))
+            return await chat.send(sid, str(payload.get("text") or ""), _broadcast, cloud=bool(payload.get("cloud")),
+                                   misty=bool(payload.get("misty")))
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e)) from e
         except LookupError as e:
@@ -649,7 +651,7 @@ def register(app: FastAPI, read_auth: Callable, write_auth: Callable) -> None:
     # ---- agent and Factory in chat (P4) ---------------------------------------------------------------------------------
     @app.get("/api/local-chat/sessions/{sid}/context", dependencies=read)
     async def local_chat_context(sid: str):
-        from bot.localchat import autonomy, catalog, chat, store
+        from bot.localchat import autonomy, catalog, chat, misty_turn, store
 
         s = _session_or_404(sid)
         msgs = store.messages(sid, include_reverted=False)
@@ -673,7 +675,7 @@ def register(app: FastAPI, read_auth: Callable, write_auth: Callable) -> None:
                           "limit_source": "planned (the hub serves this many tokens per request)" if per_slot else None},
                 "tokens": {"local": sum(m["tokens"] for m in msgs if m["role"] == "assistant" and m["model"] != chat.CLOUD),
                            "cloud": sum(m["tokens"] for m in msgs if m["role"] == "assistant" and m["model"] == chat.CLOUD)},
-                "tools": "none" if tools == frozenset() else ("all" if tools is None else sorted(tools)),
+                "tools": "misty" if misty_turn.is_misty(s["model"]) else "none" if tools == frozenset() else ("all" if tools is None else sorted(tools)),
                 "autonomy": {k: pol[k] for k in ("level", "label", "summary", "permission_mode")},
                 "cloud": {"assist": s["cloud_assist"], "governor": gstate}}
 
@@ -720,7 +722,7 @@ def register(app: FastAPI, read_auth: Callable, write_auth: Callable) -> None:
         s = _session_or_404(sid)
         if chat.is_running(sid):
             raise HTTPException(status_code=409, detail="wait for the running turn to finish")
-        summarize = (lambda t: chat.summarize_with(s["model"], sid, t)) if s["model"] else None
+        summarize = (lambda t: chat.summarize_with(s["model"], sid, t)) if chat.agent_model(s["model"]) else None
         return await housekeeping.compact(sid, summarize, reason="asked for")
 
     @app.post("/api/local-chat/sessions/{sid}/chapters", dependencies=write)

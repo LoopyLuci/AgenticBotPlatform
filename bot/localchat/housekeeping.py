@@ -123,7 +123,7 @@ def pending_summary(sid: str) -> str:
     if not comps:
         return ""
     last = comps[-1]
-    if any(m["role"] == "assistant" and m["id"] > last["id"] for m in store.messages(sid, after=last["id"])):
+    if any(m["role"] == "assistant" and not (m.get("meta") or {}).get("misty") for m in store.messages(sid, after=last["id"])):
         return ""
     c = last["meta"]["compaction"]
     return f"Summary of our conversation so far:\n{c['summary']}" + (f"\n\nThe most recent messages:\n\n{c['recent']}" if c.get("recent") else "")

@@ -157,6 +157,7 @@ DENYLIST: frozenset[str] = frozenset({
     "bot.dashboard.redblue_api",  # read-only red/blue summary routes; they register once, like the routes above
     "bot.redblue.live",  # the live WatchDog: a process-wide monitor, its queue and worker thread are process state
     "bot.localchat.chat",  # Local Chat turns: the running turns (asyncio tasks, for cancel) are process state
+    "bot.localchat.misty_turn",  # Local Chat turns by Misty: a running turn is following her run in the hub
     "bot.localchat.factory",  # Local Chat Factory runs: the running conductor runs (asyncio tasks, for stop) are process state
     "bot.localchat.imports",  # Hermes / OpenCode import: the running import (a thread, its job state and cancel flag) is process state
     "bot.dashboard.localchat_api",

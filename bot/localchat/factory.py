@@ -150,7 +150,7 @@ async def preview(sid: str, goal: str, *, model: str = "") -> dict:
     repo, base = _target(session)
     from bot.localchat import chat
 
-    planner_model = model or (chat.model_ref(session["model"]) if session["model"] else "")
+    planner_model = model or chat.agent_model(session["model"])
     cond = _conductor(repo, base, _NoWorker(), planner_model)
     plan = (await cond.plan(goal)).to_dict()
     turn = store.start_turn(sid)
@@ -204,7 +204,7 @@ async def start(sid: str, plan_id: str, broadcast: Broadcast, *, confirm: bool =
         raise NeedsConfirmation("; ".join(why))
     if first:
         _approve(repo, by)
-    model = chat.model_ref(session["model"]) if session["model"] else ""
+    model = chat.agent_model(session["model"])
     worker = make_worker(repo, model)                                  # refuses when the sandbox is unavailable
     plan = planner.Plan.from_dict(raw)
     cond = _conductor(repo, base, worker, model, links.factory_observer(sid, broadcast, repo=repo, base=base, model=session["model"]))
@@ -216,7 +216,7 @@ async def start(sid: str, plan_id: str, broadcast: Broadcast, *, confirm: bool =
     store.add_message(sid, "system", f"Factory run of plan {plan_id} started: {len(plan.tasks)} task(s), workers confined "
                       f"({_worker_kind(worker)}). Its workers appear as linked sessions.", meta={"factory_run": plan_id})
     await chat._status(broadcast, sid, "working", factory=plan_id)
-    _models[sid] = session["model"]
+    _models[sid] = session["model"] if model else ""
     _runs[sid] = asyncio.create_task(_run(sid, cond, plan, broadcast, integrate), name=f"localchat-factory-{sid}")
     return {"started": plan_id, "tasks": len(plan.tasks), "repo": repo, "base": base}
 
