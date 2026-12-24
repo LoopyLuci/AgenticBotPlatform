@@ -85,6 +85,8 @@ def test_sdcpp_render_runs_the_process_and_reports_progress(vs, tmp_path, monkey
     seen = {}
 
     class Proc:
+        pid = 2 ** 31 - 5                # nobody's
+
         def __init__(self, cmd, **kw):
             seen.update(cmd=cmd, env=kw["env"])
             Path(cmd[cmd.index("-o") + 1]).write_bytes(b"webm")

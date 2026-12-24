@@ -882,3 +882,24 @@ def test_an_exited_record_is_not_reported_for_a_pid_that_is_now_another_process(
     row = reg.record(pid=me, argv=["python", "this"], owner="t", write=False)       # the real create time
     reg.finish(me)
     assert reg.record_for(me) is row, "the same process's own exited record is still history worth keeping"
+
+
+def test_a_state_file_that_cannot_be_read_is_not_rewritten_without_the_other_runs(tmp_path, monkeypatch):
+    path = tmp_path / "live.json"
+    monkeypatch.delenv("ABP_SANDBOX_NS_FILE", raising=False)
+    other = {"runs": {"other-run": {"processes": [{"pid": 1}]}}}
+    path.write_text(json.dumps(other), encoding="utf-8")
+    reg = registry_mod.Registry(path, run_id="mine")
+    monkeypatch.setattr(registry_mod.time, "sleep", lambda s: None)
+    real = Path.read_text
+
+    def locked(self, *a, **k):
+        if self == path:
+            raise PermissionError("in use")
+        return real(self, *a, **k)
+    monkeypatch.setattr(Path, "read_text", locked)
+    assert reg.write_state() is False
+    reg.clear_state()
+    monkeypatch.setattr(Path, "read_text", real)
+    assert json.loads(path.read_text(encoding="utf-8")) == other
+    assert reg.write_state() is True and set(json.loads(path.read_text(encoding="utf-8"))["runs"]) == {"other-run", "mine"}

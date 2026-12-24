@@ -405,8 +405,8 @@ def _run(j: dict, wf: dict, backend: backends.Backend, work: Path) -> None:
             message=f"rendering on {backend.name}")
     last = [0.0]
 
-    def progress(frac: float, msg: str) -> None:
-        if time.monotonic() - last[0] >= 1.0 or frac >= 1.0:
+    def progress(frac: float, msg: str, now: bool = False) -> None:
+        if now or time.monotonic() - last[0] >= 1.0 or frac >= 1.0:
             last[0] = time.monotonic()
             _update(jid, progress=round(max(0.0, min(1.0, frac)), 4), message=msg[:300])
 

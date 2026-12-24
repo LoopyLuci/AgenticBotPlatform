@@ -101,6 +101,7 @@ class HermesGatewayBackend(Backend):
         self._token = secrets.token_urlsafe(24)
         self._proc: Optional[asyncio.subprocess.Process] = None
         self._cell: Optional[Any] = None             # the sandbox_ns cell `hermes serve` lives in
+        self._drain_task: Optional[asyncio.Task] = None  # reads its output for as long as it runs
         self._ws: Optional[Any] = None
         self._reader_task: Optional[asyncio.Task] = None
         self._pending: dict[int, asyncio.Future] = {}
@@ -332,6 +333,7 @@ class HermesGatewayBackend(Backend):
     async def _spawn_if_needed(self) -> None:
         if self._proc is not None and self._proc.returncode is None:
             return
+        await self._stop_process("it ended by itself")             # what is left of an earlier one
         env = os.environ.copy()
         env["HERMES_DASHBOARD_SESSION_TOKEN"] = self._token
         if self.hermes_home:
@@ -365,8 +367,34 @@ class HermesGatewayBackend(Backend):
                         raise BackendError("hermes serve exited before becoming ready")
                     if _READY_MARKER in line:
                         break
-        except TimeoutError as exc:
-            raise BackendError(f"hermes serve did not become ready within {self.spawn_timeout_s}s") from exc
+        except BaseException as exc:            # it is a daemon: one that is not going to be used is stopped, never left running
+            await asyncio.shield(self._stop_process("it did not become ready"))
+            if isinstance(exc, TimeoutError):
+                raise BackendError(f"hermes serve did not become ready within {self.spawn_timeout_s}s") from exc
+            raise
+        self._drain_task = asyncio.create_task(self._drain(self._proc.stdout))
+
+    @staticmethod
+    async def _drain(stdout: asyncio.StreamReader) -> None:
+        """Read what it prints for as long as it runs: with nobody reading, the pipe fills and its next print blocks it for good."""
+        while await stdout.read(65536):
+            pass
+
+    async def _stop_process(self, why: str) -> None:
+        proc, cell, drain = self._proc, self._cell, self._drain_task
+        self._proc = self._cell = self._drain_task = None
+        if proc is not None and proc.returncode is None:
+            proc.terminate()
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=10)
+            except asyncio.TimeoutError:
+                proc.kill()
+        if cell is not None:
+            # A daemon cell's close only lets go of the job handle - the process above was stopped
+            # on purpose, and this releases what the cell was holding so nothing is left registered.
+            cell.kill(f"stopping hermes serve :{self.port}: {why}")
+        if drain is not None:
+            drain.cancel()
 
     async def _connect(self) -> None:
         import websockets
@@ -455,18 +483,7 @@ class HermesGatewayBackend(Backend):
         spawned — called from bot/main.py's shutdown path. Never touches
         any other Hermes process."""
         await self._teardown_connection()
-        if self._proc is not None and self._proc.returncode is None:
-            self._proc.terminate()
-            try:
-                await asyncio.wait_for(self._proc.wait(), timeout=10)
-            except asyncio.TimeoutError:
-                self._proc.kill()
-        self._proc = None
-        if self._cell is not None:
-            # A daemon cell's close only lets go of the job handle - the process above was stopped
-            # on purpose, and this releases what the cell was holding so nothing is left registered.
-            self._cell.kill(f"shutting down hermes serve :{self.port}")
-            self._cell = None
+        await self._stop_process("shutting down")
 
     def __repr__(self) -> str:
         home = f", hermes_home={self.hermes_home!r}" if self.hermes_home else ""

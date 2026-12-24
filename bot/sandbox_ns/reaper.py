@@ -94,7 +94,7 @@ def _prune(path, runs: list) -> None:
         return
     target = path or registry_mod.registry.path
     try:
-        state = registry_mod._read_state(target)
+        state = registry_mod._load_state(target)
         remaining = {run: entry for run, entry in (state.get("runs") or {}).items() if run not in set(runs)}
         state["runs"] = remaining
         target.parent.mkdir(parents=True, exist_ok=True)

@@ -31,6 +31,9 @@ class Cancelled(RenderError):
     pass
 
 
+GUARD_EVERY_S = 5.0         # how often a running render looks whether the hardware guard says pause
+
+
 @dataclass
 class RenderContext:
     job_id: str
@@ -38,7 +41,7 @@ class RenderContext:
     params: dict
     workdir: Path
     timeout_s: float = 3600.0
-    progress: Callable[[float, str], None] = lambda f, m: None
+    progress: Callable[..., None] = lambda f, m, now=False: None      # (fraction, message, now=True: never skipped as too soon)
     cancelled: Callable[[], bool] = lambda: False
     log: list = field(default_factory=list)
 
@@ -163,15 +166,35 @@ class SdCppBackend(Backend):
                                 cwd=str(ctx.workdir), env=self.env(),
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         stop = threading.Event()
+        start = time.monotonic()
+        held = {"s": 0.0, "since": None}            # time the hardware guard kept it paused does not count against its limit
+        done = [0.01]
+
+        def spent() -> float:
+            now, since = time.monotonic(), held["since"]
+            return now - start - held["s"] - (now - since if since is not None else 0.0)
 
         def watch() -> None:            # cancel and timeout, while the reader blocks on output
-            start = time.monotonic()
             while not stop.wait(1.0):
-                if ctx.cancelled() or time.monotonic() - start > ctx.timeout_s:
+                if ctx.cancelled() or spent() > ctx.timeout_s:
+                    timed_out.append(not ctx.cancelled())
                     proc.kill()
                     return
-        threading.Thread(target=watch, daemon=True).start()
-        start = time.monotonic()
+
+        def paused(on: bool, reasons: list) -> None:
+            since = held["since"]
+            if on:
+                held["since"] = time.monotonic()
+            elif since is not None:
+                held["since"], held["s"] = None, held["s"] + time.monotonic() - since
+            ctx.progress(done[0], "paused by the hardware guard: " + "; ".join(reasons) if on else "going on after a pause", True)
+
+        def guard() -> None:
+            from bot.hwguard.watch import follow
+            follow("render", proc.pid, every_s=GUARD_EVERY_S, stop=stop, on_change=paused)
+        timed_out: list[bool] = []
+        for job in (watch, guard):
+            threading.Thread(target=job, daemon=True).start()
         try:
             assert proc.stdout is not None
             for line in proc.stdout:
@@ -181,13 +204,14 @@ class SdCppBackend(Backend):
                     del ctx.log[:-200]
                 got = parse_progress(line)
                 if got:
-                    ctx.progress(0.02 + 0.93 * got[0] / got[1], f"step {got[0]}/{got[1]}")
+                    done[0] = 0.02 + 0.93 * got[0] / got[1]
+                    ctx.progress(done[0], f"step {got[0]}/{got[1]}")
             rc = proc.wait()
         finally:
             stop.set()
         if ctx.cancelled():
             raise Cancelled("cancelled")
-        if time.monotonic() - start > ctx.timeout_s:
+        if any(timed_out):
             raise RenderError(f"timed out after {int(ctx.timeout_s)} s")
         if rc != 0 or not out.is_file():
             tail = " | ".join(ctx.log[-5:])

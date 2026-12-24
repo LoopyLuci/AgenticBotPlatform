@@ -258,7 +258,7 @@ DENYLIST: frozenset[str] = frozenset({
     # Hardware guard: monitor.py holds the sampling thread and its history; the routes register once; governor.py and
     # slot.py are reached as module attributes but hold nothing live (state is in the shared folder).
     "bot.hwguard.monitor", "bot.hwguard.governor", "bot.hwguard.slot", "bot.hwguard.sensors", "bot.hwguard.whea",
-    "bot.hwguard.__main__", "bot.dashboard.hwguard_api",
+    "bot.hwguard.__main__", "bot.hwguard.watch", "bot.dashboard.hwguard_api",
     # Sentinel: netguard.py holds the running DNS filter (a socket and its threads); the routes register once.
     "bot.netguard", "bot.dashboard.netguard_api",
     "bot.nodes", "bot.canvas", "bot.voice", "bot.platforms._relay",

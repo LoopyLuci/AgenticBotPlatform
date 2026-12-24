@@ -81,6 +81,25 @@ def find() -> Optional[Hub]:
                str(d.get("grpc") or ""))
 
 
+def silent_pid() -> Optional[int]:
+    """The pid of a daemon that is running but does not answer (busy, starting or stuck); None when there is no such process.
+    find() alone cannot tell that from "not running"."""
+    import psutil
+
+    if _cfg().get("url") and _cfg().get("token"):
+        return None
+    try:
+        path = data_dir() / "control.json"
+        pid = int(json.loads(path.read_text(encoding="utf-8")).get("pid") or 0)
+        proc = psutil.Process(pid) if pid > 0 else None
+        # its own process, not one that was given the pid of a daemon that died
+        if proc is None or not proc.name().lower().startswith("transferd") or proc.create_time() > path.stat().st_mtime + 5:
+            return None
+        return pid
+    except (OSError, ValueError, AttributeError, psutil.Error):
+        return None
+
+
 _found: dict[str, Any] = {"at": 0.0, "hub": None, "busy": False}
 
 

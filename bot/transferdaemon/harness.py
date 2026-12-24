@@ -251,7 +251,7 @@ def ensure_running(wait_s: float = 30.0) -> dict:
 def start_daemon(wait_s: float = 90.0) -> dict:
     """Start the daemon (no console window) if it is not running. Its identity unlocks itself (the protected phrase
     cache), so contacts and relays come back without anyone typing the phrase."""
-    found = client.find()
+    found = _found(min(wait_s, 15.0))                # never a second one beside a daemon that is busy
     if found:
         return {"running": True, "url": found.url, "pid": found.pid, "already": True}
     exe = binary("transferd")
@@ -279,16 +279,31 @@ def start_daemon(wait_s: float = 90.0) -> dict:
     raise DaemonError(f"the daemon did not start within {wait_s:.0f}s (see {client.data_dir() / 'transferd.log'})", code="timeout")
 
 
-def stop_daemon() -> dict:
-    hub = client.find()
-    if hub is None:
+def _found(wait_s: float) -> Optional[client.Hub]:
+    """The daemon, waiting up to wait_s for one that is running but does not answer yet. Raises when it still does not."""
+    deadline = time.monotonic() + wait_s
+    while True:
+        hub = client.find()
+        if hub is not None:
+            return hub
+        pid = client.silent_pid()
+        if pid is None:
+            return None
+        if time.monotonic() >= deadline:
+            raise DaemonError(f"TransferDaemon is running (process {pid}) but does not answer; try again in a moment", code="busy")
+        time.sleep(0.25)
+
+
+def stop_daemon(wait_s: float = 15.0) -> dict:
+    if _found(wait_s) is None:
         return {"running": False}
     client.call("daemon.stop", {}, timeout=20)
-    for _ in range(60):
-        if client.find() is None:
-            return {"running": False}
+    deadline = time.monotonic() + wait_s
+    while client.find() is not None or client.silent_pid() is not None:       # a daemon that is closing down stops answering first
+        if time.monotonic() >= deadline:
+            return {"running": True}
         time.sleep(0.25)
-    return {"running": client.find() is not None}
+    return {"running": False}
 
 
 def open_window(wait_s: float = 60.0) -> dict:

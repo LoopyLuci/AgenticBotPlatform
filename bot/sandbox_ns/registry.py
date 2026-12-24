@@ -424,7 +424,7 @@ class Registry:
         able to break a spawn, so a failure here is reported as False, not raised."""
         try:
             with self._file_lock:
-                merged = _read_state(self.path)
+                merged = _load_state(self.path)      # raises when it cannot be read: writing then would drop the other runs
                 runs = merged.get("runs") if isinstance(merged.get("runs"), dict) else {}
                 mine = self.state()
                 runs[self.run_id] = mine["runs"][self.run_id]
@@ -456,7 +456,7 @@ class Registry:
         """This run's entries are removed from the file (used at exit)."""
         try:
             with self._file_lock:
-                merged = _read_state(self.path)
+                merged = _load_state(self.path)
                 runs = merged.get("runs") if isinstance(merged.get("runs"), dict) else {}
                 runs.pop(self.run_id, None)
                 self._replace_file({"updated": round(time.time(), 3), "runs": runs})
@@ -608,17 +608,29 @@ def _parent_map() -> dict:
     return out
 
 
-def _read_state(path: Path) -> dict:
+def _load_state(path: Path) -> dict:
+    """The state file; empty when there is none or it is not JSON. Raises OSError when it is there but cannot be read, so that
+    nobody who is about to rewrite it takes that for "no other run is recorded"."""
     for attempt in range(5):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except PermissionError:                      # Windows: someone is replacing or scanning the file right now
+            if attempt == 4:
+                raise
             time.sleep(0.02 * (attempt + 1))
             continue
-        except (OSError, ValueError):
+        except (FileNotFoundError, ValueError):
             break
         return data if isinstance(data, dict) else {"runs": {}}
     return {"runs": {}}
+
+
+def _read_state(path: Path) -> dict:
+    """_load_state for someone who only looks."""
+    try:
+        return _load_state(path)
+    except OSError:
+        return {"runs": {}}
 
 
 def mask_argv(argv: Iterable) -> list:

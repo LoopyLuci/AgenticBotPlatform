@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from pathlib import Path
 
 import httpx
@@ -190,3 +191,33 @@ def test_live_daemon_through_the_module(tmp_path, monkeypatch):
     finally:
         harness.stop_daemon()
     assert client.find() is None
+
+
+# ---- a daemon that is running but does not answer ------------------------------------------------------------------------------------
+@pytest.fixture
+def silent(tmp_path, monkeypatch):
+    """A live process called transferd..., recorded in control.json, whose control port nobody answers."""
+    import psutil
+
+    monkeypatch.setenv("TRANSFERD_DATA_DIR", str(tmp_path))
+    data = client.data_dir()
+    data.mkdir(parents=True, exist_ok=True)
+    (data / "control.json").write_text(json.dumps({"url": "http://127.0.0.1:9", "token": "unused", "pid": os.getpid()}))
+    monkeypatch.setattr(client, "find", lambda: None)
+    name = {"value": "transferd.exe"}
+    monkeypatch.setattr(psutil.Process, "name", lambda self: name["value"])
+    return name
+
+
+def test_a_busy_daemon_is_not_called_stopped_and_gets_no_second_one_beside_it(silent, monkeypatch):
+    monkeypatch.setattr(harness.spawn, "spawn", lambda *a, **k: pytest.fail("a second daemon was started"))
+    assert client.silent_pid() == os.getpid()
+    for act in (lambda: harness.stop_daemon(wait_s=0.3), lambda: harness.start_daemon(wait_s=0.3)):
+        with pytest.raises(DaemonError) as e:
+            act()
+        assert e.value.code == "busy" and "does not answer" in str(e.value)
+
+
+def test_a_pid_that_now_belongs_to_something_else_is_no_daemon(silent):
+    silent["value"] = "python.exe"
+    assert client.silent_pid() is None and harness.stop_daemon(wait_s=0.3) == {"running": False}
