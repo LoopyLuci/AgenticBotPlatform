@@ -56,6 +56,14 @@ def preview(tool: str, tool_input: dict) -> dict:
         return {"summary": "Apply a patch to " + (", ".join(files[:5]) or "files"), "kind": "diff", "body": _clip(patch)}
     if tool in ("run_shell",):
         return {"summary": "Run a command", "kind": "command", "body": _clip(str(inp.get("command") or ""), 1500)}
+    if tool == "terminal_open":
+        return {"summary": "Open a terminal and run a program in it", "kind": "command", "body": _clip(str(inp.get("command") or ""), 1500)}
+    if tool == "terminal_send":
+        keys = inp.get("keys") or []
+        keys = [keys] if isinstance(keys, str) else keys
+        pressed = " ".join(f"[{k}]" for k in keys) if isinstance(keys, list) else str(keys)
+        return {"summary": f"Type into terminal {inp.get('id', '')}", "kind": "command",
+                "body": _clip("\n".join(p for p in (str(inp.get("text") or ""), pressed) if p), 1500)}
     if tool == "browser_act":
         return {"summary": f"Browser: {inp.get('action')} on element {inp.get('ref', '')}".strip(), "kind": "json",
                 "body": json.dumps({k: v for k, v in inp.items() if k != "text"} | ({"text": "(typed text)"} if inp.get("text") else {}), indent=1)}

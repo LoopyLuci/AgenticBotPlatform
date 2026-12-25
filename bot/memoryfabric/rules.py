@@ -23,8 +23,8 @@ from bot import db
 PRIORITIES = ("critical", "high", "normal")
 MAX_GOALS = 12
 # What people call a tool -> ABP's tool names (the first that exists is used).
-ALIASES = {"email": ["send_email", "gmail_send", "email_send"], "mail": ["send_email"], "shell": ["run_shell"],
-           "terminal": ["run_shell"], "command": ["run_shell"], "file": ["write_file", "edit_file"], "files": ["write_file", "edit_file"],
+ALIASES = {"email": ["send_email", "gmail_send", "email_send"], "mail": ["send_email"], "shell": ["run_shell", "terminal_open", "terminal_send"],
+           "terminal": ["run_shell", "terminal_open", "terminal_send"], "command": ["run_shell", "terminal_open", "terminal_send"], "file": ["write_file", "edit_file"], "files": ["write_file", "edit_file"],
            "git": ["run_shell", "git_diff"], "push": ["run_shell"], "commit": ["run_shell"], "browser": ["browser_navigate"],
            "web": ["web_fetch", "web_search"], "internet": ["web_fetch", "web_search"], "schedule": ["schedule_command"],
            "memory": ["save_memory"], "message": ["delegate_to_instance"], "bot": ["delegate_to_instance"],

@@ -297,6 +297,24 @@ the whole tree and drops the shell (the next call says it started fresh). If a c
 working folder, the next call is refused once and the shell is put back. Idle shells close, and all
 close at shutdown. Default behaviour (a fresh shell per call) is unchanged.
 
+### Interactive terminals: `terminal_open`, `terminal_send`, `terminal_read`, `terminal_close`
+
+Off by default (`native_agent.terminal.enabled`, a switch on the Agents page; `idle_minutes`, default 30). They hold a
+program that expects a person at a keyboard open in a real terminal (ConPTY on Windows, a pty elsewhere) and give the agent
+its screen as text, so it can answer an installer, use a debugger or a REPL, or drive a full-screen program.
+
+* Opening a terminal and typing into it ask for approval like `run_shell`. Reading and closing do not.
+* The program starts in the same kill-on-close cell, with the same limits and scrubbed environment, as a `run_shell`
+  command. On Windows it starts only after it has been put in its job object. `docker`, `ssh`, `wsl` and
+  `network: none` / `allowlist` refuse a terminal; nothing is weakened to allow one.
+* A rule about `run_shell` also covers these tools. Deny and ask rules are matched against each line being typed,
+  including one typed in pieces. "Allow `git status*`" covers opening a terminal with that command, but not typing the text into a
+  program; only "allow every command" covers typing, and only while the line is fully known. After arrow keys, Tab or a
+  history key it is not, so a person is asked.
+* A deny rule is a guard against mistakes, not a wall: a program can be told to do something in words no rule names. The
+  approval and the sandbox are what hold. A hook whose matcher is `run_shell` does not see these tools; add
+  `terminal_open` and `terminal_send` to it.
+
 
 ## Hooks
 

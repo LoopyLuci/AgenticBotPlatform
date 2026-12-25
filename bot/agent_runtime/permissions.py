@@ -108,8 +108,10 @@ def _parse(raw: Any) -> tuple[list[Rule], list[str]]:
 def subjects(tool: str, tool_input: dict, workspace: Optional[Path] = None) -> list[str]:
     """What the call touches, as strings a pattern can be matched against."""
     inp = tool_input if isinstance(tool_input, dict) else {}
-    if tool == "run_shell":
+    if tool in ("run_shell", "terminal_open"):
         return [str(inp.get("command", ""))]
+    if tool == "terminal_send":
+        return [_typed(inp)[0]]
     if tool == "apply_patch":
         return [_rel(p, workspace) for p in _patch_paths(str(inp.get("patch", "")))]
     if tool in ("edit_file", "multi_edit", "notebook_edit", "write_file", "read_file", "list_dir", "grep", "glob"):
@@ -119,6 +121,17 @@ def subjects(tool: str, tool_input: dict, workspace: Optional[Path] = None) -> l
     if tool == "web_search":
         return [str(inp.get("query", ""))]
     return []
+
+
+# An agent's terminal (agent_terminal.py) runs commands too: a rule about run_shell also covers it.
+TERMINAL_TOOLS = ("terminal_open", "terminal_send")
+
+
+def _typed(inp: dict) -> tuple[str, bool]:
+    """The line a terminal_send call leaves, with what was typed before it, and whether that is really all of it."""
+    from bot.agent_runtime import agent_terminal
+
+    return agent_terminal.typed(str(inp.get("id") or ""), inp)
 
 
 def _patch_paths(patch: str) -> list[str]:
@@ -168,7 +181,9 @@ def _segments(command: str) -> list[str]:
 
 
 def _match_subject(tool: str, pattern: str, subject: str, *, strict: bool) -> bool:
-    if tool == "run_shell":
+    if tool == "terminal_send" and strict:      # typed text, often with more than one line
+        subject = subject.strip()
+    if tool == "run_shell" or tool in TERMINAL_TOOLS:
         if strict:      # allow / ask: the whole command, and only a plain command
             return not _OPERATORS.search(subject) and fnmatch.fnmatchcase(subject.strip(), pattern)
         return any(fnmatch.fnmatchcase(seg, pattern) for seg in [subject.strip(), *_segments(subject)])
@@ -182,7 +197,7 @@ def _match_subject(tool: str, pattern: str, subject: str, *, strict: bool) -> bo
 
 
 def _tool_matches(rule: Rule, tool: str) -> bool:
-    if rule.tool == "*" or rule.tool == tool:
+    if rule.tool == "*" or rule.tool == tool or (rule.tool == "run_shell" and tool in TERMINAL_TOOLS):
         return True
     if rule.tool.startswith("class:"):
         return toolspec.spec_for(tool).permission == rule.tool[6:]
@@ -196,10 +211,21 @@ def rule_applies(rule: Rule, tool: str, subj: list[str]) -> bool:
         return True
     if not subj:
         return False
-    strict = rule.decision != "deny"
+    # What is typed into a terminal comes in pieces: an ask rule looks at every line of it, like a deny rule.
+    strict = rule.decision == "allow" or (rule.decision == "ask" and tool != "terminal_send")
     hits = [_match_subject(tool, rule.match, s, strict=strict) for s in subj]
     # deny/ask: touching one matching thing is enough. allow: every thing touched must match.
     return any(hits) if rule.decision in ("deny", "ask") else all(hits)
+
+
+def _allow_covers(rule: Rule, tool: str, tool_input: dict) -> bool:
+    """What a program does with typed text is not what the same text does in a shell, so "allow run_shell: git status*" says
+    nothing about typing it. Only "allow every command" carries over, and only for a line that is known in full."""
+    if tool != "terminal_send" or rule.tool == "terminal_send" and not rule.match:
+        return True
+    if rule.tool == "run_shell" and rule.match not in ("", "*"):
+        return False
+    return _typed(tool_input if isinstance(tool_input, dict) else {})[1]
 
 
 # ---- the decision -------------------------------------------------------------------
@@ -227,7 +253,7 @@ def decide(tool: str, tool_input: dict, *, rules: list[Rule], mode: str = "defau
     allowed, source = False, ""
     if not is_admin:
         for rule in rules:
-            if rule.decision == "allow" and rule_applies(rule, tool, subj):
+            if rule.decision == "allow" and rule_applies(rule, tool, subj) and _allow_covers(rule, tool, tool_input):
                 allowed, source = True, "rule"
                 break
         if not allowed and mode == "accept_edits" and tool in EDIT_TOOLS:

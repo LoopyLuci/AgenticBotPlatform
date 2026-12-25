@@ -711,6 +711,25 @@ async def start_persistent(argv: list[str], cwd: Path) -> asyncio.subprocess.Pro
     return await _spawn(argv, cwd, build_env(cfg=cfg), name="persistent shell", cell=cell, pipes=pipes)
 
 
+def terminal_refusal() -> Optional[str]:
+    """None if an interactive terminal (agent_terminal.py) can run under the configured sandbox, else a one-line reason."""
+    which = backend()
+    if which not in ("local", "windows_job"):
+        return f"the {which} sandbox can't hold an interactive program"
+    if network() != "allow":
+        return "network: none / allowlist runs every command in its own confined process, which has no terminal"
+    return None
+
+
+def terminal_cell(command: str) -> ns_cell.Cell:
+    """The cell an agent's terminal runs in, with run_shell's own limits. Fails closed like start_persistent()."""
+    reason = terminal_refusal()
+    if reason:
+        raise ToolError(f"{reason}; the terminal was not opened")
+    cfg = _config()
+    return _cell(command) if backend() == "local" else _job_cell(command, cfg)
+
+
 def _ssh_kill_argv(start_argv: list[str], pidfile: str) -> list[str]:
     # start_argv is [ssh, ...opts..., target, remote_cmd] - reuse everything up to (not
     # including) the remote command, then swap in a best-effort remote kill.

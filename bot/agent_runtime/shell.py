@@ -254,7 +254,10 @@ async def _shell_kill(inp: dict, *, workspace=None, instance_id=None, device_tie
 
 async def kill_session_jobs(session: Optional[str] = None) -> int:
     """Stop every background job of a session (or the current one). Returns how many were running."""
+    from bot.agent_runtime import agent_terminal
+
     persistent_shell.close_session(session)
+    await asyncio.to_thread(agent_terminal.close_session, session or toolspec.current_session())
     jobs = _jobs.get(session or toolspec.current_session(), {})
     n = 0
     for job in jobs.values():

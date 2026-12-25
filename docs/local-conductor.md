@@ -267,6 +267,5 @@ refuses anything that is not a local provider).
 
 ## Still to do
 
-agent turns in
-separate processes (so they can truly run in parallel and be killed by PID); measuring plan quality and review false
+measuring plan quality and review false
 positives over more live runs.
