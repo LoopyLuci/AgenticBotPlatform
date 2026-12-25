@@ -183,7 +183,40 @@ def test_an_open_area_page_whose_unit_is_unloaded_says_so(real_app, browser, whi
     _wait_shown(page, "hosting", True)
     page.wait_for_function("document.querySelector('[data-module-unloaded-note]') === null", timeout=3_000)
     page.wait_for_function(filled, timeout=20_000)      # and it is filled in again, not left as it was
+    page.wait_for_function(ON_SCREEN, timeout=5_000)    # where its reader left it, though the pages above it grew
     assert not errors, errors
+
+
+ON_SCREEN = "(() => { const r = document.getElementById('hosting').getBoundingClientRect(); " \
+            "return r.height > 0 && r.bottom > 0 && r.top < innerHeight; })()"
+
+
+def test_a_reader_who_moved_on_is_not_pulled_back_to_a_reloaded_page(real_app, browser):
+    app = real_app("all")
+    page = _open(browser, app, "dashboard", [])
+    _wait_socket(page)
+    page.locator(NAV.format("hosting")).click()
+    page.wait_for_function("ABP.isShown('hosting')", timeout=20_000)
+    assert app.unload("hosting").json()["ok"]
+    page.wait_for_function("document.querySelector('[data-module-unloaded-note]') !== null", timeout=5_000)
+    page.mouse.move(700, 400)
+    page.mouse.wheel(0, -200_000)
+    page.wait_for_function("document.querySelector('main').scrollTop === 0", timeout=5_000)
+    assert app.load("hosting").json()["ok"]
+    _wait_shown(page, "hosting", True, timeout=20_000)      # how fast it comes back is measured in the tests above
+    page.wait_for_timeout(1_000)
+    assert page.evaluate("document.querySelector('main').scrollTop") < 50
+
+
+def test_a_page_whose_unit_was_gone_for_less_than_a_frame_loads_afresh(real_app, browser):
+    app = real_app("all")
+    page = _open(browser, app, "dashboard", [])
+    page.locator(NAV.format("hosting")).click()
+    page.wait_for_function("ABP.isShown('hosting')", timeout=20_000)
+    page.wait_for_function("document.querySelector('#hsp-root .hsp-tabs') !== null", timeout=20_000)
+    page.evaluate("""() => { document.getElementById('hsp-root').textContent = 'stale';
+        document.getElementById('hosting').dispatchEvent(new CustomEvent('abp:unit-back')); }""")
+    page.wait_for_function("document.querySelector('#hsp-root .hsp-tabs') !== null", timeout=20_000)
 
 
 @pytest.mark.parametrize("which", list(PAGES))

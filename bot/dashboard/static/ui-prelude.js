@@ -43,6 +43,7 @@
   var ABP = window.ABP = window.ABP || {};
   var current = null;
   var TOUCHED = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+  var HOLD_MS = 30000;
   ABP.goTo = function (target, holdMs) {
     if (!target) return;
     var scroller = document.querySelector('main');
@@ -55,18 +56,22 @@
     var bar = scroller.querySelector('.topbar');      // two rows high on a phone
     function margin() { return Math.max(parseFloat(getComputedStyle(target).scrollMarginTop) || 70, bar ? bar.offsetHeight - 14 : 0); }
     function off() { return target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - margin(); }
-    function align() { if (Math.abs(off()) > 1) scroller.scrollTo({ top: scroller.scrollTop + off(), behavior: 'instant' }); }
+    // (a target whose module was just unloaded has no place to go to)
+    function align() { if (target.getClientRects().length && Math.abs(off()) > 1) scroller.scrollTo({ top: scroller.scrollTop + off(), behavior: 'instant' }); }
     // Far jumps are instant: gliding past forty panels would load every one of them on the way.
     var near = Math.abs(off()) < scroller.clientHeight * 1.5 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (near) scroller.scrollTo({ top: scroller.scrollTop + off(), behavior: 'smooth' }); else align();
     var watch = 'ResizeObserver' in window ? new ResizeObserver(align) : null;
     var started = setTimeout(function () { align(); if (watch) sections.forEach(function (s) { watch.observe(s); }); }, near ? 600 : 0);
-    var timer = setTimeout(end, holdMs || 4000);
+    // Then the off-screen sections go back to placeholders, but the place is still kept: on a busy machine the panels
+    // above the target get their answers later than that, and would push it out of sight as they grow.
+    var timer = setTimeout(function () { release(); timer = setTimeout(end, HOLD_MS); }, holdMs || 4000);
+    function release() { sections.forEach(function (s) { s.style.contentVisibility = ''; }); }
     function end() {
       clearTimeout(started); clearTimeout(timer);
       if (watch) watch.disconnect();
       TOUCHED.forEach(function (e) { removeEventListener(e, end, true); });
-      sections.forEach(function (s) { s.style.contentVisibility = ''; });
+      release();
       if (current === end) current = null;
     }
     current = end;
@@ -116,6 +121,9 @@
       clearInterval(timer); timer = null;
       if (opts.stop) opts.stop();
     }
+    // Its module was unloaded and is back: load afresh. Not left to the observer below, which reports late and never
+    // sees a module that was gone for less than a frame.
+    sec.addEventListener('abp:unit-back', function () { at = 0; typed = false; if (on) run(); });
     if (!('IntersectionObserver' in window)) { enter(); return; }
     // A section that only flies past during a jump is not loaded.
     new IntersectionObserver(function (es) {

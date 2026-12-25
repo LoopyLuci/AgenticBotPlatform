@@ -116,13 +116,21 @@ def stop(name: str, timeout: float = 8.0, home: Optional[Path] = None) -> bool:
         return False
     try:
         p = psutil.Process(s["pid"])
-        for c in p.children(recursive=True):
-            c.terminate()
-        p.terminate()
-        try:
-            p.wait(timeout)
-        except psutil.TimeoutExpired:
-            p.kill()
+        # All of them are waited for, not just the first: a venv's python.exe is only a launcher, and its child is the
+        # one that holds the port. Returning before it is gone made a start right after a stop find the port taken.
+        tree = [*p.children(recursive=True), p]
+        for one in tree:
+            try:
+                one.terminate()
+            except psutil.NoSuchProcess:
+                pass
+        _, left = psutil.wait_procs(tree, timeout=timeout)
+        for one in left:
+            try:
+                one.kill()
+            except psutil.NoSuchProcess:
+                pass
+        psutil.wait_procs(left, timeout=2.0)
     except psutil.Error:
         pass
     if cell is not None:

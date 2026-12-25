@@ -230,14 +230,35 @@
   }
 
   // ------------------------------------------------------------------ builtin visibility
+  // The builtin page being read when its unit went away. When the unit is back the reader is put back on it: the pages
+  // above it may have grown meanwhile. Whoever scrolls, taps or types in between has moved on, and stays where they are.
+  var reading = null;
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (e) {
+    window.addEventListener(e, function () { reading = null; }, { capture: true, passive: true });
+  });
+
+  function onScreen(el) {
+    var main = document.querySelector('main');
+    if (!main) return false;
+    var r = el.getBoundingClientRect(), m = main.getBoundingClientRect();
+    return r.height > 0 && r.bottom > m.top && r.top < m.bottom;
+  }
+
   function applyBuiltin(live) {
+    var back = null;
     var els = document.querySelectorAll('[data-unit]');
     var hash = location.hash.replace(/^#/, '');
     Array.prototype.forEach.call(els, function (el) {
       var on = !!live[el.getAttribute('data-unit')];
       if (on) {
-        if (el.hasAttribute('data-unit-hidden')) { el.style.display = ''; el.removeAttribute('data-unit-hidden'); }
+        if (el.hasAttribute('data-unit-hidden')) {
+          el.style.display = '';
+          el.removeAttribute('data-unit-hidden');
+          el.dispatchEvent(new CustomEvent('abp:unit-back'));      // whenShown() loads it afresh
+          if (el.id && el.id === reading) back = el;
+        }
       } else if (!el.hasAttribute('data-unit-hidden')) {
+        if (el.id && el.id === hash && onScreen(el)) reading = el.id;
         el.style.display = 'none';
         el.setAttribute('data-unit-hidden', '1');
       }
@@ -253,6 +274,10 @@
       note.textContent = 'This module was unloaded.';
       var main = document.querySelector('main');
       if (main) main.insertBefore(note, main.firstChild);
+    }
+    if (back) {
+      reading = null;
+      if (back.id === hash && window.ABP && ABP.goTo) ABP.goTo(back);
     }
   }
 

@@ -386,3 +386,24 @@ def test_vercel_uploads_by_sha_and_reports_a_failed_build(hosting, tmp_path, mon
         deploy.vercel_publish(site, tmp_path / "v", acc, {}, lambda m: None)
     with pytest.raises(HostingError, match="cannot receive deployments"):
         deploy.publish(site, tmp_path / "v", {"account": accounts.add("desec", "d", {"token": "unused"})["id"]})
+
+
+def test_a_stopped_program_is_gone_with_everything_it_started(tmp_path):
+    """The port belongs to a grandchild of the launcher: a start right after a stop has to find it free."""
+    from bot.hosting import procs
+    port = _free_port()
+    serve = f"import socket,time; s=socket.socket(); s.bind(('127.0.0.1',{port})); s.listen(); time.sleep(60)"
+    for _ in range(3):
+        procs.start("probe", [sys.executable, "-c", f"import subprocess,sys; subprocess.run([sys.executable,'-c',{serve!r}])"],
+                    home=tmp_path)
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            with socket.socket() as c:
+                if c.connect_ex(("127.0.0.1", port)) == 0:
+                    break
+            time.sleep(0.1)
+        else:
+            pytest.fail("the probe never listened")
+        assert procs.stop("probe", home=tmp_path)
+        with socket.socket() as again:
+            again.bind(("127.0.0.1", port))
