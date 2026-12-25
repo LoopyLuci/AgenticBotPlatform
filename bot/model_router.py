@@ -22,6 +22,7 @@ tool-capable models of the providers configured here plus `native_agent.router.a
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import random
@@ -580,8 +581,8 @@ def register_tools() -> None:
     async def _suggest(inp, *, workspace=None, instance_id=None, device_tier=None) -> str:
         cands = inp.get("candidates") if isinstance(inp.get("candidates"), list) else None
         task = str(inp.get("task") or "")
-        cls, ranked, skipped = recommend(task, candidates=[str(c) for c in cands] if cands else None,
-                                         images=bool(inp.get("images")), context_tokens=int(inp.get("context_tokens") or 0))
+        cls, ranked, skipped = await asyncio.to_thread(recommend, task, candidates=[str(c) for c in cands] if cands else None,
+                                                       images=bool(inp.get("images")), context_tokens=int(inp.get("context_tokens") or 0))
         record_advice(task, cls, ranked, skipped, instance_id=instance_id)
         return describe(cls, ranked, skipped)
 

@@ -56,7 +56,7 @@ def register(app: FastAPI, read_auth: Callable, write_auth: Callable) -> None:
     @app.get("/api/ollama/status", dependencies=read)
     async def ollama_status():
         full = await run(harness.status)
-        return {"summary": harness.summary(full), "full": full}
+        return {"summary": await run(harness.summary, full), "full": full}
 
     @app.get("/api/ollama/models", dependencies=read)
     async def ollama_models():

@@ -62,7 +62,7 @@ def register(app: FastAPI, *, json_download: Callable) -> None:
         overview["desktop_pid"] = d.get("pid")
         overview["db_size_mb"] = round(db.get_db_size_bytes() / (1024 * 1024), 2)
         overview["config_version"] = config.version
-        overview.update(_build_info())
+        overview.update(await asyncio.to_thread(_build_info))
         overview["default_backend"] = config.current.get("default_backend")
         overview["default_hermes_backend"] = config.current.get("default_hermes_backend")
         return overview
@@ -182,7 +182,7 @@ def register(app: FastAPI, *, json_download: Callable) -> None:
         return result
 
     @app.get("/api/providers", dependencies=[Depends(_require_token_or_api_key)])
-    async def api_providers_list():
+    def api_providers_list():
         from bot import providers
 
         return {
@@ -262,7 +262,7 @@ def register(app: FastAPI, *, json_download: Callable) -> None:
         from bot import models as models_module
         from bot import providers
 
-        if providers.get_provider(name) is None:
+        if await asyncio.to_thread(providers.get_provider, name) is None:
             raise HTTPException(status_code=404, detail=f"no provider named {name!r}")
         return {"models": await models_module.browse_provider_models(name, refresh=refresh)}
 
@@ -294,7 +294,7 @@ def register(app: FastAPI, *, json_download: Callable) -> None:
         from bot import models as models_module
         from bot import providers
 
-        if providers.get_provider(name) is None:
+        if await asyncio.to_thread(providers.get_provider, name) is None:
             raise HTTPException(status_code=404, detail=f"no provider named {name!r}")
         enabled = bool(payload.get("enabled", False))
         entries = await models_module.browse_provider_models(name)

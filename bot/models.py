@@ -11,6 +11,8 @@ list masquerading as real choices.
 
 from __future__ import annotations
 
+import asyncio
+
 import json
 import logging
 import os
@@ -352,7 +354,7 @@ async def live_custom_models() -> Optional[dict[str, list[str]]]:
     models must still be visible (i.e. the Models page's own toggle UI)."""
     from bot import providers as provider_registry
 
-    configured = provider_registry.list_providers()
+    configured = await asyncio.to_thread(provider_registry.list_providers)
     if not configured:
         return None
 
@@ -533,7 +535,7 @@ async def browse_provider_models(provider_name: str, refresh: bool = False) -> l
     from bot import model_pricing
     from bot import providers as provider_registry
 
-    entry = provider_registry.get_provider(provider_name)
+    entry = await asyncio.to_thread(provider_registry.get_provider, provider_name)
     if entry is None:
         return []
 

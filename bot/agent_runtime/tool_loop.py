@@ -171,7 +171,7 @@ async def _run_one_tool(
         finally:
             toolspec.session_var.reset(session_token)
         if dangerous:
-            try_checkpoint(workspace, name, tool_input)
+            await asyncio.to_thread(try_checkpoint, workspace, name, tool_input)
         # 6. What comes back: credentials removed, size capped, and a session that just read
         #    untrusted content is marked as such.
         output = secrets_guard.redact(output)

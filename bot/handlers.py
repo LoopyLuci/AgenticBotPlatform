@@ -17,6 +17,7 @@ running Telegram bots.
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import itertools
 import logging
@@ -473,7 +474,7 @@ def _confirm_keyboard(action: str) -> InlineKeyboardMarkup:
 
 async def cmd_start_desktop(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
-        desktop.start()
+        await asyncio.to_thread(desktop.start)
         await _reply_chunked(update, "Claude Desktop starting.", context)
     except FileNotFoundError as exc:
         await _reply_chunked(update, str(exc), context)
@@ -483,7 +484,7 @@ async def cmd_stop_desktop(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if (config.current.get("security") or {}).get("confirm_destructive", True):
         await update.message.reply_text("Stop Claude Desktop?", reply_markup=_confirm_keyboard("stop_desktop"))
     else:
-        desktop.stop()
+        await asyncio.to_thread(desktop.stop)
         await _reply_chunked(update, "Claude Desktop stopped.", context)
 
 
@@ -491,7 +492,7 @@ async def cmd_restart_desktop(update: Update, context: ContextTypes.DEFAULT_TYPE
     if (config.current.get("security") or {}).get("confirm_destructive", True):
         await update.message.reply_text("Restart Claude Desktop?", reply_markup=_confirm_keyboard("restart_desktop"))
     else:
-        desktop.restart()
+        await asyncio.to_thread(desktop.restart)
         await _reply_chunked(update, "Claude Desktop restarted.", context)
 
 
@@ -561,10 +562,10 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     action = data.split(":", 1)[1]
     if action == "stop_desktop":
-        desktop.stop()
+        await asyncio.to_thread(desktop.stop)
         await query.edit_message_text("Claude Desktop stopped.")
     elif action == "restart_desktop":
-        desktop.restart()
+        await asyncio.to_thread(desktop.restart)
         await query.edit_message_text("Claude Desktop restarted.")
     elif action.startswith("mcp_disable:"):
         name = action.split(":", 1)[1]

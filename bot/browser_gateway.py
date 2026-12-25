@@ -447,7 +447,7 @@ class Gateway:
         from bot import providers
         if not provider or not model_id:
             raise GatewayError(400, "model must look like <provider>/<model> (or web/<site>, or auto)", code="invalid_model")
-        entry = providers.get_provider(provider)
+        entry = await asyncio.to_thread(providers.get_provider, provider)
         if entry is None:
             raise GatewayError(404, f"no provider called {provider!r} is configured", code="model_not_found",
                                hint="providers are listed in Models; web/... and browser-local/... are handled by the browser")

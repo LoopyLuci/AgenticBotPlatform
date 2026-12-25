@@ -73,7 +73,7 @@ def register(app: FastAPI, read_auth: Callable, write_auth: Callable) -> None:
         return {"values": values, "configured": settings_schema.configured_ids(config.current), "version": config.version}
 
     @app.get("/api/agent/router/recommend", dependencies=read)
-    async def router_recommend(task: str = ""):
+    def router_recommend(task: str = ""):
         from bot import model_router
 
         cls, ranked, skipped = model_router.recommend(task or "a general coding and agent task")

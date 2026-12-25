@@ -205,8 +205,7 @@ class NativeAgentBackend(Backend):
                     "this bot's model is \"auto\" but automatic model routing is turned off "
                     "(native_agent.router.enabled) — set a specific model for this bot instead"
                 )
-            self.transport, self.model, _auto_ref = _resolve_auto_transport(
-                route_text, exclude=set(), instance_id=(context or {}).get("instance_id"))
+            self.transport, self.model, _auto_ref = await asyncio.to_thread(_resolve_auto_transport, route_text, exclude=set(), instance_id=(context or {}).get("instance_id"))
         elif self._auto:
             # Keep the earlier pick (so a conversation stays on one model) unless the router says otherwise: that model
             # is resting after failures, is blocked by a rule, or the policy re-routes every turn. Every turn is recorded.
@@ -217,8 +216,7 @@ class NativeAgentBackend(Backend):
             why = model_router.reroute_reason(ref, route_text)
             if why:
                 try:
-                    self.transport, self.model, _auto_ref = _resolve_auto_transport(
-                        route_text, exclude=set(), instance_id=(context or {}).get("instance_id"), mode="reroute", parent_id=previous)
+                    self.transport, self.model, _auto_ref = await asyncio.to_thread(_resolve_auto_transport, route_text, exclude=set(), instance_id=(context or {}).get("instance_id"), mode="reroute", parent_id=previous)
                     logger.info("native backend: re-routed from %s (%s) to %s", ref, why, _auto_ref)
                 except BackendError:
                     logger.warning("native backend: %s, but no other model is available; keeping it", why)
@@ -929,7 +927,7 @@ async def _ollama_serving(transport, model: str) -> str:
         from bot.ollama import client as ollama_client
         from bot.ollama import harness as ollama
 
-        found = ollama_client.find()
+        found = await asyncio.to_thread(ollama_client.find)
         if found is None or not base.startswith(found.root):
             return model
         name = await asyncio.to_thread(ollama.serving_model, model)
@@ -951,7 +949,7 @@ async def _load_if_studio(transport, model: str, error: str) -> bool:
             return False
         if not studio.not_loaded_error(error):
             return False
-        found = studio_client.find()
+        found = await asyncio.to_thread(studio_client.find)
         base = str(getattr(transport, "base_url", "") or "")
         if found is None or not base.startswith(found.root):
             return False

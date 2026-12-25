@@ -236,7 +236,7 @@ class GrokWorker:
             why = f"exited {code}" if code != 0 else "stopped before acting (cancelled)"
             raise llm.WorkerModelError(f"confined grok {why}: {reply[:300]}")
         await asyncio.to_thread(self.local._commit, wt, spec)
-        made = integrator._git(wt, "rev-list", "--count", f"{start}..HEAD", check=False).stdout.strip()
+        made = (await asyncio.to_thread(integrator._git, wt, "rev-list", "--count", f"{start}..HEAD", check=False)).stdout.strip()
         return {"branch": spec["branch"], "worktree": str(wt), "start": start,
                 "shell": "grok-vm" if self.box == "wsl_vm" else "grok-confined",
                 "empty": made in ("", "0"), "summary": reply[:500], "grok": {"mode": "confined", "box": self.box}}

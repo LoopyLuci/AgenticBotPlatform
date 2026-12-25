@@ -623,7 +623,7 @@ async def start(command: str, cwd: Path, workspace: Path) -> asyncio.subprocess.
                 argv = _offline_launcher(command, cwd, workspace, cfg, limits)
                 return await _spawn(argv, cwd, build_env(cfg=cfg), name=command, cell=None,
                                     policy=_local_policy(cfg, which), pipes=pipes)
-            argv = _offline_posix_prefix() + ["/bin/sh", "-c", command]
+            argv = await asyncio.to_thread(_offline_posix_prefix) + ["/bin/sh", "-c", command]
             return await _spawn(argv, cwd, build_env(cfg=cfg), name=command, cell=_cell(command))
 
         if which == "local":
@@ -668,7 +668,7 @@ async def start(command: str, cwd: Path, workspace: Path) -> asyncio.subprocess.
 
         if which == "wsl_ephemeral":
             from bot.agent_runtime import wsl_vm
-            if not wsl_vm.available():
+            if not await asyncio.to_thread(wsl_vm.available):
                 raise ToolError("sandbox.backend is wsl_ephemeral but WSL is not available; the command was not run")
             e = cfg.get("wsl_ephemeral") or {}
             name, tmp = wsl_vm.new_job()

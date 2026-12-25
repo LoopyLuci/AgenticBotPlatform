@@ -540,3 +540,14 @@ def test_text_and_pattern_searches_agree(ws):
     assert "stopped at 3" in call(ws, "grep", pattern="hit", max_results=3)
     assert "more than 2 files" in call(ws, "grep", pattern="hit", output_mode="files", max_results=2)
     assert "..." not in call(ws, "grep", pattern="hit", output_mode="files", max_results=4)
+
+
+def test_a_search_of_saved_output_does_not_hold_up_the_platform(ws, monkeypatch):
+    import asyncio
+    import threading
+
+    from bot.agent_runtime import tokenjuice, tools
+    where = []
+    monkeypatch.setattr(tokenjuice, "read", lambda *a, **k: where.append(threading.current_thread()) or "lines")
+    out = asyncio.run(tools.execute_tool("tool_output", {"handle": "h", "pattern": "x"}, workspace=ws))
+    assert "lines" in out and where[0] is not threading.main_thread()

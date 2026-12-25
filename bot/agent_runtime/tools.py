@@ -1280,8 +1280,9 @@ async def _execute_tool(
         from bot.agent_runtime import tokenjuice
 
         try:
-            return tokenjuice.read(str(tool_input.get("handle") or ""), int(tool_input.get("start") or 1),
-                                   int(tool_input.get("lines") or 200), str(tool_input.get("pattern") or ""))
+            return await asyncio.to_thread(tokenjuice.read, str(tool_input.get("handle") or ""),
+                                           int(tool_input.get("start") or 1), int(tool_input.get("lines") or 200),
+                                           str(tool_input.get("pattern") or ""))
         except (KeyError, ValueError) as e:
             raise ToolError(str(e)) from e
 
@@ -2052,7 +2053,7 @@ async def _execute_tool(
         from bot import db as _db
         from bot import desktop
 
-        ok = desktop.start()
+        ok = await asyncio.to_thread(desktop.start)
         _db.log_audit(actor=f"agent:{instance_id}", action="desktop_start", detail="")
         return f"Claude Desktop start {'succeeded' if ok else 'failed'}."
 
@@ -2062,7 +2063,7 @@ async def _execute_tool(
         from bot import db as _db
         from bot import desktop
 
-        ok = desktop.stop()
+        ok = await asyncio.to_thread(desktop.stop)
         _db.log_audit(actor=f"agent:{instance_id}", action="desktop_stop", detail="")
         return f"Claude Desktop stop {'succeeded' if ok else 'failed'}."
 
@@ -2072,7 +2073,7 @@ async def _execute_tool(
         from bot import db as _db
         from bot import desktop
 
-        desktop.restart()
+        await asyncio.to_thread(desktop.restart)
         _db.log_audit(actor=f"agent:{instance_id}", action="desktop_restart", detail="")
         return "Claude Desktop restart requested."
 

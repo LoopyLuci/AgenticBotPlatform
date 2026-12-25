@@ -47,7 +47,7 @@ async def run_once() -> None:
     if checkpoint_days > 0:
         from bot.agent_runtime import checkpoints
 
-        removed_stores = checkpoints.gc_old_checkpoints(checkpoint_days)
+        removed_stores = await asyncio.to_thread(checkpoints.gc_old_checkpoints, checkpoint_days)
         if removed_stores:
             logger.info("removed %d checkpoint store(s) untouched for %d+ days", removed_stores, checkpoint_days)
 

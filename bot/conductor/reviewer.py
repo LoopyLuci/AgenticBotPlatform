@@ -16,6 +16,7 @@ it rejects. The report is a dataclass with `to_dict()` (machine) and `to_text()`
 """
 from __future__ import annotations
 
+import asyncio
 import ast
 import importlib.util
 import json
@@ -541,7 +542,7 @@ async def model_review(rep: Review, repo: Any, *, goal: str = "", complete: Opti
 
     complete = complete or llm.complete
     try:
-        diff = _git(Path(repo), "diff", "-U2", "--no-color", "--no-ext-diff", rep.base, rep.head)[:max(500, int(diff_cap))]
+        diff = (await asyncio.to_thread(_git, Path(repo), "diff", "-U2", "--no-color", "--no-ext-diff", rep.base, rep.head))[:max(500, int(diff_cap))]
         text, ref = await complete(MODEL_PROMPT.format(goal=(goal or "(not given)")[:600], diff=diff),
                                    system="You are a strict code reviewer. Answer with JSON only.", max_tokens=600, model=model, avoid=avoid)
         data = extract_json(text)

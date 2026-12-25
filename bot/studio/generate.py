@@ -110,7 +110,7 @@ async def candidates(explicit: Optional[list[str]] = None) -> list[tuple[Optiona
         priced, _src = await custom_models_with_pricing()
     except Exception:  # noqa: BLE001
         priced = {}
-    free = [(p, e["id"]) for p in sorted(prov.list_providers()) for e in sorted(priced.get(p, []), key=lambda e: e["id"])
+    free = [(p, e["id"]) for p in sorted(await asyncio.to_thread(prov.list_providers)) for e in sorted(priced.get(p, []), key=lambda e: e["id"])
             if e.get("free") and not _NOT_TEXT.search(e["id"])]
     local = [(p, "auto") for p, cfg in prov.module_providers().items() if p in ("modelmistress",)]
     found = free + local
@@ -160,7 +160,7 @@ async def _one(req: dict, chain: list[tuple[Optional[str], str]], direction: str
     if raw is None:
         return {"model": " → ".join(f"{p}/{m}" for p, m in chain[:MAX_ATTEMPTS_PER_VARIANT]), "ok": False,
                 "error": "every model failed: " + " | ".join(failures)[:1500]}
-    v = variants.create(f"{req['title']} · {model.split('/')[-1][:24]}" + (f" · {n + 1}" if n else ""),
+    v = await asyncio.to_thread(variants.create, f"{req['title']} · {model.split('/')[-1][:24]}" + (f" · {n + 1}" if n else ""),
                         note=req["instruction"], base=req.get("base") or "", group=group, origin="model")
     vid = v["id"]
     parsed = edits.parse(raw)
@@ -182,7 +182,7 @@ async def _one(req: dict, chain: list[tuple[Optional[str], str]], direction: str
             variants.write(vid, variants.check_rel(f), content, why="generate-edit", source=f"{provider}/{model}")
         except variants.StudioError as e:
             refused.append(f"{f}: {e}")
-    problems = validate(vid) if variants.files(vid) else ["no edit could be applied"]
+    problems = await asyncio.to_thread(validate, vid) if variants.files(vid) else ["no edit could be applied"]
     rec = {"model": f"{provider}/{model}", "variant": vid, "ok": not problems, "explanation": parsed.explanation,
            "edits": len(parsed.edits) + len(parsed.new_files), "refused": refused, "problems": problems,
            "seconds": round(time.time() - t0, 1), "passed_over": failures}

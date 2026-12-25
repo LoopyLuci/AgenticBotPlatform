@@ -9,7 +9,11 @@ closed here alongside the isolation rewrite.
 """
 from __future__ import annotations
 
+import asyncio
+import os
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -228,3 +232,62 @@ class TestGcOldCheckpoints:
 
         assert removed == 0
         assert checkpoints._git_dir(workspace).exists()
+
+
+def test_a_workspace_that_is_still_used_keeps_its_history(tmp_path):
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "f.txt").write_text("1")
+    checkpoints.create_checkpoint(workspace, "first")
+    marker = checkpoints._base_marker(workspace)
+    old = time.time() - 60 * 86400
+    os.utime(marker, (old, old))                              # started long ago
+    (workspace / "f.txt").write_text("2")
+    checkpoints.create_checkpoint(workspace, "today")
+    assert checkpoints.gc_old_checkpoints(retention_days=30) == 0
+    assert len(checkpoints.list_checkpoints(workspace)) == 2
+
+
+def test_checkpoints_from_several_threads_do_not_disturb_each_other(tmp_path):
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+
+    def one(n):
+        (workspace / f"{n}.txt").write_text(str(n))
+        return checkpoints.create_checkpoint(workspace, f"n{n}")     # raises when two hold the index at once
+
+    with ThreadPoolExecutor(6) as pool:
+        made = [x for x in pool.map(one, range(6)) if x]
+    assert made and len(checkpoints.list_checkpoints(workspace)) == len(made)
+    assert checkpoints._run(["status", "--porcelain"], workspace) == ""
+
+
+def test_the_rest_of_the_platform_goes_on_while_a_checkpoint_is_taken(temp_db, tmp_path, monkeypatch):
+    from bot.agent_runtime import tool_loop, tools as agent_tools
+    taken = []
+    monkeypatch.setattr(checkpoints, "create_checkpoint", lambda ws, label: time.sleep(1.0) or taken.append(label))
+
+    class Yes:
+        async def request_approval(self, *args, **kwargs):
+            return "once"
+
+    async def main():
+        longest, done = 0.0, asyncio.Event()
+
+        async def others():
+            nonlocal longest
+            while not done.is_set():
+                t = time.monotonic()
+                await asyncio.sleep(0.02)
+                longest = max(longest, time.monotonic() - t)
+        task = asyncio.create_task(others())
+        out = await tool_loop.run_one_tool("write_file", {"path": "a.txt", "content": "x"}, workspace=tmp_path,
+                                           instance_id=None, chat_id=1, session_key="s", notify=None,
+                                           agent_tools=agent_tools, agent_approval=Yes())
+        done.set()
+        await task
+        return out, longest
+
+    out, longest = asyncio.run(main())
+    assert taken == ["a.txt"], out
+    assert longest < 0.7

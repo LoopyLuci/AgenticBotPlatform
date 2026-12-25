@@ -612,7 +612,7 @@ class AgentLoopWorker:
         if not isinstance(res, str) and getattr(res, "ok", True) is False and not getattr(res, "tool_calls", None):
             raise llm.WorkerModelError(f"the model did not answer: {str(getattr(res, 'error', '') or 'no reply')[:300]}")
         await asyncio.to_thread(self._commit, wt, spec)
-        made = integrator._git(wt, "rev-list", "--count", f"{start}..HEAD", check=False).stdout.strip()
+        made = (await asyncio.to_thread(integrator._git, wt, "rev-list", "--count", f"{start}..HEAD", check=False)).stdout.strip()
         out = {"branch": spec["branch"], "worktree": str(wt), "start": start, "shell": self.shell, "empty": made in ("", "0")}
         if isinstance(res, str):
             return {**out, "summary": res[:500]}
@@ -667,7 +667,7 @@ class AgentLoopWorker:
         refs = llm.candidates(self.model)
         if not refs:
             raise llm.NoLocalModel("no local model is available (start ModelMistress or Ollama)")
-        transport, name = llm.transport_for_ref(refs[0])
+        transport, name = await asyncio.to_thread(llm.transport_for_ref, refs[0])
         await asyncio.to_thread(self._check_context, refs[0], name)
         paths = (self.sandbox_paths or confine.sandbox_paths(self.python)) if self.shell == "sandbox" else None
         if self.isolate:

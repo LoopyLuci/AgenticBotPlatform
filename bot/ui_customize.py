@@ -132,7 +132,7 @@ async def _candidate_free_models() -> list[tuple[Optional[str], str]]:
         priced = {}
 
     all_free: list[tuple[Optional[str], str]] = []
-    for provider_name in sorted(providers_mod.list_providers()):
+    for provider_name in sorted(await asyncio.to_thread(providers_mod.list_providers)):
         entries = priced.get(provider_name, [])
         for entry in sorted(entries, key=lambda e: e["id"]):
             if entry.get("free"):
@@ -141,7 +141,7 @@ async def _candidate_free_models() -> list[tuple[Optional[str], str]]:
     if not all_free:
         from bot import model_router
 
-        return [(r.partition("/")[0], r.partition("/")[2]) for r in model_router.default_refs()]
+        return [(r.partition("/")[0], r.partition("/")[2]) for r in await asyncio.to_thread(model_router.default_refs)]
 
     def _rank(candidate: tuple[Optional[str], str]) -> tuple[int, str]:
         _, model_id = candidate
@@ -474,7 +474,7 @@ async def generate_change(target: str, instruction: str) -> dict:
     original_content = path.read_text(encoding="utf-8")
 
     explanation, new_content = await _generate_raw(target, instruction, original_content)
-    result = validate_change(target, original_content, new_content)
+    result = await asyncio.to_thread(validate_change, target, original_content, new_content)
 
     diff_lines = list(
         difflib.unified_diff(

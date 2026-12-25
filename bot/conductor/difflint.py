@@ -443,7 +443,7 @@ async def hub_complete(prompt: str, *, system: str = "", max_tokens: int = 2500,
 
     if not str(model).startswith("modelmistress/"):
         raise llm.NoLocalModel(f"{model!r} is not a ModelMistress model; the diff-lint uses the local hub only")
-    transport, name = llm.transport_for_ref(model)
+    transport, name = await asyncio.to_thread(llm.transport_for_ref, model)
     resp = await asyncio.wait_for(
         transport.send(model=name, history=[transport.user_message(prompt)], tool_schemas=[], max_tokens=max_tokens,
                        timeout_s=timeout_s, system_prompt=system), timeout=timeout_s + 5)

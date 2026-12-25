@@ -158,7 +158,7 @@ async def cmd_status(ctx: CmdContext, args: list[str]) -> str:
     current state, and needs family-filtering /status has no reason to
     do. See cmd_gateway below."""
     ov = db.get_overview()
-    d = desktop.status()
+    d = await asyncio.to_thread(desktop.status)
     lines = [
         f"Desktop: {'running' if d.get('running') else 'stopped'}" + (f" (pid {d['pid']})" if d.get("pid") else ""),
     ]
@@ -910,7 +910,7 @@ async def cmd_desktop(ctx: CmdContext, action: str, args: list[str]) -> str:
     back to if it ever needs to)."""
     if action == "start":
         try:
-            desktop.start()
+            await asyncio.to_thread(desktop.start)
             return "Claude Desktop starting."
         except FileNotFoundError as exc:
             return str(exc)
@@ -1135,7 +1135,7 @@ async def cmd_rollback(ctx: CmdContext, args: list[str]) -> str:
     steps = int(args[0]) if args and args[0].isdigit() else 1
     workspace = _checkpoint_workspace(ctx)
     try:
-        return checkpoints.rollback(workspace, steps=steps)
+        return await asyncio.to_thread(checkpoints.rollback, workspace, steps=steps)
     except checkpoints.CheckpointError as exc:
         return f"Rollback failed: {exc}"
 
@@ -1148,7 +1148,7 @@ async def cmd_undo(ctx: CmdContext, args: list[str]) -> str:
         return guard
     workspace = _checkpoint_workspace(ctx)
     try:
-        return checkpoints.undo(workspace)
+        return await asyncio.to_thread(checkpoints.undo, workspace)
     except checkpoints.CheckpointError as exc:
         return f"Undo failed: {exc}"
 
@@ -1163,7 +1163,7 @@ async def cmd_branch(ctx: CmdContext, args: list[str]) -> str:
         return "Usage: /branch <name>"
     workspace = _checkpoint_workspace(ctx)
     try:
-        return checkpoints.branch(workspace, args[0])
+        return await asyncio.to_thread(checkpoints.branch, workspace, args[0])
     except checkpoints.CheckpointError as exc:
         return f"Branch failed: {exc}"
 
@@ -1176,7 +1176,7 @@ async def cmd_compress(ctx: CmdContext, args: list[str]) -> str:
         return guard
     workspace = _checkpoint_workspace(ctx)
     try:
-        return checkpoints.compress(workspace)
+        return await asyncio.to_thread(checkpoints.compress, workspace)
     except checkpoints.CheckpointError as exc:
         return f"Compress failed: {exc}"
 
@@ -1191,7 +1191,7 @@ async def cmd_worktree(ctx: CmdContext, args: list[str]) -> str:
         return "Usage: /worktree <name>"
     workspace = _checkpoint_workspace(ctx)
     try:
-        return checkpoints.worktree(workspace, args[0])
+        return await asyncio.to_thread(checkpoints.worktree, workspace, args[0])
     except checkpoints.CheckpointError as exc:
         return f"Worktree failed: {exc}"
 
@@ -1700,14 +1700,14 @@ async def _skills_admin(ctx: CmdContext, sub: str, args: list[str]) -> str:
         if sub == "remove-pack" and len(args) >= 2:
             from bot import db
 
-            skill_install.remove_installed(args[1])
+            await asyncio.to_thread(skill_install.remove_installed, args[1])
             db.log_audit(actor=f"user:{ctx.user_id}", action="skill_pack_remove", detail=args[1])
             return f"Removed the installed skill pack {args[1]}."
         if sub in ("approve", "reject") and len(args) >= 2:
             if sub == "approve":
                 out = skill_install.approve(args[1])
                 return f"Installed {out['installed']}."
-            skill_install.reject(args[1])
+            await asyncio.to_thread(skill_install.reject, args[1])
             return f"Removed {args[1]} from quarantine."
         if sub == "drafts":
             drafts = skill_learning.list_drafts()
@@ -1823,7 +1823,7 @@ async def cmd_route(ctx: CmdContext, raw: str) -> str:
     task = raw.strip()
     if not task:
         return "Usage: /route <describe the task in a sentence or two>"
-    cls, ranked, skipped = model_router.recommend(task)
+    cls, ranked, skipped = await asyncio.to_thread(model_router.recommend, task)
     model_router.record_advice(task, cls, ranked, skipped, instance_id=getattr(ctx, "instance_id", None))
     return model_router.describe(cls, ranked, skipped)
 

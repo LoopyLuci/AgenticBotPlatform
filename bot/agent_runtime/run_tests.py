@@ -20,6 +20,7 @@ Approval is the normal one for a tool that runs code (tests are code): ask, unle
 
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 import shlex
@@ -251,7 +252,7 @@ async def _run_tests(inp: dict, *, workspace: Path, instance_id=None, device_tie
     workspace = Path(workspace).resolve()
     raw, k = pick_inputs(inp)
     targets = clean_targets(workspace, raw)
-    command = build_command(targets, clean_k(k))
+    command = await asyncio.to_thread(build_command, targets, clean_k(k))
     limit = timeout_s()
     output = await shell._run_fresh(command, workspace, workspace, limit)      # the sandbox, timeout and tree-kill live here
     return summarise(output)

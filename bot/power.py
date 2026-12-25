@@ -315,7 +315,7 @@ async def wake_and_wait(peer_row, wait_s: float = 120.0) -> bool:
     t = settings()["wake"].get(peer_row["name"])
     if not t or not peer_row["base_url"]:
         return False
-    wake(t["mac"], t.get("broadcast") or "255.255.255.255")
+    await asyncio.to_thread(wake, t["mac"], t.get("broadcast") or "255.255.255.255")
     deadline = time.time() + wait_s
     async with httpx.AsyncClient(timeout=5) as c:
         while time.time() < deadline:
@@ -326,5 +326,5 @@ async def wake_and_wait(peer_row, wait_s: float = 120.0) -> bool:
             except httpx.HTTPError:
                 pass
             await asyncio.sleep(4)
-            wake(t["mac"], t.get("broadcast") or "255.255.255.255", repeat=1)
+            await asyncio.to_thread(wake, t["mac"], t.get("broadcast") or "255.255.255.255", repeat=1)
     return False

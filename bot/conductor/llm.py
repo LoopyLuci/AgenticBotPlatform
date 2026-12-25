@@ -100,7 +100,7 @@ async def complete(prompt: str, *, system: str = "", max_tokens: int = 2000, mod
         try:
             if "/" not in ref or ref.startswith("anthropic/"):      # a bare name would resolve to the Anthropic transport
                 continue
-            transport, name = transport_for_ref(ref)
+            transport, name = await asyncio.to_thread(transport_for_ref, ref)
             resp = await asyncio.wait_for(
                 transport.send(model=name, history=[transport.user_message(prompt)], tool_schemas=[], max_tokens=max_tokens,
                                timeout_s=timeout_s, system_prompt=system), timeout=timeout_s + 10)

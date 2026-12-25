@@ -217,6 +217,6 @@ async def _execute(kind: str, targets: list[str], k: str, ws: Path, timeout_s: O
         args = [sys.executable, "-m", "ruff", "check", "--no-cache", *targets]
         out = await shell._run_fresh(subprocess.list2cmdline(args) if os.name == "nt" else shlex.join(args), ws, ws, limit)
         return "[exit code 0]" in out, out[-1500:]
-    out = await shell._run_fresh(run_tests.build_command(targets, k), ws, ws, limit)
+    out = await shell._run_fresh(await asyncio.to_thread(run_tests.build_command, targets, k), ws, ws, limit)
     summary = run_tests.summarise(out)
     return summary.startswith("PASSED"), summary[-1500:]

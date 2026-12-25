@@ -21,7 +21,7 @@ def register(app: FastAPI) -> None:
 
 
     @app.post("/api/desktop/start", dependencies=[Depends(_require_token)])
-    async def api_desktop_start():
+    def api_desktop_start():
         try:
             desktop.start()
         except FileNotFoundError as exc:
@@ -29,12 +29,12 @@ def register(app: FastAPI) -> None:
         return {"ok": True}
 
     @app.post("/api/desktop/stop", dependencies=[Depends(_require_token)])
-    async def api_desktop_stop():
+    def api_desktop_stop():
         desktop.stop()
         return {"ok": True}
 
     @app.post("/api/desktop/restart", dependencies=[Depends(_require_token)])
-    async def api_desktop_restart():
+    def api_desktop_restart():
         desktop.restart()
         return {"ok": True}
 

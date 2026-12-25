@@ -26,8 +26,10 @@ only ever operate on commits made *after* that point.
 from __future__ import annotations
 
 import hashlib
+import functools
 import os
 import subprocess
+import threading
 import time
 from pathlib import Path
 from typing import Optional
@@ -35,6 +37,24 @@ from typing import Optional
 
 class CheckpointError(Exception):
     pass
+
+
+_locks: dict[str, threading.RLock] = {}
+_locks_guard = threading.Lock()
+
+
+def _lock_for(key: str) -> threading.RLock:
+    with _locks_guard:
+        return _locks.setdefault(key, threading.RLock())
+
+
+def _one_at_a_time(fn):
+    """These run in threads so that git does not hold up the rest of ABP, and each is several git commands on one index."""
+    @functools.wraps(fn)
+    def held(workspace: Path, *args, **kwargs):
+        with _lock_for(_workspace_key(workspace)):
+            return fn(workspace, *args, **kwargs)
+    return held
 
 
 def _store_root() -> Path:
@@ -105,6 +125,8 @@ def _run(args: list[str], workspace: Path) -> str:
         )
     except OSError as exc:
         raise CheckpointError(f"git not available: {exc}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise CheckpointError(f"git took longer than {exc.timeout:.0f} s") from exc
     if proc.returncode != 0:
         raise CheckpointError((proc.stderr or proc.stdout or "git command failed").strip())
     return proc.stdout.strip()
@@ -127,6 +149,7 @@ def ensure_repo(workspace: Path) -> None:
         _run(["config", "user.email", "agent@agenticbotplatform.local"], workspace)
 
 
+@_one_at_a_time
 def session_start_commit(workspace: Path) -> str:
     """The commit hash checkpointing for this workspace started from —
     computed once and cached in the shadow store's own marker file, so
@@ -134,6 +157,7 @@ def session_start_commit(workspace: Path) -> str:
     ensure_repo(workspace)
     marker = _base_marker(workspace)
     if marker.exists():
+        os.utime(marker)                                      # last used, which is what gc_old_checkpoints goes by
         return marker.read_text().strip()
     try:
         head = _run(["rev-parse", "HEAD"], workspace)
@@ -144,6 +168,7 @@ def session_start_commit(workspace: Path) -> str:
     return head
 
 
+@_one_at_a_time
 def create_checkpoint(workspace: Path, label: str) -> Optional[str]:
     """Commits whatever's currently changed under a "checkpoint: <label>"
     message. Returns the new commit's short hash, or None if there was
@@ -158,6 +183,7 @@ def create_checkpoint(workspace: Path, label: str) -> Optional[str]:
     return _run(["rev-parse", "--short", "HEAD"], workspace)
 
 
+@_one_at_a_time
 def list_checkpoints(workspace: Path, limit: int = 20) -> list[dict]:
     """Checkpoint commits made since this workspace's session start,
     newest first."""
@@ -192,6 +218,7 @@ def safe_restore_plan(workspace: Path, target: str) -> str:
     return _run(["diff", "--stat", target, head], workspace)
 
 
+@_one_at_a_time
 def rollback(workspace: Path, steps: int = 1) -> str:
     """Hard-resets the real working tree to `steps` checkpoints back from
     HEAD — never past this workspace's recorded session-start commit.
@@ -213,10 +240,12 @@ def rollback(workspace: Path, steps: int = 1) -> str:
     return f"Rolled back {steps} checkpoint(s) — now at {target[:8]}."
 
 
+@_one_at_a_time
 def undo(workspace: Path) -> str:
     return rollback(workspace, steps=1)
 
 
+@_one_at_a_time
 def branch(workspace: Path, name: str) -> str:
     ensure_repo(workspace)
     session_start_commit(workspace)
@@ -224,6 +253,7 @@ def branch(workspace: Path, name: str) -> str:
     return f"Switched to new branch {name!r} — future checkpoints commit here until you /branch again."
 
 
+@_one_at_a_time
 def compress(workspace: Path) -> str:
     """Squashes every checkpoint commit since session start into one,
     keeping the working tree's current content but collapsing the history
@@ -245,6 +275,7 @@ def compress(workspace: Path) -> str:
     return "Compressed — no net changes remained, history cleared back to session start."
 
 
+@_one_at_a_time
 def mark(workspace: Path, label: str) -> str:
     """Checkpoint whatever changed (if anything) and return the full hash of the shadow store's HEAD: the exact state of the
     workspace right now, to restore later (Local Chat's per-turn rewind)."""
@@ -252,6 +283,7 @@ def mark(workspace: Path, label: str) -> str:
     return _run(["rev-parse", "HEAD"], workspace)
 
 
+@_one_at_a_time
 def restore(workspace: Path, commit: str) -> str:
     """Put the workspace's files back exactly as they were at `commit` (one of this workspace's checkpoints). The state it
     leaves is checkpointed first, so a restore can itself be undone: returns that checkpoint's hash."""
@@ -261,6 +293,7 @@ def restore(workspace: Path, commit: str) -> str:
     return before
 
 
+@_one_at_a_time
 def worktree(workspace: Path, name: str) -> str:
     """Adds a linked worktree next to `workspace` (not inside it — git
     forbids nesting a worktree under the repo it's linked to) on a new
@@ -303,16 +336,17 @@ def gc_old_checkpoints(retention_days: int) -> int:
     if not bases_dir.is_dir():
         return 0
     for marker in list(bases_dir.iterdir()):
-        if not marker.is_file() or marker.stat().st_mtime >= cutoff:
-            continue
         key = marker.name
-        for path in (store / "objects" / key, store / "indexes" / key):
-            if path.exists():
-                if path.is_dir():
-                    shutil.rmtree(path, onerror=_force_remove)
-                else:
-                    os.chmod(path, stat.S_IWRITE)
-                    path.unlink(missing_ok=True)
-        marker.unlink(missing_ok=True)
+        with _lock_for(key):                                  # looked at again under the lock: it may just have been used
+            if not marker.is_file() or marker.stat().st_mtime >= cutoff:
+                continue
+            for path in (store / "objects" / key, store / "indexes" / key):
+                if path.exists():
+                    if path.is_dir():
+                        shutil.rmtree(path, onerror=_force_remove)
+                    else:
+                        os.chmod(path, stat.S_IWRITE)
+                        path.unlink(missing_ok=True)
+            marker.unlink(missing_ok=True)
         removed += 1
     return removed

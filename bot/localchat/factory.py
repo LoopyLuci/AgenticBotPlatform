@@ -147,7 +147,7 @@ async def preview(sid: str, goal: str, *, model: str = "") -> dict:
     session = store.get(sid)
     if session is None:
         raise KeyError(sid)
-    repo, base = _target(session)
+    repo, base = await asyncio.to_thread(_target, session)
     from bot.localchat import chat
 
     planner_model = model or chat.agent_model(session["model"])
@@ -187,7 +187,7 @@ async def start(sid: str, plan_id: str, broadcast: Broadcast, *, confirm: bool =
     raw = cstore.get_plan(plan_id)
     if raw is None:
         raise LookupError(f"no plan {plan_id}")
-    repo, base = _target(session)
+    repo, base = await asyncio.to_thread(_target, session)
     first = not approved(repo)
     # A plan's id comes from its goal, so planning the same goal again is the same plan, and a task an earlier run escalated
     # would stop this run at once ("0 of 3 accepted" in seconds, 2026-10-20). Said up front; confirming gives it a fresh attempt.

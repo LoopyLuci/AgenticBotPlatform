@@ -14,6 +14,7 @@ The answer is the exit code and the output's tail. Approval is the normal one fo
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import shlex
 import subprocess
@@ -87,7 +88,7 @@ async def _run_script(inp: dict, *, workspace: Path, instance_id=None, device_ti
     workspace = Path(workspace).resolve()
     rel = clean_script(workspace, inp.get("script") or inp.get("path"))
     check_confined()
-    output = await shell._run_fresh(build_command(rel), workspace, workspace, timeout_s())
+    output = await shell._run_fresh(await asyncio.to_thread(build_command, rel), workspace, workspace, timeout_s())
     tail = output.strip()[-MAX_TAIL:]
     return f"ran {rel}\n{tail}" if tail else f"ran {rel} (no output)"
 

@@ -61,7 +61,7 @@ def register(app: FastAPI) -> None:
         return {"plugins": manager.list_plugins() if runtime.available() else []}
 
     @app.post("/api/wasm-plugins/install", dependencies=[Depends(_require_token_or_api_key)])
-    async def api_wasm_plugins_install(payload: dict = Body(...)):
+    def api_wasm_plugins_install(payload: dict = Body(...)):
         """Install a plugin from a local path or an https URL.
 
         Without `enable`, this only reads and records it: the response carries the manifest's
@@ -107,7 +107,7 @@ def register(app: FastAPI) -> None:
             raise _fail(exc) from exc
 
     @app.post("/api/wasm-plugins/{name}/uninstall", dependencies=[Depends(_require_token_or_api_key)])
-    async def api_wasm_plugins_uninstall(name: str):
+    def api_wasm_plugins_uninstall(name: str):
         try:
             removed = manager.uninstall(name)
         except manager.WasmPluginError as exc:

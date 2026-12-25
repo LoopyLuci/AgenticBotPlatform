@@ -9,6 +9,8 @@ constraint.
 
 from __future__ import annotations
 
+import asyncio
+
 
 async def free_provider_models(paid_overrides: dict[str, str]) -> list[tuple[str, str]]:
     """Every configured provider paired with its cheapest (alphabetically
@@ -23,7 +25,7 @@ async def free_provider_models(paid_overrides: dict[str, str]) -> list[tuple[str
 
     priced, _source = await custom_models_with_pricing()
     selected: list[tuple[str, str]] = []
-    for provider_name in sorted(providers_mod.list_providers()):
+    for provider_name in sorted(await asyncio.to_thread(providers_mod.list_providers)):
         entries = priced.get(provider_name, [])
         # A free model whose allowance is used up right now is passed over for the next free one
         # (bot/agent_runtime/usage_limits.py); with no known limit it is never passed over.

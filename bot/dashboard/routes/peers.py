@@ -45,7 +45,7 @@ def register(app: FastAPI) -> None:
         return {"base_url": peers.detect_own_base_url()}
 
     @app.get("/api/peers/transport", dependencies=[Depends(_require_token)])
-    async def api_peers_transport():
+    def api_peers_transport():
         """This machine's TransferDaemon: is the overlay up, and should ABP offer to install it.
 
         The offer matters because without TransferDaemon linking still works — directly — but only between
@@ -55,7 +55,7 @@ def register(app: FastAPI) -> None:
         return peers.td_state()
 
     @app.get("/api/peers/routes", dependencies=[Depends(_require_token_or_api_key)])
-    async def api_peers_routes():
+    def api_peers_routes():
         """How each linked peer is reached right now: overlay kind, RTT, loss and state, or the direct address.
 
         The heartbeat refreshes these, so a route that changed shows up here on its own."""
@@ -64,7 +64,7 @@ def register(app: FastAPI) -> None:
         return peers.td_routes()
 
     @app.get("/api/peers/firewall-status", dependencies=[Depends(_require_token)])
-    async def api_peers_firewall_status():
+    def api_peers_firewall_status():
         from bot import firewall
 
         port = int(os.environ.get("DASHBOARD_PORT", "8787"))

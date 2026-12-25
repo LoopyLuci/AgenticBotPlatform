@@ -16,6 +16,7 @@ The plan is stored by the goal's id, so the same goal returns the same plan unti
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import re
@@ -323,7 +324,7 @@ async def make_plan(goal_text: str, *, repo: str = "abp", worktree_root: str = "
     if root is not None:
         from bot.conductor import navctx
 
-        known = navctx.tracked_files(Path(root))              # empty (no check) when git cannot list the tree
+        known = await asyncio.to_thread(navctx.tracked_files, Path(root))              # empty (no check) when git cannot list the tree
     try:
         for attempt in range(MAX_REPAIRS + 1):
             text, ref = await llm.complete(prompt, system="You are a careful software planner. Answer with JSON only.",
