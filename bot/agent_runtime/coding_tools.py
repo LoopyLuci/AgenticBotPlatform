@@ -26,11 +26,13 @@ import fnmatch
 import json
 import os
 import re
+import stat
+import subprocess
 import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
 
 from bot import fsutil
 from bot.agent_runtime import toolspec, trash
@@ -443,11 +445,91 @@ def _walk(root: Path, deadline: float):
             yield Path(dirpath) / name
 
 
+@dataclass
+class _Listing:
+    """The files a search looks at, and the folders left out because .gitignore names them."""
+    files: Iterable[Path]
+    ignored: list[str] = field(default_factory=list)
+
+
+def _git_ls(root: Path, *args: str) -> Optional[list[str]]:
+    # The folder may hold somebody else's repository: core.fsmonitor in its config would name a program for git to run.
+    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+    try:
+        proc = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", str(root), "ls-files", "-z", "--others",
+                               "--exclude-standard", *args],
+                              capture_output=True, timeout=SEARCH_TIME_BUDGET_S / 2, check=False,
+                              env={**env, "GIT_OPTIONAL_LOCKS": "0"},
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    return [r for r in proc.stdout.decode("utf-8", errors="replace").split("\0") if r]
+
+
+def _listing(root: Path, deadline: float) -> _Listing:
+    """In a git checkout: its tracked and new files, and single files .gitignore names, but not whole ignored folders. Those
+    hold build output, data and copies of the project, and walking them used up the time before the project itself was
+    searched. Elsewhere, and when `root` is itself an ignored folder: everything below it."""
+    listed = _git_ls(root, "--cached") if root.is_dir() else None
+    if not listed:
+        return _Listing(_walk(root, deadline))
+    extra = _git_ls(root, "--ignored", "--directory") or []
+
+    def vendored(rel: str) -> bool:
+        return any(part in SKIP_DIRS for part in rel.rstrip("/").split("/")[:None if rel.endswith("/") else -1])
+
+    ignored = [r for r in extra if r.endswith("/") and not vendored(r)]
+    ignored = [r for r in ignored if not any(r != o and r.startswith(o) for o in ignored)]
+
+    def files():
+        for rel in dict.fromkeys(listed + [r for r in extra if not r.endswith("/")]):
+            if time.monotonic() > deadline:
+                return
+            if vendored(rel):
+                continue
+            path = root / rel
+            try:
+                mode = path.lstat().st_mode
+                if stat.S_ISLNK(mode) and not path.is_file():
+                    continue
+            except OSError:                                   # listed by git, deleted from the disk
+                continue
+            if stat.S_ISDIR(mode):                            # a repository inside this one
+                yield from _walk(path, deadline)
+            else:
+                yield path
+    return _Listing(files(), ignored)
+
+
+def _ignored_note(ignored: list[str]) -> str:
+    if not ignored:
+        return ""
+    names = ", ".join(r.rstrip("/") for r in ignored[:8]) + (f" and {len(ignored) - 8} more" if len(ignored) > 8 else "")
+    return f" (not searched, because .gitignore names them: {names}; give one as path to search it)"
+
+
+_TIMED_OUT = "the search ran out of time, so this is not everything; narrow the path"
+
+
+def _path_match(names: list[str], pattern: list[str]) -> bool:
+    """A path against a pattern as pathlib reads it: * stays inside one name, ** is any number of folders."""
+    if not pattern:
+        return not names
+    if pattern[0] == "**":
+        rest = pattern[1:]
+        return not rest or any(_path_match(names[i:], rest) for i in range(len(names)))
+    return bool(names) and fnmatch.fnmatch(names[0], pattern[0]) and _path_match(names[1:], pattern[1:])
+
+
 def _matches_glob(rel: str, pattern: Optional[str]) -> bool:
     if not pattern:
         return True
-    target = rel if "/" in pattern else rel.rsplit("/", 1)[-1]
-    return fnmatch.fnmatch(target, pattern)
+    if "/" not in pattern:
+        return fnmatch.fnmatch(rel.rsplit("/", 1)[-1], pattern)
+    # fnmatch lets * cross folders, which this argument always allowed; the other reading lets src/**/x.py find src/x.py.
+    return fnmatch.fnmatch(rel, pattern) or _path_match(rel.split("/"), pattern.split("/"))
 
 
 def _grep_sync(workspace: Path, inp: dict) -> str:
@@ -471,7 +553,9 @@ def _grep_sync(workspace: Path, inp: dict) -> str:
     deadline = time.monotonic() + SEARCH_TIME_BUDGET_S
     out: list[str] = []
     files_with, counts, total, truncated = [], {}, 0, False
-    for file in _walk(root, deadline):
+    listing = _listing(root, deadline)
+    needle = pattern.encode("utf-8") if not flags and (inp.get("fixed_strings") or re.escape(pattern) == pattern) else None
+    for file in listing.files:
         rel = file.relative_to(workspace).as_posix()
         if not _matches_glob(rel, inp.get("glob")):
             continue
@@ -481,7 +565,7 @@ def _grep_sync(workspace: Path, inp: dict) -> str:
             raw = file.read_bytes()
         except OSError:
             continue
-        if b"\x00" in raw[:4096]:
+        if b"\x00" in raw[:4096] or (needle is not None and needle not in raw):
             continue
         lines = raw.decode("utf-8", errors="replace").split("\n")
         hits = [i for i, line in enumerate(lines) if rx.search(line)]
@@ -490,6 +574,9 @@ def _grep_sync(workspace: Path, inp: dict) -> str:
         files_with.append(rel)
         counts[rel] = len(hits)
         if mode != "content":
+            if len(files_with) > limit:
+                truncated = True
+                break
             continue
         shown = -1
         for h in hits:
@@ -508,17 +595,17 @@ def _grep_sync(workspace: Path, inp: dict) -> str:
             break
     timed_out = time.monotonic() > deadline
     if mode == "files":
-        result = "\n".join(files_with[:limit]) or "No matches."
-        return result + (f"\n... (more than {limit} files)" if len(files_with) > limit else "")
-    if mode == "count":
-        return "\n".join(f"{f}:{c}" for f, c in counts.items()) or "No matches."
+        out = files_with[:limit]
+    elif mode == "count":
+        out = [f"{f}:{counts[f]}" for f in files_with[:limit]]
     if not out:
-        return "No matches." + (" (the search ran out of time)" if timed_out else "")
+        return "No matches." + (f" ({_TIMED_OUT})" if timed_out else "") + _ignored_note(listing.ignored)
     note = ""
     if truncated:
-        note = f"\n... (stopped at {limit} matches; narrow the pattern, path or glob)"
+        note = (f"\n... (stopped at {limit} matches; narrow the pattern, path or glob)" if mode == "content"
+                else f"\n... (more than {limit} files)")
     elif timed_out:
-        note = "\n... (the search ran out of time; narrow the path)"
+        note = f"\n... ({_TIMED_OUT})"
     return "\n".join(out) + note
 
 
@@ -536,23 +623,36 @@ def _glob_sync(workspace: Path, inp: dict) -> str:
     root = safe_path(workspace, inp.get("path") or ".")
     if not root.is_dir():
         raise ToolError(f"{inp.get('path') or '.'!r} is not a folder")
+    # The folders the pattern names outright are where the search starts, so an ignored folder can be named in the pattern too.
+    parts = [p for p in pattern.replace("\\", "/").split("/") if p not in ("", ".")]
+    while len(parts) > 1 and not re.search(r"[*?[]", parts[0]):
+        if parts[0] in SKIP_DIRS:
+            return f"No files match. ({parts[0]} is skipped; give it as path to search it)"
+        root = root / parts.pop(0)
+    if not parts:
+        raise ToolError("pattern is required")
+    root = safe_path(workspace, str(root))                    # a link among those folders must not lead outside
+    if not root.is_dir():
+        return "No files match."
+    parts = [p for i, p in enumerate(parts) if p != "**" or parts[i - 1:i] != ["**"]]
     found = []
     deadline = time.monotonic() + SEARCH_TIME_BUDGET_S
-    for p in root.glob(pattern):
-        if time.monotonic() > deadline:
-            break
+    listing = _listing(root, deadline)
+    for p in listing.files:
+        if not _path_match(list(p.relative_to(root).parts), parts):
+            continue
         try:
-            rel_parts = p.relative_to(root).parts
-            if not p.is_file() or any(part in SKIP_DIRS for part in rel_parts[:-1]):
-                continue
             found.append((p.stat().st_mtime, p.relative_to(workspace).as_posix()))
         except (OSError, ValueError):
             continue
+    timed_out = time.monotonic() > deadline
     if not found:
-        return "No files match."
+        return "No files match." + (f" ({_TIMED_OUT})" if timed_out else "") + _ignored_note(listing.ignored)
     found.sort(key=lambda t: (-t[0], t[1]))
     shown = [name for _, name in found[:GLOB_MAX]]
     more = f"\n... ({len(found) - GLOB_MAX} more; narrow the pattern)" if len(found) > GLOB_MAX else ""
+    if timed_out:
+        more += f"\n... ({_TIMED_OUT})"
     return "\n".join(shown) + more
 
 
@@ -839,7 +939,7 @@ def register_all() -> None:
         "grep",
         "Search file contents with a regular expression. output_mode: content (matching lines with line numbers, "
         "default), files (just paths) or count. Narrow with path and glob (e.g. '*.py'). context adds lines "
-        "around each match.",
+        "around each match. In a git checkout whole folders named in .gitignore are left out unless path points at one.",
         {"pattern": S, "path": S, "glob": S, "ignore_case": {"type": "boolean"}, "fixed_strings": {"type": "boolean"},
          "context": {"type": "integer"}, "output_mode": {"type": "string", "enum": ["content", "files", "count"]},
          "max_results": {"type": "integer"}}, ["pattern"]),
@@ -847,7 +947,7 @@ def register_all() -> None:
     toolspec.register(_schema(
         "glob",
         "Find files by pattern, e.g. '**/*.py' or 'src/**/test_*.py'. Newest first. Skips .git, node_modules and "
-        "similar folders.",
+        "similar folders, and folders named in .gitignore unless path or the pattern names one.",
         {"pattern": S, "path": S}, ["pattern"]),
         toolspec.ToolSpec("glob", "read", read_only=True, concurrency_safe=True, origin="registered"), _glob)
     toolspec.register(_schema(

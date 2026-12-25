@@ -4,12 +4,14 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import subprocess
 
 import pytest
 
 from bot import fsutil
-from bot.agent_runtime import coding_tools, permissions, toolspec, tools
+from bot.agent_runtime import coding_tools, permissions, repo_map, toolspec, tools
 from bot.agent_runtime.errors import ToolError
+from bot.codeintel import indexer
 
 
 @pytest.fixture(autouse=True)
@@ -268,6 +270,76 @@ def test_glob_finds_files_newest_first_and_skips_vendored_folders(ws):
 def test_glob_rejects_escaping_patterns(ws):
     fails(ws, "glob", "relative", pattern="../*")
     fails(ws, "glob", "relative", pattern="/etc/*")
+
+
+def test_glob_patterns_mean_what_pathlib_means(ws):
+    for rel in ("top.py", "src/a.py", "src/deep/er/b.py", "src/deep/c.txt"):
+        put(ws, rel, "x", read=False)
+    for pattern in ("*.py", "**/*.py", "src/*.py", "src/**/*.py", "src/**/**/b.py", "src/*/c.txt", "[st]*/a.py", "src/deep/c.txt", "?op.py"):
+        want = sorted(p.relative_to(ws).as_posix() for p in ws.glob(pattern) if p.is_file())
+        assert want and sorted(call(ws, "glob", pattern=pattern).splitlines()) == want, pattern
+    assert call(ws, "grep", pattern="x", glob="src/**/*.py", output_mode="files").splitlines() == ["src/a.py", "src/deep/er/b.py"]
+
+
+# ---- both, in a git checkout ------------------------------------------------------
+def _git(root, *args):
+    subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+
+
+@pytest.fixture
+def repo(ws):
+    _git(ws, "init", "-q")
+    put(ws, ".gitignore", "data/\nTODO.md\n", read=False)
+    put(ws, "src/tracked.py", "needle\n", read=False)
+    _git(ws, "add", "-A")
+    put(ws, "src/new.py", "needle\n", read=False)
+    put(ws, "TODO.md", "needle\n", read=False)
+    put(ws, "data/copy/old.py", "needle\n", read=False)
+    return ws
+
+
+def test_a_search_leaves_out_ignored_folders_but_not_single_ignored_files(repo):
+    found = {"src/tracked.py", "src/new.py", "TODO.md"}
+    assert set(call(repo, "grep", pattern="needle", output_mode="files").splitlines()) == found
+    assert call(repo, "glob", pattern="**/old.py").startswith("No files match. (not searched, because .gitignore names them: data;")
+    assert "data; give one as path" in call(repo, "grep", pattern="nowhere")
+    (repo / "src/tracked.py").unlink()                        # still in git's list
+    assert set(call(repo, "grep", pattern="needle", output_mode="files").splitlines()) == found - {"src/tracked.py"}
+
+
+def test_an_ignored_folder_is_searched_when_it_is_named(repo):
+    assert call(repo, "grep", pattern="needle", path="data", output_mode="files") == "data/copy/old.py"
+    assert call(repo, "glob", pattern="*/old.py", path="data") == "data/copy/old.py"
+    assert call(repo, "glob", pattern="data/**/*.py") == "data/copy/old.py"
+
+
+def test_a_repository_inside_the_checkout_is_searched_too(repo):
+    inner = repo / "inner"
+    inner.mkdir()
+    _git(inner, "init", "-q")
+    put(repo, "inner/lib/x.py", "needle\n", read=False)
+    assert "inner/lib/x.py" in call(repo, "grep", pattern="needle", output_mode="files").splitlines()
+    assert call(repo, "glob", pattern="**/x.py") == "inner/lib/x.py"
+
+
+def test_searching_never_runs_a_program_the_repository_names(repo):
+    mark = repo.parent / "ran"
+    _git(repo, "config", "core.fsmonitor", f"echo x > '{mark.as_posix()}'; false")
+    subprocess.run(["git", "-C", str(repo), "ls-files", "--others"], capture_output=True)
+    assert mark.exists()                                      # git alone does run it
+    mark.unlink()
+    call(repo, "grep", pattern="needle")
+    call(repo, "glob", pattern="**/*.py")
+    assert repo_map.list_source_files(repo) and indexer.all_files(repo)
+    assert not mark.exists()
+
+
+def test_a_search_that_ran_out_of_time_says_so_in_every_mode(repo, monkeypatch):
+    monkeypatch.setattr(coding_tools, "_git_ls", lambda *a: None)
+    monkeypatch.setattr(coding_tools, "SEARCH_TIME_BUDGET_S", -1.0)
+    for mode in ("content", "files", "count"):
+        assert "ran out of time" in call(repo, "grep", pattern="needle", output_mode=mode)
+    assert "ran out of time" in call(repo, "glob", pattern="**/*.py")
 
 
 # ---- todo ------------------------------------------------------------------------

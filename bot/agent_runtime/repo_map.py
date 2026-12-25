@@ -145,7 +145,8 @@ _IDENT = re.compile(r"[A-Za-z_$][\w$]*")
 def _git_listing(root: Path) -> list[str] | None:
     """Tracked + untracked-but-not-ignored files under root (relative, posix), or None when root is not in a git repo."""
     try:
-        proc = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        proc = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", str(root), "ls-files", "-z",
+                               "--cached", "--others", "--exclude-standard"],
                               capture_output=True, timeout=20, check=False,
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError):

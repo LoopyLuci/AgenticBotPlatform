@@ -54,7 +54,8 @@ def module_of(path: str) -> str:
 # ---------------------------------------------------------------- listing
 def _git_files(root: Path) -> Optional[list[str]]:
     try:
-        proc = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        proc = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", str(root), "ls-files", "-z",
+                               "--cached", "--others", "--exclude-standard"],
                               capture_output=True, timeout=30, check=False,
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError):
