@@ -99,7 +99,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 | Skills (Agent) | Skill packs, quarantine and drafts | `settings/agent` |  |
 | User profiles (Agent) | What the agent learned about people | `settings/agent` |  |
 | Settings: Appearance & shortcuts | How ABP looks on this device and its keyboard shortcuts. | `settings/appearance` |  |
-| Appearance (Appearance & shortcuts) | Theme, accent, scale, density, icon (this device only) | `settings/appearance` |  |
+| Appearance (Appearance & shortcuts) | Light or dark, colour themes, your own colours, accent, scale, density, icon (this device only) | `settings/appearance` |  |
 | Customize UI (Appearance & shortcuts) | Describe a change, preview, apply | `settings/appearance` |  |
 | Keyboard shortcuts (Appearance & shortcuts) | Every shortcut, and changing them | `settings/appearance` |  |
 | Studio (Appearance & shortcuts) | Change the UI, see it live | `settings/appearance` |  |

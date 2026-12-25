@@ -13280,7 +13280,7 @@
   },
   {
    "cloud": false,
-   "desc": "Theme, accent, scale, density, icon (this device only)",
+   "desc": "Light or dark, colour themes, your own colours, accent, scale, density, icon (this device only)",
    "id": "setting:appearance/Appearance",
    "keywords": "card:appearance-theme-seg",
    "kind": "setting",

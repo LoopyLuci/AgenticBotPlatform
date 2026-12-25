@@ -45,7 +45,7 @@ is ABP's own code, written from OpenHuman's documented behaviour. This page trac
 | Notifications & activity | push, activity log | Had |
 | Voice (STT/TTS, meeting agent) | `bot/voice.py` (voice messages, spoken replies, `/audio/*` in the model gateway) | Done in part; a meeting agent is planned |
 | Realtime mascot | ScreenBuddy integration | Planned (with the ScreenBuddy module) |
-| Theme Studio | | Planned |
+| Theme Studio | Settings > Appearance > Colour theme (`theme-studio.js`): seven themes and your own, readable by construction | Done |
 | iOS companion | Android app + pairing | Had (Android) |
 | Cloud deploy of the core | Web Hosting (`bot/hosting`) | Had |
 | OS keyring for secrets | ABP's vault (`bot/vault.py`) | Had |

@@ -5,6 +5,32 @@
 // desktop app (desktop-app/ui/); tests/test_csp.py fails if the two differ.
 // It used to be an inline <script>; it is a file so each page's
 // Content-Security-Policy can forbid inline script (see bot/dashboard/server.py).
+// A colour theme (theme-studio.js): {light: {name: '#rrggbb'}, dark: {...}} on top of the page's own colours, or null for
+// those alone. Anything that is not a plain colour is left out. `only` shows one side whatever the light/dark setting says.
+(function () {
+  var ABP = window.ABP = window.ABP || {};
+  var sheet = null;
+  function rule(selector, scheme, vars) {
+    var out = 'color-scheme:' + scheme + ';';
+    Object.keys(vars || {}).forEach(function (k) {
+      if (/^[a-z0-9-]+$/.test(k) && /^#[0-9a-f]{6}$/.test(vars[k])) out += '--' + k + ':' + vars[k] + ';';
+    });
+    return selector + '{' + out + '}';
+  }
+  ABP.applyColours = function (theme, only) {
+    if (!sheet) {
+      if (!theme) return;
+      sheet = new CSSStyleSheet();
+      document.adoptedStyleSheets = document.adoptedStyleSheets.concat(sheet);
+    }
+    // :root three times outranks the page's own light, dark and accent rules
+    var root = ':root:root:root';
+    sheet.replaceSync(!theme ? '' : only ? rule(root + root, only, theme[only])
+      : rule(root, 'light', theme.light) + rule(root + '[data-theme="dark"]', 'dark', theme.dark)
+        + '@media (prefers-color-scheme:dark){' + rule(root + ':not([data-theme="light"])', 'dark', theme.dark) + '}');
+  };
+})();
+
 (function () {
   try {
     var root = document.documentElement;
@@ -19,6 +45,8 @@
     // Applied here too (not just after body loads) so a returning viewer's
     // collapsed sidebar never flashes wide for one frame.
     if (localStorage.getItem('bs-sidebar-collapsed') === '1') root.classList.add('bs-sidebar-collapsed');
+    var colours = localStorage.getItem('bs-ui-colours');
+    if (colours) window.ABP.applyColours(JSON.parse(colours).vars);
   } catch (_e) { /* localStorage unavailable (private mode, etc.) — fall back to defaults */ }
 })();
 

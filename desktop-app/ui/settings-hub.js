@@ -78,7 +78,7 @@
         ['Storage', 'File server, parity, backups', 'storage'],
         ['Files', 'Browse the server\'s files', 'files']] },
     { id: 'appearance', title: 'Appearance & shortcuts', desc: 'How ABP looks on this device and its keyboard shortcuts.',
-      items: [['Appearance', 'Theme, accent, scale, density, icon (this device only)', 'card:appearance-theme-seg'],
+      items: [['Appearance', 'Light or dark, colour themes, your own colours, accent, scale, density, icon (this device only)', 'card:appearance-theme-seg'],
         ['Keyboard shortcuts', 'Every shortcut, and changing them', 'do:shortcuts'],
         ['Customize UI', 'Describe a change, preview, apply', 'customize'],
         ['Studio', 'Change the UI, see it live', 'studio']] },

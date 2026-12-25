@@ -740,6 +740,17 @@
   .scoped-inputline { display:flex; align-items:center; gap:8px; padding:8px 12px; border-top:1px solid var(--line); flex:none; }
   .scoped-prompt { color:var(--accent-text); font-family:var(--font-mono); font-weight:700; }
   .scoped-inputline input { flex:1; background:none; border:none; outline:none; color:var(--ink); font-family:var(--font-mono); font-size:12.5px; }
+  .ts-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(128px,1fr)); gap:8px; margin-top:10px; }
+  .ts-theme { display:flex; align-items:center; gap:8px; padding:7px 9px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--ink); font:inherit; font-size:12.5px; text-align:left; cursor:pointer; }
+  .ts-theme[aria-pressed="true"] { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .ts-dots { display:inline-flex; gap:3px; padding:5px; border-radius:6px; border:1px solid var(--line); flex:none; }
+  .ts-dots i { width:9px; height:9px; border-radius:50%; outline:1px solid rgba(128,128,128,.35); }
+  .ts-dots.ts-default { width:43px; height:21px; box-sizing:border-box; background:linear-gradient(90deg,#f3f5f7 50%,#10141a 50%); }
+  .ts-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
+  .ts-editor { margin-top:10px; padding:2px 12px 12px; border:1px solid var(--line); border-radius:8px; }
+  .ts-editor textarea { width:100%; box-sizing:border-box; margin-top:10px; }
+  .ts-colour { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; }
+  .ts-colour input { width:34px; height:26px; padding:0; border:1px solid var(--line); border-radius:6px; background:none; cursor:pointer; }
 </style>
 </head>
 <body>
@@ -1120,6 +1131,7 @@
               <button data-theme-choice="system">System</button><button data-theme-choice="light">Light</button><button data-theme-choice="dark">Dark</button>
             </div>
           </div>
+          <div class="settingrow" style="display:block;" id="theme-studio"></div>
           <div class="settingrow">
             <div><div class="st">Accent color</div><div class="sd">Matches the same 5 choices as the Android app</div></div>
             <div class="accent-picker" id="appearance-accent-picker">
@@ -2647,6 +2659,7 @@
 <script src="likeness.js"></script>
 <script src="video.js"></script>
 <script src="local-chat.js"></script>
+<script src="theme-studio.js"></script>
 <script src="settings-hub.js"></script>
 <script src="kanban-board-mirror.js"></script>
 <script src="evals-panel.js"></script>
