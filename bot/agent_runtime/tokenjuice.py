@@ -27,6 +27,8 @@ from collections import Counter, OrderedDict
 from pathlib import Path
 from typing import Callable, Optional
 
+from bot.agent_runtime import regex_search
+
 MIN_BYTES = 2048
 KEEP_MIN_CHARS = 2000
 _PRIOR = {"grep": "search", "search_files": "search", "ripgrep": "search", "git_diff": "diff", "run_shell": "log",
@@ -347,10 +349,14 @@ def read(handle: str, start: int = 1, lines: int = 200, pattern: str = "") -> st
     rows = text.splitlines()
     if pattern:
         try:
-            rx = re.compile(pattern, re.I)
+            re.compile(pattern, re.I)
+            hits = [f"{i + 1}: {rows[i]}" for i in regex_search.matching_rows(rows, pattern, ignore_case=True)]
         except re.error as e:
             raise ValueError(f"pattern: {e}") from e
-        hits = [f"{i}: {x}" for i, x in enumerate(rows, 1) if rx.search(x)]
+        except regex_search.OutOfTime as e:
+            raise ValueError("pattern: it takes too long on this text; use a simpler one") from e
+        except (OSError, RuntimeError) as e:
+            raise ValueError(f"the search could not be run: {e}") from e
         return "\n".join(hits[:300]) + (f"\n[+{len(hits) - 300} more matches]" if len(hits) > 300 else "") if hits else "no line matches"
     start = max(1, int(start))
     part = rows[start - 1: start - 1 + max(1, min(int(lines), 2000))]

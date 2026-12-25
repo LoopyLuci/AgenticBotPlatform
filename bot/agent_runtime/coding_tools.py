@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 from bot import fsutil
-from bot.agent_runtime import toolspec, trash
+from bot.agent_runtime import regex_search, toolspec, trash
 from bot.agent_runtime.errors import ToolError, safe_path
 from bot.agent_runtime.state import safe_name, state_dir
 
@@ -510,7 +510,7 @@ def _ignored_note(ignored: list[str]) -> str:
     return f" (not searched, because .gitignore names them: {names}; give one as path to search it)"
 
 
-_TIMED_OUT = "the search ran out of time, so this is not everything; narrow the path"
+_TIMED_OUT = "the search ran out of time, so this is not everything; narrow the path or use a simpler pattern"
 
 
 def _path_match(names: list[str], pattern: list[str]) -> bool:
@@ -532,6 +532,25 @@ def _matches_glob(rel: str, pattern: Optional[str]) -> bool:
     return fnmatch.fnmatch(rel, pattern) or _path_match(rel.split("/"), pattern.split("/"))
 
 
+def _search_text(files: Iterable[Path], workspace: Path, text: str, mode: str, context: int, limit: int):
+    """Plain text, which is quick to look for: matched here, as the files are listed."""
+    needle, room = text.encode("utf-8"), limit
+    for file in files:
+        try:
+            if file.stat().st_size > MAX_FILE_BYTES:
+                continue
+            raw = file.read_bytes()
+        except OSError:
+            continue
+        if needle not in raw:
+            continue
+        rel = file.relative_to(workspace).as_posix()
+        found = regex_search.scan(rel, raw, lambda line: text in line, mode, context, room)
+        if found:
+            yield (rel, *found)
+            room -= found[0] if mode == "content" else 0
+
+
 def _grep_sync(workspace: Path, inp: dict) -> str:
     pattern = inp.get("pattern")
     if not isinstance(pattern, str) or not pattern:
@@ -551,49 +570,33 @@ def _grep_sync(workspace: Path, inp: dict) -> str:
     context = max(0, min(int(inp.get("context") or 0), 10))
     limit = max(1, min(int(inp.get("max_results") or GREP_DEFAULT_RESULTS), 2000))
     deadline = time.monotonic() + SEARCH_TIME_BUDGET_S
-    out: list[str] = []
-    files_with, counts, total, truncated = [], {}, 0, False
     listing = _listing(root, deadline)
-    needle = pattern.encode("utf-8") if not flags and (inp.get("fixed_strings") or re.escape(pattern) == pattern) else None
-    for file in listing.files:
-        rel = file.relative_to(workspace).as_posix()
-        if not _matches_glob(rel, inp.get("glob")):
-            continue
-        try:
-            if file.stat().st_size > MAX_FILE_BYTES:
-                continue
-            raw = file.read_bytes()
-        except OSError:
-            continue
-        if b"\x00" in raw[:4096] or (needle is not None and needle not in raw):
-            continue
-        lines = raw.decode("utf-8", errors="replace").split("\n")
-        hits = [i for i, line in enumerate(lines) if rx.search(line)]
-        if not hits:
-            continue
-        files_with.append(rel)
-        counts[rel] = len(hits)
-        if mode != "content":
-            if len(files_with) > limit:
+    files = (f for f in listing.files if _matches_glob(f.relative_to(workspace).as_posix(), inp.get("glob")))
+    if not flags and (inp.get("fixed_strings") or re.escape(pattern) == pattern):
+        found = _search_text(files, workspace, pattern, mode, context, limit)
+    else:                                                     # a pattern can take forever, so it is matched in its own process
+        found = regex_search.search_files([(f.relative_to(workspace).as_posix(), str(f)) for f in files], rx.pattern,
+                                          ignore_case=bool(flags), mode=mode, context=context, limit=limit,
+                                          max_bytes=MAX_FILE_BYTES, deadline=deadline)
+    out: list[str] = []
+    files_with, counts, total, truncated, timed_out = [], {}, 0, False, False
+    try:
+        for rel, count, shown, cut in found:
+            if (mode == "content" and total >= limit) or (mode != "content" and len(files_with) >= limit):
                 truncated = True
                 break
-            continue
-        shown = -1
-        for h in hits:
-            if total >= limit:
+            files_with.append(rel)
+            counts[rel] = count
+            out.extend(shown)
+            total += count
+            if cut:
                 truncated = True
                 break
-            lo, hi = max(0, h - context), min(len(lines) - 1, h + context)
-            if context and shown >= 0 and lo > shown + 1:
-                out.append("--")
-            for i in range(max(lo, shown + 1), hi + 1):
-                sep = ":" if i == h else "-"
-                out.append(f"{rel}{sep}{i + 1}{sep}{lines[i][:300]}")
-            shown = max(shown, hi)
-            total += 1
-        if truncated:
-            break
-    timed_out = time.monotonic() > deadline
+    except regex_search.OutOfTime:
+        timed_out = True
+    except (OSError, RuntimeError) as exc:
+        raise ToolError(f"the search could not be run: {exc}") from exc
+    timed_out = timed_out or time.monotonic() > deadline
     if mode == "files":
         out = files_with[:limit]
     elif mode == "count":

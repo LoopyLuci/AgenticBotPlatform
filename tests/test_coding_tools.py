@@ -5,11 +5,12 @@ import asyncio
 import json
 import os
 import subprocess
+import time
 
 import pytest
 
 from bot import fsutil
-from bot.agent_runtime import coding_tools, permissions, repo_map, toolspec, tools
+from bot.agent_runtime import coding_tools, permissions, regex_search, repo_map, toolspec, tools
 from bot.agent_runtime.errors import ToolError
 from bot.codeintel import indexer
 
@@ -494,3 +495,48 @@ def test_a_save_waits_while_another_program_has_the_file_open(ws, monkeypatch):
     monkeypatch.setattr(fsutil.os, "replace", busy_twice)
     call(ws, "edit_file", path="busy.txt", old_string="one", new_string="two")
     assert p.read_text(encoding="utf-8") == "two\n" and len(tries) == 3
+
+
+# ---- a pattern that never ends -----------------------------------------------------
+def test_a_pattern_that_takes_forever_does_not_stop_everything_else(ws, monkeypatch):
+    put(ws, "a.txt", "aaa\n", read=False)
+    put(ws, "b.txt", "a" * 60 + "b\n", read=False)            # hours for this pattern
+    monkeypatch.setattr(coding_tools, "SEARCH_TIME_BUDGET_S", 4.0)
+
+    async def main():
+        longest, done = 0.0, asyncio.Event()
+
+        async def others():
+            nonlocal longest
+            while not done.is_set():
+                t = time.monotonic()
+                await asyncio.sleep(0.02)
+                longest = max(longest, time.monotonic() - t)
+        task = asyncio.create_task(others())
+        out = await tools.execute_tool("grep", {"pattern": "(a+)+$"}, workspace=ws)
+        done.set()
+        await task
+        return out, longest
+
+    out, longest = asyncio.run(main())
+    assert out.startswith("a.txt:1:aaa") and "ran out of time" in out      # what it had found is kept
+    assert longest < 2.0
+
+
+def test_kept_output_is_searched_the_same_way(monkeypatch):
+    rows = ["one", "Two", "a" * 60 + "b"]
+    assert regex_search.matching_rows(rows, "^t", ignore_case=True) == [1]
+    with pytest.raises(regex_search.OutOfTime):
+        regex_search.matching_rows(rows, "(a+)+$", ignore_case=False, within_s=1.5)
+
+
+def test_text_and_pattern_searches_agree(ws):
+    for i in range(4):
+        put(ws, f"{i}.txt", "x\nhit\ny\nz\nw\nhit é\n", read=False)
+    for extra in ({}, {"context": 1}, {"max_results": 3}, {"max_results": 4}, {"output_mode": "files", "max_results": 2},
+                  {"output_mode": "files", "max_results": 4}, {"output_mode": "count"}):
+        text = call(ws, "grep", pattern="hit", **extra)
+        assert text == call(ws, "grep", pattern="hi[t]", **extra), extra
+    assert "stopped at 3" in call(ws, "grep", pattern="hit", max_results=3)
+    assert "more than 2 files" in call(ws, "grep", pattern="hit", output_mode="files", max_results=2)
+    assert "..." not in call(ws, "grep", pattern="hit", output_mode="files", max_results=4)
