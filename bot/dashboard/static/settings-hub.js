@@ -271,8 +271,10 @@ ${q && elsewhere.length ? `<div class="sh-card sh-else"><h3>Elsewhere in ABP</h3
         const on = t.value === 'true';
         try {
           await api('/api/config/set', { method: 'POST', body: JSON.stringify({ path: ['ollama', 'enabled'], value: on }) });
-          await api('/api/runtime/units/ollama/' + (on ? 'load' : 'unload'), { method: 'POST', body: '{}' }).catch(() => null);
-          toast(on ? 'Ollama is on.' : 'Ollama is off: hidden and never used.');
+          let why = '';                      // saved is not the same as done: the running part can refuse
+          await api('/api/runtime/units/ollama/' + (on ? 'load' : 'unload'), { method: 'POST', body: '{}' }).catch((e) => { why = errText(e); });
+          if (why) toast('Saved, but it only takes effect when ABP restarts: ' + why, 'error');
+          else toast(on ? 'Ollama is on.' : 'Ollama is off: hidden and never used.');
           load();
         } catch (e) { toast(errText(e), 'error'); }
         return;

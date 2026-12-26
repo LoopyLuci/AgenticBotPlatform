@@ -36,6 +36,14 @@ def test_everything_drawn_goes_through_the_escaper():
     assert "innerHTML" in js and "E(t.title)" in js and "E(h.resource)" in js
 
 
+def test_a_button_that_fails_says_so_and_the_refresh_does_not_wipe_it():
+    """Seen in a browser: approving, rejecting and pinning failed without a word, because load() cleared the message."""
+    js = (ROOT / "bot/dashboard/static" / JS).read_text(encoding="utf-8")
+    assert js.count("method: 'POST'") == 1, "every button goes through act()"
+    assert "actErr" not in js[js.index("async function load()"):js.index("function init()")]
+    assert 'role="alert"' in js and "E(actErr)" in js
+
+
 @pytest.fixture
 def client(monkeypatch, temp_db):
     monkeypatch.setenv("DASHBOARD_TOKEN", "test-token")

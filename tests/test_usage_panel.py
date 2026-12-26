@@ -24,7 +24,7 @@ def test_both_pages_mount_it_with_a_nav_item():
 
 def test_the_panel_shows_what_the_screen_promises():
     js = (ROOT / "bot/dashboard/static/usage-panel.js").read_text(encoding="utf-8")
-    for needle in ("blocked until", "429s", "toLocaleString", "setInterval", "data-days=\"7\"", "No model calls"):
+    for needle in ("blocked until", "Refused (limit)", "toLocaleString", "setInterval", "data-days=\"7\"", "No model calls"):
         assert needle in js, needle
     assert "http://" not in js and "https://" not in js, "no CDN or external address"
 

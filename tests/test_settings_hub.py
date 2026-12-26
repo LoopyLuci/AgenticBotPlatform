@@ -127,3 +127,10 @@ def test_settings_search_and_escaping():
     interpolations = re.findall(r"\$\{([^{}]*)\}", JS)
     risky = [i for i in interpolations if re.search(r"\b(?:label|desc|title|version|degraded|name)\b", i) and "E(" not in i]
     assert not risky, risky
+
+
+def test_the_ollama_switch_does_not_claim_what_did_not_happen():
+    """The setting is saved first and the running part is told second; when that part refuses, "Ollama is off" would be untrue."""
+    code = JS[JS.index("shSwitch === 'ollama'"):JS.index("dataset.shKey) return")]
+    assert ".catch(() => null)" not in code and "why = errText(e)" in code
+    assert code.index("if (why)") < code.index("Ollama is off: hidden and never used.")

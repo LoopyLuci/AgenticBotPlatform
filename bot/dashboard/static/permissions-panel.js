@@ -24,6 +24,8 @@
   let editing = null;              // index of the bot rule being edited, -1 for a new one, null for none
   let note = '';                   // result of the last action
   let rulesErr = '';
+  let errAt = 'top';    // next to what was pressed: 'top' (approvals), 'rules', 'pins' or 'marks'
+  let actErr = '';      // why the last change was not made; reading the rules again does not wipe it
   let lookup = null;               // result of a taint lookup by hand
 
   function css() {
@@ -116,7 +118,7 @@
         ${editing !== null && !locked ? ruleForm(editing >= 0 ? rules[editing] : null) : (locked ? '' : '<div class="pm-bar"><button class="btn" data-pm="rule-new">Add rule</button></div>')}`;
     }
     return `<h3>Host rules</h3>${hostPart}
-      <h3>Rules for one bot</h3><div class="pm-bar"><select id="pm-bot" aria-label="Bot">${opts}</select></div>${rulesErr ? `<p class="cardnote">${E(rulesErr)}</p>` : ''}${botPart}`;
+      <h3>Rules for one bot</h3><div class="pm-bar"><select id="pm-bot" aria-label="Bot">${opts}</select></div>${errLine('rules')}${rulesErr ? `<p class="cardnote">${E(rulesErr)}</p>` : ''}${botPart}`;
   }
 
   // ---- MCP pins and taint ----
@@ -143,12 +145,12 @@
     if (!root) return;
     const keep = document.activeElement && document.activeElement.id;
     const val = keep && $(keep) && 'value' in $(keep) ? $(keep).value : null;
-    root.innerHTML = `<div class="pm-bar"><button class="btn" data-pm="refresh">Refresh</button><span class="pm-note">Updates while this screen is open${note ? ' · ' + E(note) : ''}</span></div>
+    root.innerHTML = `<div class="pm-bar"><button class="btn" data-pm="refresh">Refresh</button><span class="pm-note">Updates while this screen is open${note ? ' · ' + E(note) : ''}</span></div>${errLine('top')}
       ${live.err ? `<p class="cardnote">Some data is unavailable: ${E(live.err)}</p>` : ''}
       <div class="pm-block"><h2>Approvals</h2>${renderApprovals()}</div>
       <div class="pm-block"><h2>Permission rules</h2>${renderRules()}</div>
-      <div class="pm-block"><h2>MCP tool pins</h2>${renderPins()}</div>
-      <div class="pm-block"><h2>Untrusted sessions</h2>${renderTaint()}</div>`;
+      <div class="pm-block"><h2>MCP tool pins</h2>${errLine('pins')}${renderPins()}</div>
+      <div class="pm-block"><h2>Untrusted sessions</h2>${errLine('marks')}${renderTaint()}</div>`;
     if (keep && $(keep)) { try { if (val != null) $(keep).value = val; $(keep).focus(); } catch (_) {} }
   }
 
@@ -198,9 +200,14 @@
     return editing !== null || (a && a.closest && a.closest('#pm-root') && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName));
   }
 
+  function errLine(where) {
+    return actErr && errAt === where ? `<p class="cardnote" role="alert"><b>That did not work.</b> ${E(actErr)}</p>` : '';
+  }
+
   // ---- actions ----
-  async function act(fn, done) {
-    try { await fn(); note = done; rulesErr = ''; } catch (e) { note = ''; rulesErr = errText(e); }
+  async function act(fn, done, where) {
+    errAt = where || 'top';
+    try { await fn(); note = done; actErr = ''; } catch (e) { note = ''; actErr = errText(e); }
     await loadLive();
     await loadRules();
     render();
@@ -226,32 +233,32 @@
       const rules = bot ? (bot.instance.rules || []).slice() : [];
       if (a === 'refresh') { note = ''; load(true); }
       else if (a === 'decide') act(() => api(`/api/approvals/${encodeURIComponent(el.dataset.id)}/resolve`, { method: 'POST', body: JSON.stringify({ outcome: el.dataset.outcome }) }), el.dataset.outcome === 'deny' ? 'Denied.' : 'Approved.');
-      else if (a === 'pin') act(() => api('/api/mcp/pins/approve', { method: 'POST', body: JSON.stringify({ server: el.dataset.server, tool: el.dataset.tool }) }), 'Tool approved.');
-      else if (a === 'taint-clear') act(() => api('/api/agent/taint/clear', { method: 'POST', body: JSON.stringify({ session: el.dataset.session }) }), 'Mark cleared.').then(() => { lookup = null; render(); });
+      else if (a === 'pin') act(() => api('/api/mcp/pins/approve', { method: 'POST', body: JSON.stringify({ server: el.dataset.server, tool: el.dataset.tool }) }), 'Tool approved.', 'pins');
+      else if (a === 'taint-clear') act(() => api('/api/agent/taint/clear', { method: 'POST', body: JSON.stringify({ session: el.dataset.session }) }), 'Mark cleared.', 'marks').then(() => { lookup = null; render(); });
       else if (a === 'taint-look') {
         const s = (($('pm-session') || {}).value || '').trim();
-        if (s) api('/api/agent/taint?session=' + encodeURIComponent(s)).then((t) => { lookup = t; render(); }).catch((e) => { rulesErr = errText(e); render(); });
+        if (s) api('/api/agent/taint?session=' + encodeURIComponent(s)).then((t) => { lookup = t; actErr = ''; render(); }).catch((e) => { errAt = 'marks'; actErr = errText(e); render(); });
       }
       else if (a === 'rule-new') { editing = -1; render(); }
       else if (a === 'rule-edit') { editing = Number(el.dataset.i); render(); }
       else if (a === 'rule-cancel') { editing = null; render(); }
       else if (a === 'rule-save') {
         const r = readRule();
-        if (!r.tool) { rulesErr = 'A rule needs a tool (a name, class:<permission> or *).'; render(); return; }
+        if (!r.tool) { errAt = 'rules'; actErr = 'A rule needs a tool (a name, class:<permission> or *).'; render(); return; }
         if (editing >= 0) rules[editing] = r; else rules.push(r);
         editing = null;
-        act(() => putBot({ rules }), 'Rule saved.');
+        act(() => putBot({ rules }), 'Rule saved.', 'rules');
       }
       else if (a === 'rule-del') {
         const i = Number(el.dataset.i), r = rules[i];
         if (!r || !window.confirm('Delete this rule?\n\n' + [r.decision, r.tool, r.match].filter(Boolean).join(' '))) return;
         rules.splice(i, 1);
-        act(() => putBot({ rules }), 'Rule deleted.');
+        act(() => putBot({ rules }), 'Rule deleted.', 'rules');
       }
     });
     root.addEventListener('change', (ev) => {
       if (ev.target.id === 'pm-bot') { botId = ev.target.value; editing = null; loadRules().then(render); }
-      else if (ev.target.id === 'pm-bot-mode') act(() => putBot({ mode: ev.target.value }), 'Mode saved.');
+      else if (ev.target.id === 'pm-bot-mode') act(() => putBot({ mode: ev.target.value }), 'Mode saved.', 'rules');
     });
     const onHash = () => { if ((location.hash || '').replace('#', '') === 'permissions') load(true); };
     window.addEventListener('hashchange', onHash);

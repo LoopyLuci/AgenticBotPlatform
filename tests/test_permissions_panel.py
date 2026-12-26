@@ -61,3 +61,15 @@ def test_the_panel_only_calls_routes_that_exist_with_the_right_methods(client):
     for method, path in calls:
         assert exists(method, path), (method, path)
     assert client.get("/static/permissions-panel.js").status_code == 200
+
+
+def test_a_change_that_was_not_saved_says_so_after_the_rules_are_read_again():
+    """act() reads the rules again after every change, and that used to clear the reason a rule was not saved."""
+    js = (ROOT / "bot/dashboard/static/permissions-panel.js").read_text(encoding="utf-8")
+    act = js[js.index("async function act("):]
+    act = act[:act.index("\n  }\n")]
+    assert "actErr = errText(e)" in act and "await loadRules()" in act
+    assert "actErr =" not in js[js.index("async function loadRules()"):js.index("async function act(")]
+    assert 'role="alert"' in js and "E(actErr)" in js
+    for place in ("top", "rules", "pins", "marks"):      # next to what was pressed, in each part of the screen
+        assert js.count("${errLine('" + place + "')}") == 1, place

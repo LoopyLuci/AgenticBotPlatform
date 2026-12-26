@@ -21,7 +21,8 @@
   let packList = [];    // handoff packs, newest first, from /api/capacity/handoff
   let cond = null;      // {queue, escalations, integrations} from /api/conductor/status
   let loading = false;
-  let err = '';
+  let err = '';         // why the board could not be read
+  let actErr = '';      // why the last button did not work; stays until the next one
 
   function css() {
     if ($('co-css')) return;
@@ -66,7 +67,7 @@
     const until = (ms) => (ms ? ' until ' + new Date(ms * 1000).toLocaleString() : '');
     const why = o ? 'pinned by ' + E(o.actor) + until(o.expires_at) + (o.reason ? ' - ' + E(o.reason) : '')
       : (a.state !== 'cloud-led' ? E(a.reason) + until(a.until) : 'automatic');
-    const opts = ['auto', 'cloud-led', 'hybrid', 'local-only'].map((s) => `<option value="${s}">${s}</option>`).join('');
+    const opts = ['auto', 'cloud-led', 'hybrid', 'local-only'].map((s) => `<option value="${s}"${o && o.state === s ? ' selected' : ''}>${s}</option>`).join('');
     const pr = cap.probe || {};
     const last = pr.last ? (pr.last.ok ? 'answered' : (pr.last.status || 'failed')) + ' ' + new Date(pr.last.ts * 1000).toLocaleTimeString() : 'none yet';
     const probe = bad && pr.enabled
@@ -95,6 +96,12 @@
       <p class="co-note">Approving records the decision; it does not push. Models: local only.</p></div>`;
   }
 
+  // A button's request: a failure stays on the screen, the refresh that follows does not wipe it.
+  function act(what, path, body) {
+    actErr = '';
+    return api(path, { method: 'POST', body: JSON.stringify(body) }).catch((e) => { actErr = what + ' did not work: ' + errText(e); }).finally(load);
+  }
+
   function blockWhy(t) {
     if (t.reason === 'deps') return 'waiting for ' + (t.waiting_for || []).length + ' task(s) to finish';
     if (t.reason === 'locks') return 'locked by ' + (t.holders || []).map((h) => (h.agent || h.owner || '?') + (h.title ? ' (' + h.title + ')' : '')).join(', ');
@@ -112,13 +119,15 @@
     const head = d
       ? `<p><span class="co-chip">${E(d.backend === 'sentinel' ? 'AgentSentinel board' : 'ABP local board')}</span>${d.enabled ? '' : ' <span class="co-chip bad">sub-agent coordination off</span>'}
          <span class="co-note"> ${E((ag.idle || []).length)} idle agent(s), ${E((ag.gone || []).length)} gone</span></p>` : '';
-    const cards = boards.length ? boards.map((n) => boardCard(n, d.summary.boards[n])).join('') : `<p class="co-empty">${d ? 'No work on the board yet. Sub-agents and swarm runs appear here as they start.' : 'Loading…'}</p>`;
-    const rows = ((tasks && tasks.tasks) || []).map((t) => `<tr><td>${chip(t.state)}</td><td>${E(t.title)}<br><span class="co-note co-mono">${E(t.board)}</span></td><td>${E(t.owner || '-')}</td><td>${E(t.attempts)}/${E(t.max_attempts)}</td><td>${E(t.note || '')}</td></tr>`).join('');
-    root.innerHTML = (err ? `<p class="cardnote">Coordination unavailable: ${E(err)}</p>` : '') + head +
+    const shown = boards.filter((n) => !f.board || n === f.board);
+    const cards = shown.length ? shown.map((n) => boardCard(n, d.summary.boards[n])).join('') : `<p class="co-empty">${d ? 'No work on the board yet. Sub-agents and swarm runs appear here as they start.' : err ? 'The board could not be read. This page keeps trying.' : 'Loading…'}</p>`;
+    const rows = ((tasks && tasks.tasks) || []).map((t) => `<tr><td>${chip(t.state)}</td><td>${E(t.title)}<br><span class="co-note co-mono">${E(t.board)}</span></td><td>${E(t.owner || '-')}</td><td>${E(t.attempts)} of ${E(t.max_attempts)}</td><td>${E(t.note || '')}</td></tr>`).join('');
+    root.innerHTML = (err ? `<p class="cardnote">Coordination unavailable: ${E(err)}</p>` : '') +
+      (actErr ? `<p class="cardnote" role="alert"><span class="co-chip bad">not done</span> ${E(actErr)}</p>` : '') + head +
       `<div class="co-bar"><select id="co-board" aria-label="Board"><option value="">All boards</option>${boards.map((b) => `<option value="${E(b)}"${f.board === b ? ' selected' : ''}>${E(b)}</option>`).join('')}</select>
         <select id="co-state" aria-label="State"><option value="">Any state</option>${STATES.map((s) => `<option value="${s}"${f.state === s ? ' selected' : ''}>${s}</option>`).join('')}</select>
         <button class="btn" data-co="apply">Apply</button><button class="btn" data-co="refresh">Refresh</button></div>` +
-      capacityCard() + conductorCard() + cards + `<h3>Tasks</h3><div class="co-scroll"><table class="co-table"><thead><tr><th>State</th><th>Task</th><th>Owner</th><th>Attempts</th><th>Note</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="co-empty">No tasks match.</td></tr>'}</tbody></table></div>`;
+      capacityCard() + conductorCard() + cards + `<h3>Tasks</h3><div class="co-scroll"><table class="co-table"><thead><tr><th>State</th><th>Task</th><th>Owner</th><th title="How often its agent stopped answering and the task was handed out again, and how often that may happen">Restarts</th><th>Note</th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="co-empty">${tasks ? 'No tasks match.' : '-'}</td></tr>`}</tbody></table></div>`;
     if (keep && $(keep)) { try { $(keep).focus(); } catch (_) {} }
   }
 
@@ -129,8 +138,7 @@
       const p = new URLSearchParams({ limit: '200' });
       if (f.board) p.set('board', f.board);
       if (f.state) p.set('state', f.state);
-      const q = f.board ? '?board=' + encodeURIComponent(f.board) : '';
-      const [s, t] = await Promise.all([api('/api/coordination/summary' + q), api('/api/coordination/tasks?' + p.toString())]);
+      const [s, t] = await Promise.all([api('/api/coordination/summary'), api('/api/coordination/tasks?' + p.toString())]);
       data = s; tasks = t; err = '';
       try { cap = await api('/api/capacity/state'); } catch (_) { cap = null; }
       try { packList = ((await api('/api/capacity/handoff?limit=10')) || {}).packs || []; } catch (_) { packList = []; }
@@ -153,18 +161,17 @@
       if (!el) return;
       if (el.dataset.co === 'cap-set' || el.dataset.co === 'cap-clear') {
         const st = el.dataset.co === 'cap-clear' ? 'auto' : (($('co-cap-state') || {}).value || 'auto');
-        const call = st === 'auto' ? api('/api/capacity/clear', { method: 'POST', body: '{}' })
-          : api('/api/capacity/override', { method: 'POST', body: JSON.stringify({ state: st, reason: 'set on the Coordination page' }) });
-        call.catch((e) => { err = errText(e); }).finally(load);
+        if (st === 'auto') act('Going back to automatic', '/api/capacity/clear', {});
+        else act('Pinning ' + st, '/api/capacity/override', { state: st, reason: 'set on the Coordination page' });
         return;
       }
       if (el.dataset.co === 'cond-approve' || el.dataset.co === 'cond-reject') {
         const verb = el.dataset.co === 'cond-approve' ? 'approve' : 'reject';
-        api('/api/conductor/queue/' + encodeURIComponent(el.dataset.id) + '/' + verb, { method: 'POST', body: JSON.stringify({ by: 'owner (dashboard)', note: '' }) }).catch((e) => { err = errText(e); }).finally(load);
+        act(verb === 'approve' ? 'Approving' : 'Rejecting', '/api/conductor/queue/' + encodeURIComponent(el.dataset.id) + '/' + verb, { by: 'owner (dashboard)', note: '' });
         return;
       }
       if (el.dataset.co === 'cap-probe') {
-        api('/api/capacity/probe', { method: 'POST', body: JSON.stringify({ force: true }) }).catch((e) => { err = errText(e); }).finally(load);
+        act('The probe', '/api/capacity/probe', { force: true });
         return;
       }
       if (el.dataset.co === 'apply') f = { board: ($('co-board') || {}).value || '', state: ($('co-state') || {}).value || '' };

@@ -17,6 +17,7 @@
   let data = null;
   let visible = false;
   let loading = false;
+  let err = '';
 
   function css() {
     if ($('ul-css')) return;
@@ -29,7 +30,7 @@
 .ul-table{width:100%;border-collapse:collapse;font-size:12.5px}
 .ul-table th{text-align:left;color:var(--muted);font-weight:600;padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}
 .ul-table td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
-.ul-table td.n{text-align:right;font-variant-numeric:tabular-nums}
+.ul-table th.n{text-align:right}.ul-table td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ul-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
 .ul-chip.critical{background:var(--critical-soft);color:var(--critical-ink)}
 .ul-limit{margin:0 0 6px;min-width:220px}
@@ -63,13 +64,13 @@
     const models = ((data && data.models) || []).filter((m) => ((m['d' + days] || {}).calls || 0) > 0 || m.blocked_until);
     const body = models.length
       ? models.map(row).join('')
-      : `<tr><td colspan="7" class="ul-empty">No model calls in the last ${days === 1 ? 'day' : days + ' days'} yet. Usage appears here as soon as an agent or bot calls a model.</td></tr>`;
-    root.innerHTML = `<div class="ul-bar" role="group" aria-label="Period">
+      : err ? '<tr><td colspan="7" class="ul-empty">-</td></tr>' : `<tr><td colspan="7" class="ul-empty">No model calls in the last ${days === 1 ? 'day' : days + ' days'} yet. Usage appears here as soon as an agent or bot calls a model.</td></tr>`;
+    root.innerHTML = (err ? `<p class="cardnote" role="alert">Usage unavailable: ${E(err)}</p>` : '') + `<div class="ul-bar" role="group" aria-label="Period">
         <button class="btn ${days === 1 ? 'on' : ''}" data-ul="days" data-days="1" aria-pressed="${days === 1}">Last 1 day</button>
         <button class="btn ${days === 7 ? 'on' : ''}" data-ul="days" data-days="7" aria-pressed="${days === 7}">Last 7 days</button>
         <button class="btn" data-ul="refresh">Refresh</button>
         <span class="ul-note">${data ? `Times in your local time zone · updates every ${REFRESH_MS / 1000}s while open` : ''}</span></div>
-      <div class="ul-scroll"><table class="ul-table"><thead><tr><th>Model</th><th>Calls</th><th>Tokens</th><th>429s</th><th>Errors</th><th>Last used</th><th>Limits</th></tr></thead>
+      <div class="ul-scroll"><table class="ul-table"><thead><tr><th>Model</th><th class="n">Calls</th><th class="n">Tokens</th><th class="n" title="Calls the provider refused because a limit was reached (HTTP 429)">Refused (limit)</th><th class="n">Errors</th><th>Last used</th><th>Limits</th></tr></thead>
       <tbody>${body}</tbody></table></div>`;
   }
 
@@ -78,11 +79,12 @@
     loading = true;
     try {
       data = await api('/api/models/usage-limits');
-      render();
+      err = '';
     } catch (e) {
-      $('ul-root').innerHTML = `<p class="cardnote">Usage unavailable: ${E(errText(e))}</p>`;
+      err = errText(e);                     // what was there before stays, with the reason it is not newer
     } finally {
       loading = false;
+      render();
     }
   }
 
