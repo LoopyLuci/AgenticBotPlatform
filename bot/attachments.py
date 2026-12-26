@@ -20,6 +20,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Optional
 
+from bot import fsutil
 from bot.envfile import PROJECT_ROOT
 
 ATTACHMENTS_DIR = PROJECT_ROOT / "data" / "attachments"
@@ -144,7 +145,7 @@ async def write_chunk(session_id: str, index: int, request: Any) -> None:
     with open(tmp, "wb") as f:  # noqa: ASYNC230 — local-disk chunk writes; the await is the network read
         async for part in request.stream():
             f.write(part)
-    tmp.replace(dest)
+    fsutil.replace(tmp, dest)
 
 
 def assemble_upload(session_id: str) -> dict[str, Any]:

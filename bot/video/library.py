@@ -14,6 +14,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Optional
 
+from bot import fsutil
 from bot.video import media, store
 
 VIDEO_EXT = {".webm", ".mp4", ".mov", ".mkv"}
@@ -88,7 +89,7 @@ def _label_frames(src: Path, dst: Path, text_id: str) -> None:
         media.mux_audio(tmp, src, dst)
         tmp.unlink(missing_ok=True)
     else:
-        tmp.replace(dst)
+        fsutil.replace(tmp, dst)
 
 
 def manifest(*, asset_id: str, job: dict | None, workflow: str, model: str, prompt: str, seed: Any, backend: str,

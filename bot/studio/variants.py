@@ -13,6 +13,7 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
+from bot import fsutil
 from bot.envfile import CODE_ROOT, PROJECT_ROOT
 
 # The UI a variant may change: the dashboard and the desktop app's pages, scripts and styles.
@@ -73,7 +74,7 @@ def _save_meta(vid: str, m: dict) -> None:
     p = _dir(vid) / "meta.json"
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(m, indent=1), encoding="utf-8")
-    tmp.replace(p)
+    fsutil.replace(tmp, p)
 
 
 def create(name: str = "", *, note: str = "", base: str = "", group: str = "", origin: str = "person") -> dict:

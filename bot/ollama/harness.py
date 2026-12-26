@@ -18,6 +18,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from bot import fsutil
 from bot.ollama import client
 from bot.ollama.client import OllamaError
 
@@ -340,7 +341,7 @@ def move_models(source: Optional[str] = None, *, on_progress: Optional[Callable[
             if b.name.startswith("sha256-") and _sha256(tmp) != b.name.split("-", 1)[1]:
                 tmp.unlink(missing_ok=True)
                 raise OllamaError(f"copy of {b.name} did not match its checksum; nothing was removed")
-            tmp.replace(dest)
+            fsutil.replace(tmp, dest)
             moved += 1
         done += b.stat().st_size
         if on_progress:

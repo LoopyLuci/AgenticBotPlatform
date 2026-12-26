@@ -14,6 +14,7 @@ import shutil
 import sys
 from typing import Optional
 
+from bot import fsutil
 from bot.hosting import accounts, procs
 from bot.hosting.store import HostingError, load, root, update
 
@@ -64,7 +65,7 @@ def install_cloudflared() -> dict:
             dest.write_bytes(t.extractfile(member).read())
         tmp.unlink()
     else:
-        tmp.replace(dest)
+        fsutil.replace(tmp, dest)
     dest.chmod(0o755)
     return {"path": str(dest), "sha256": h.hexdigest(), "source": CLOUDFLARED_RELEASES + asset}
 

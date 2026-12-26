@@ -33,6 +33,7 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
+from bot import fsutil
 from bot.wasm_plugins import runtime as rt
 
 logger = logging.getLogger("bot.wasm_plugins")
@@ -76,7 +77,7 @@ def _save_state(state: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(state, indent=2, sort_keys=True), encoding="utf-8")
-    tmp.replace(path)
+    fsutil.replace(tmp, path)
 
 
 _state_lock = threading.RLock()

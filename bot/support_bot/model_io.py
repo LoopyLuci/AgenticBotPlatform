@@ -19,6 +19,7 @@ import os
 from pathlib import Path
 from typing import Any, Optional
 
+from bot import fsutil
 from bot.envfile import PROJECT_ROOT
 
 FORMAT_VERSION = 1
@@ -69,7 +70,7 @@ def save_model(
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data), encoding="utf-8")
-    tmp.replace(path)  # atomic on the same filesystem
+    fsutil.replace(tmp, path)  # atomic on the same filesystem
 
 
 def load_model(path: Path = CURRENT_PATH) -> Optional[dict[str, Any]]:

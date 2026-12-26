@@ -13,6 +13,7 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from bot import fsutil
 from bot.video import store
 
 SPEC = Path(__file__).with_name("models.json")
@@ -143,7 +144,7 @@ def download(model_id: str, *, progress: Callable[[str, int, int], Any] | None =
         if sha != f["sha256"]:
             part.unlink(missing_ok=True)
             raise ValueError(f"{f['name']}: SHA-256 {sha[:12]}... does not match the registry ({f['sha256'][:12]}...)")
-        part.replace(dest)
+        fsutil.replace(part, dest)
         _remember(dest, sha)
     return verify(model_id)
 

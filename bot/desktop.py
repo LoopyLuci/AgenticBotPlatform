@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
-from bot import db, envfile
+from bot import db, envfile, fsutil
 from bot.config import config
 
 logger = logging.getLogger("bot.desktop")
@@ -282,7 +282,7 @@ def _save_mcp_config(data: dict[str, Any]) -> None:
     tmp = path.with_suffix(".json.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
-    tmp.replace(path)
+    fsutil.replace(tmp, path)
 
 
 def list_mcp_servers() -> list[dict[str, Any]]:
