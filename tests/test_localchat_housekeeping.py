@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from bot.backends.base import BackendResult
 from bot.localchat import chat, housekeeping, store
+from localchat_turns import finished
 
 CODER = "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:Qwen3-Coder-30B-A3B-Instruct-UD-Q4_K_XL"
 H = {"X-Dashboard-Token": "test-token"}
@@ -42,7 +43,7 @@ def _turn(sid, text):
 
     async def go():
         await chat.send(sid, text, _bc(frames))
-        await asyncio.wait_for(chat._running[sid], 10)
+        await finished(chat._running[sid])
     asyncio.run(go())
     return frames
 

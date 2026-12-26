@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from bot.backends.base import BackendResult
 from bot.localchat import chat, store, worktrees
+from localchat_turns import finished
 
 CODER = "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:Qwen3-Coder-30B-A3B-Instruct-UD-Q4_K_XL"
 ID = ["-c", "user.name=T", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
@@ -81,7 +82,7 @@ def _bc(frames):
 
 async def _turn(sid, text, frames):
     await chat.send(sid, text, _bc(frames))
-    await asyncio.wait_for(chat._running[sid], 10)
+    await finished(chat._running[sid])
 
 
 @pytest.fixture
@@ -215,7 +216,7 @@ def test_an_approval_puts_the_session_on_needs_you_and_back(agent):
         await ctx["stream_notify"](Ev())
         assert store.get(s["id"])["status"] == "working"
         agent.gate.set()
-        await asyncio.wait_for(chat._running[s["id"]], 10)
+        await finished(chat._running[s["id"]])
     asyncio.run(go())
     assert any(f.get("type") == "local_chat_approval" and f["approval_id"] == 7 for f in frames)
 
@@ -267,13 +268,13 @@ def test_steer_reaches_the_running_turn_and_queue_waits_for_the_next(agent):
         while not q.empty():
             seen_steer.append(q.get_nowait())
         agent.gate.set()
-        await asyncio.wait_for(chat._running[s["id"]], 10)
-        for _ in range(100):                          # the queued message starts by itself
+        await finished(chat._running[s["id"]])
+        for _ in range(3000):                         # the queued message starts by itself (at most a minute)
             if len(agent.calls) == 2 and not chat.is_running(s["id"]):
                 break
             await asyncio.sleep(0.02)
         if chat.is_running(s["id"]):
-            await asyncio.wait_for(chat._running[s["id"]], 10)
+            await finished(chat._running[s["id"]])
     asyncio.run(go())
     assert seen_steer == ["also do X"]
     assert [c["prompt"] for c in agent.calls] == ["first", "then do Y"]

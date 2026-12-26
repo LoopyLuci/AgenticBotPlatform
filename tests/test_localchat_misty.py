@@ -11,6 +11,7 @@ from bot.backends.base import BackendResult
 from bot.localchat import catalog, chat, factory, misty_turn, store
 from bot.modelmistress import client
 from bot.modelmistress.client import MMError
+from localchat_turns import finished
 
 STATUS = {"ready": True, "next": [], "rag": {"collections": [{"collection": "default", "sources": 171, "chunks": 9}]}, "roster": [
     {"role": "fast", "status": "ready", "model": "small-q4", "loaded": False, "hardware": {"runs_on": "cpu", "label": "Small 4b on CPU"}},
@@ -101,7 +102,7 @@ def _turn(sid, text, frames=None, **kw):
 
     async def go():
         out = await chat.send(sid, text, broadcast, **kw)
-        await asyncio.wait_for(chat._running[sid], 60)
+        await finished(chat._running[sid])
         return out
     return asyncio.run(go())
 

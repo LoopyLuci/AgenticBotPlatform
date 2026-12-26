@@ -1,7 +1,7 @@
 """Local Chat sessions and their messages.
 
 One small SQLite file in the agent state folder (data/agent/localchat/localchat.db), a connection per call (nothing cached, a reload
-loses nothing). A session keeps its own choices - model, mode, autonomy, workspace, cloud assist - so reopening it after a restart
+loses nothing; one more stays open while a chat is in use, only so that writes are quick: see _keep_open). A session keeps its own choices - model, mode, autonomy, workspace, cloud assist - so reopening it after a restart
 (or a crash) puts everything back as it was. A turn's reply is stored when it finishes; a turn that never finished is marked as
 such on the next start instead of looking complete.
 
@@ -16,6 +16,7 @@ from __future__ import annotations
 import contextlib
 import json
 import sqlite3
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -82,11 +83,73 @@ def _migrate(conn: sqlite3.Connection) -> None:
             have[table].add(column)
 
 
+# When the last connection to a WAL database closes, SQLite copies the log back and flushes the disk. With a connection per
+# call that would be every message and status change: 0.7 to 3 s each was measured on a busy disk, against under a millisecond
+# with another connection open. It goes away again after a short idle time, so the file can be moved or replaced (a restore).
+IDLE_S = 20.0
+_lock = threading.Lock()
+_open: Optional[tuple[str, sqlite3.Connection]] = None
+_used = 0.0
+_timer: Optional[threading.Timer] = None
+
+
+def _keep_open(path: str) -> None:
+    global _open, _used, _timer
+    with _lock:
+        _used = time.monotonic()
+        if _open and _open[0] != path:
+            _open[1].close()
+            _open = None
+        if _open is None:
+            conn = sqlite3.connect(path, timeout=30, check_same_thread=False)      # closed by the timer's thread
+            try:
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.execute("SELECT count(*) FROM sqlite_master").fetchall()      # a connection opens the file on first use
+            except sqlite3.Error:       # busy or read-only: slower, but everything still works
+                conn.close()
+                return
+            _open = (path, conn)
+        if _timer is None:
+            _timer = _start_timer(IDLE_S)
+
+
+def _start_timer(seconds: float) -> threading.Timer:
+    t = threading.Timer(seconds, _idle)
+    t.daemon = True
+    t.start()
+    return t
+
+
+def _idle() -> None:
+    global _timer
+    with _lock:
+        left = _used + IDLE_S - time.monotonic()
+        _timer = _start_timer(left) if left > 0 and _open else None
+        if _timer is None:
+            _close_kept()
+
+
+def _close_kept() -> None:
+    global _open
+    if _open:
+        _open[1].close()
+        _open = None
+
+
+def release() -> None:
+    """Close the kept connection now: call it before moving or replacing the file."""
+    with _lock:
+        _close_kept()
+
+
 @contextlib.contextmanager
 def _db() -> Iterator[sqlite3.Connection]:
-    conn = sqlite3.connect(str(db_path()), timeout=30)
+    path = str(db_path())
+    _keep_open(path)
+    conn = sqlite3.connect(path, timeout=30)
     conn.row_factory = sqlite3.Row
     try:
+        conn.execute("PRAGMA synchronous=NORMAL")       # with WAL: safe against a crash, and no disk flush per commit
         conn.executescript(_SCHEMA)
         _migrate(conn)
         yield conn

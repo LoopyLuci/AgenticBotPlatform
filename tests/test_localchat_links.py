@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from bot.backends.base import BackendResult
 from bot.localchat import chat, links, store, worktrees
+from localchat_turns import finished
 
 CODER = "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:Qwen3-Coder-30B-A3B-Instruct-UD-Q4_K_XL"
 ID = ["-c", "user.name=T", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
@@ -67,7 +68,7 @@ def _bc(frames):
 
 async def _turn(sid, text, frames):
     await chat.send(sid, text, _bc(frames))
-    await asyncio.wait_for(chat._running[sid], 120)      # a worktree on a busy disk takes a while
+    await finished(chat._running[sid])
 
 
 H = {"X-Dashboard-Token": "test-token"}

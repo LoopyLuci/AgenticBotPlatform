@@ -381,6 +381,9 @@ def restore_backup(name: str, *, parts: tuple[str, ...] = ("db", "config", "secr
     if "chats" in parts:
         chats = _chat_sources()
         folder = Path(os.environ.get("ABP_AGENT_STATE_DIR", "").strip() or PROJECT_ROOT / "data" / "agent")
+        from bot.localchat import store as chat_store
+
+        chat_store.release()
         for name_ in manifest["files"]:
             if name_.startswith(CHATS):
                 _swap(src / name_, chats.get(name_) or folder / name_[len(CHATS):])

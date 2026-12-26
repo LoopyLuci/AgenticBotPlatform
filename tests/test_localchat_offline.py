@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from bot.agent_runtime import approval
 from bot.agent_runtime.transports.base import NormalizedResponse, ToolCall
 from bot.localchat import catalog, chat, factory, store
+from localchat_turns import finished
 
 from test_localchat import CODER, REPORTS, SMALL, _hub
 
@@ -130,7 +131,7 @@ def test_the_whole_local_chat_flow_works_with_the_network_down(repo, client, off
 
     async def go():
         await chat.send(s["id"], "write offline.txt", approve)
-        await asyncio.wait_for(chat._running[s["id"]], 30)
+        await finished(chat._running[s["id"]])
     asyncio.run(go())
     assert store.messages(s["id"])[-1]["text"] == "Done offline."
     wt = Path(store.get(s["id"])["worktree"]["path"])
@@ -169,7 +170,7 @@ def test_a_hub_that_is_down_or_degraded_is_said_plainly(temp_db, monkeypatch):
 
         async def go():
             await chat.send(s["id"], "hi", _noop)
-            await asyncio.wait_for(chat._running[s["id"]], 10)
+            await finished(chat._running[s["id"]])
         asyncio.run(go())
         last = store.messages(s["id"])[-1]
         assert last["role"] == "error" and expect in last["text"] and "connection refused" in last["text"]

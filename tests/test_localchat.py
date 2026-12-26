@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from bot.backends.base import BackendResult
 from bot.localchat import catalog, chat, speed, store
+from localchat_turns import finished
 
 CODER = "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:Qwen3-Coder-30B-A3B-Instruct-UD-Q4_K_XL"
 SMALL = "unsloth/Qwen3.5-9B-MTP-GGUF:Qwen3.5-9B-Q4_K_M"
@@ -249,7 +250,7 @@ def test_a_turn_runs_on_the_sessions_model_and_workspace_and_keeps_the_reply(tur
 
     async def go():
         started = await chat.send(s["id"], "rename foo to bar", _bc(frames))
-        await asyncio.wait_for(chat._running[s["id"]], 10)
+        await finished(chat._running[s["id"]])
         return started
     started = asyncio.run(go())
     assert started["model"] == CODER and started["chat_id"] == f"localchat:{s['id']}"
@@ -338,7 +339,7 @@ def test_a_failed_turn_shows_the_error_instead_of_hanging(temp_db, monkeypatch):
 
     async def go():
         await chat.send(s["id"], "hi", _bc(frames))
-        await asyncio.wait_for(chat._running[s["id"]], 10)
+        await finished(chat._running[s["id"]])
     asyncio.run(go())
     last = store.messages(s["id"])[-1]
     assert last["role"] == "error" and "hub went away" in last["text"]
@@ -379,7 +380,7 @@ def _run_turn(sid):
 
     async def go():
         await chat.send(sid, "hi", _bc(frames))
-        await asyncio.wait_for(chat._running[sid], 10)
+        await finished(chat._running[sid])
     asyncio.run(go())
     return frames
 

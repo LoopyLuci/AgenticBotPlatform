@@ -19,6 +19,7 @@ from bot.agent_runtime import approval, permissions
 from bot.agent_runtime.transports.base import NormalizedResponse, ToolCall
 from bot.backends.base import BackendResult
 from bot.localchat import autonomy, chat, factory, links, store
+from localchat_turns import finished
 
 CODER = "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:Qwen3-Coder-30B-A3B-Instruct-UD-Q4_K_XL"
 ID = ["-c", "user.name=T", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
@@ -116,7 +117,7 @@ def test_a_build_turn_edits_a_temp_repo_through_an_approval(repo, client, monkey
 
     async def go():
         await chat.send(s["id"], "create hello.txt", _approving(frames))
-        await asyncio.wait_for(chat._running[s["id"]], 30)
+        await finished(chat._running[s["id"]])
     asyncio.run(go())
     asks = [f for f in frames if f.get("type") == "local_chat_approval"]
     assert asks and asks[0]["tool"] == "write_file" and asks[0]["preview"]["summary"].startswith("Write hello.txt")
@@ -136,7 +137,7 @@ def test_trusted_autonomy_edits_without_asking(repo, client, monkeypatch):
 
     async def go():
         await chat.send(s["id"], "write t.txt", _approving(frames))
-        await asyncio.wait_for(chat._running[s["id"]], 30)
+        await finished(chat._running[s["id"]])
     asyncio.run(go())
     assert not [f for f in frames if f.get("type") == "local_chat_approval"]
     assert (Path(s["worktree"]["path"]) / "t.txt").exists() and seen[0]["context"]["permission_mode"] == "accept_edits"
@@ -197,7 +198,7 @@ def fake_router(temp_db, monkeypatch):
 def _turn(sid, text, cloud=False):
     async def go():
         r = await chat.send(sid, text, _approving([]), cloud=cloud)
-        await asyncio.wait_for(chat._running[sid], 10)
+        await finished(chat._running[sid])
         return r
     return asyncio.run(go())
 
@@ -293,7 +294,7 @@ def test_factory_mode_plans_waits_for_the_owners_run_and_shows_its_workers(repo,
 
     async def plan_it():
         await chat.send(s["id"], "add a flag", _approving(frames))
-        await asyncio.wait_for(chat._running[s["id"]], 30)
+        await finished(chat._running[s["id"]])
     asyncio.run(plan_it())
     assert not fake_router                                                       # planning ran no agent turn
     msg = store.messages(s["id"])[-1]
@@ -349,7 +350,7 @@ def test_a_run_of_a_plan_an_earlier_run_escalated_asks_first_and_retries_it(repo
 
     async def plan_it():
         await chat.send(s["id"], "add a flag", _approving([]))
-        await asyncio.wait_for(chat._running[s["id"]], 30)
+        await finished(chat._running[s["id"]])
     asyncio.run(plan_it())
     plan = store.messages(s["id"])[-1]["meta"]["factory_plan"]
     key = plan["tasks"][0]["key"]
