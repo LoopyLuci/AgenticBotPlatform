@@ -10,7 +10,7 @@
 > runner; the real OpenCode and OpenClaw programs; Gmail / a real mailbox, Twilio, a Signal bridge, BlueBubbles; a real Whisper service or Piper;
 > real websites in the browser tool (a real Edge against local pages *was* used); Firebase push; and the Android app, which implements none of
 > the new node, approval or canvas surfaces; Google Chat and Teams (built and tested against stand-ins of Google's and Microsoft's servers).
-> **Not built at all:** the shared cloud computer, native computer use,
+> **Not built at all:** the shared cloud computer,
 > and consumption of streaming by the UIs.
 
 | Phase | What | Status |
@@ -22,7 +22,7 @@
 | P4 | Agents, skills and commands | **Built** (no registry; git fetch untested against a real remote) |
 | PM | Model knowledge, limits and usage (added later) | **Built** (API, chat, and the Usage & limits screen in both UIs) |
 | P5 | Code intelligence and developer surfaces | **Built**, including the VS Code extension (none of it run against Zed, pyright, a GitHub runner or the real OpenCode / OpenClaw) |
-| P6 | Browser, computer use, routines (the Grok Bot pillar) | **Partly built** (browser, vault and its screen, routines, approvals, routines dashboard screen; not the cloud computer or computer use) |
+| P6 | Browser, computer use, routines (the Grok Bot pillar) | **Partly built** (browser, vault and its screen, routines, approvals, routines dashboard screen; Windows programs; not the cloud computer) |
 | P7 | Channels, devices and voice | **Partly built** (six new channels including Google Chat and Teams, node protocol, voice on Telegram/Discord/Slack, canvas - all against fakes; Android does not implement nodes) |
 | P8 | Learning and efficiency | **Built** (the model router auto-selects and auto-fails-over; the tuning harness has had its first live-model run, which came back within noise at n=4) |
 | P9 | Compatibility and docs | **Built**, except the repeated live benchmark itself, which needs a provider key ABP can actually use (the benchmark harness and page are built, and `run --live` has been run — see [evals.md](evals.md)) The Claude Code and OpenCode importers have now been dry-run against the real installs on this machine, not only against files written from their docs |
@@ -227,7 +227,7 @@ would want to know about a model.
 | Routines: the agent writes a parameterised template after doing a task (`routine_save`); `/routine run / schedule / pause / resume / history / delete`; runs recorded in history | Built on the existing scheduler. **Not a click recorder**: a routine is a prompt, not a replay. Dashboard screen in both web and desktop UIs, plus `abp_cli routine ...` |
 | Approvals as objects: `/api/approvals` with a diff / command preview, deciding from any surface, standing grants only with the dashboard token, a phone push notification when one is created | Built and tested. **Push is untested against a real Firebase project** and the **Android app does not show them yet**; the **Permissions & approvals** screen lists pending approvals with the preview and Approve once / Allow for session / Always allow / Deny, plus recent decisions |
 | Shared cloud computer (container with a browser and desktop, live view, take-over) | **Not built** - needs infrastructure this repository does not have |
-| Native computer-use tool | **Not built** - the transports do not carry images in tool results, and there is no display to control |
+| Windows programs (`app_windows` / `app_look` / `app_act`: a window as a numbered list and a picture, its buttons and fields used through UI Automation, without the mouse or keyboard; [security.md](security.md)) | Built, **off by default**, Windows only, and only for programs you name. Tested on a real window. What a program does not describe to screen readers (games, drawing areas) can be seen but not used; there is no clicking at a point on the screen |
 | Eval: `handoff_reaches_a_person_even_in_bypass_mode`, `save_a_task_as_a_routine` | Built |
 
 ### P7 — Channels, devices, voice (L) — partly built; see [channels-and-devices.md](channels-and-devices.md)

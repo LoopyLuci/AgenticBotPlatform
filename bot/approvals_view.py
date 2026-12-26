@@ -64,6 +64,11 @@ def preview(tool: str, tool_input: dict) -> dict:
         pressed = " ".join(f"[{k}]" for k in keys) if isinstance(keys, list) else str(keys)
         return {"summary": f"Type into terminal {inp.get('id', '')}", "kind": "command",
                 "body": _clip("\n".join(p for p in (str(inp.get("text") or ""), pressed) if p), 1500)}
+    if tool == "app_act":
+        from bot.agent_runtime import app_control
+
+        return {"summary": f"Use a Windows program: {app_control.described(inp)}"[:300], "kind": "text",
+                "body": _clip(str(inp.get("text") or ""), 1500)}
     if tool == "browser_act":
         return {"summary": f"Browser: {inp.get('action')} on element {inp.get('ref', '')}".strip(), "kind": "json",
                 "body": json.dumps({k: v for k, v in inp.items() if k != "text"} | ({"text": "(typed text)"} if inp.get("text") else {}), indent=1)}

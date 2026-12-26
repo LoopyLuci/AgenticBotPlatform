@@ -64,6 +64,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "read": ("read_file", "list_dir"), "grep": ("grep", "code_search"), "glob": ("glob", "repo_map"),
     "bash": ("run_shell", "shell_output", "shell_list", "shell_kill"), "shell": ("run_shell", "shell_output", "shell_list", "shell_kill"),
     "terminal": ("terminal_open", "terminal_send", "terminal_read", "terminal_close"),
+    "computer": ("app_windows", "app_look", "app_act"),
     "edit": ("edit_file", "multi_edit", "notebook_edit", "apply_patch"), "write": ("write_file",),
     "notebookedit": ("notebook_edit",), "patch": ("apply_patch",),
     "webfetch": ("web_fetch",), "websearch": ("web_search",), "todowrite": ("todo_write", "todo_read"),

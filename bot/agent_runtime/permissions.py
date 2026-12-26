@@ -112,6 +112,10 @@ def subjects(tool: str, tool_input: dict, workspace: Optional[Path] = None) -> l
         return [str(inp.get("command", ""))]
     if tool == "terminal_send":
         return [_typed(inp)[0]]
+    if tool == "app_act":
+        from bot.agent_runtime import app_control
+
+        return [app_control.described(inp)]
     if tool == "apply_patch":
         return [_rel(p, workspace) for p in _patch_paths(str(inp.get("patch", "")))]
     if tool in ("edit_file", "multi_edit", "notebook_edit", "write_file", "read_file", "list_dir", "grep", "glob"):

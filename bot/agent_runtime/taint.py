@@ -25,7 +25,7 @@ from typing import Optional
 from bot.agent_runtime import toolspec
 
 # Tools whose results are always untrusted, whatever else is configured.
-UNTRUSTED_TOOLS = frozenset({"web_fetch", "web_search"})
+UNTRUSTED_TOOLS = frozenset({"web_fetch", "web_search", "app_look", "app_act"})
 
 _tainted: dict[str, list[str]] = {}
 MAX_SOURCES = 20

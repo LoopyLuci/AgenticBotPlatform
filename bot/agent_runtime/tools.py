@@ -2133,6 +2133,7 @@ async def _execute_tool(
 from bot.agent_runtime import coding_tools as _coding_tools  # noqa: E402,F401
 from bot.agent_runtime import shell as _shell  # noqa: E402,F401
 from bot.agent_runtime import agent_terminal as _agent_terminal  # noqa: E402,F401
+from bot.agent_runtime import app_control as _app_control  # noqa: E402,F401
 from bot.agent_runtime import web as _web  # noqa: E402,F401
 from bot.agent_runtime import repo_map as _repo_map  # noqa: E402,F401
 from bot.agent_runtime import run_tests as _run_tests  # noqa: E402,F401

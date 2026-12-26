@@ -316,6 +316,24 @@ its screen as text, so it can answer an installer, use a debugger or a REPL, or 
   `terminal_open` and `terminal_send` to it.
 
 
+### Windows programs: `app_windows`, `app_look`, `app_act`
+
+Off by default (`native_agent.apps.enabled` and `apps.allowed`, on the Agents page). They let an agent use the programs you
+name: it sees a window as a numbered list (and a picture, if the model can look at one), and presses, fills in or scrolls to
+one of the numbered things.
+
+* It goes through UI Automation, the interface for screen readers. Your mouse and keyboard are not used, so an action cannot
+  land in another program. A program may still bring its own window to the front in answer.
+* Every `app_act` asks for approval, and the question names the program and the thing ("notepad.exe: press button "Save""). A
+  permission rule matches that same text. Actions are in the audit log, without the text that was filled in.
+* Never allowed, even if listed: terminals and code editors, browsers, chat apps and ABP's own window, password managers, and
+  Windows' own tools. This goes by file name, so do not list a program you renamed.
+* Password fields are not read and not filled in. A picture shows what the window shows, and it goes to the model in use.
+* What a window shows is untrusted content: after a look, the conversation counts as having read untrusted content.
+* Only the person at this computer and the designated admin bot can use it, and not under a sandbox that cannot hold a
+  terminal (docker, ssh, wsl, or no network), because **a program is outside the sandbox**: one that can save files can save
+  them anywhere you can. Programs that run as administrator are refused by Windows.
+
 ## Hooks
 
 Ten events: `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `SessionStart`, `SessionEnd`,

@@ -164,6 +164,14 @@ class Shown:
             return f"[image file {rel}, {size} bytes; it cannot be shown: {exc}]"
         return f"[image file {rel}, {size} bytes; it is shown to you right after this result]"
 
+    def offer_bytes(self, data: bytes, name: str) -> str:
+        """The same for a picture that is not a file (app_control.py)."""
+        try:
+            self._waiting.append((name, shrink(data)))
+        except ValueError as exc:
+            return f"[{name}: it cannot be shown: {exc}]"
+        return f"[the picture of {name} is shown to you right after this result]"
+
     def take(self, transport: Any) -> Optional[tuple[dict, dict]]:
         """(the message to send, the message to store) for the pictures opened since the last call, or None."""
         batch, self._waiting = self._waiting[-KEEP_SHOWN:], []
