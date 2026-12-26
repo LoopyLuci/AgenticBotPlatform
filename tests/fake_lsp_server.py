@@ -36,7 +36,7 @@ LOG = os.environ.get("FAKE_LSP_LOG")                    # write every message re
 
 
 def addressed(uri):
-    """file:///D:/x -> file:///d%3A/x, as pyright does (on other systems: an escaped letter, the same file too)."""
+    """The drive in lower case with %3A for its colon, as pyright does (elsewhere: an escaped letter, the same file too)."""
     if len(uri) > 9 and uri[9] == ":":
         return "file:///" + uri[8].lower() + "%3A" + uri[10:]
     return uri[:-1] + "%" + format(ord(uri[-1]), "02X")

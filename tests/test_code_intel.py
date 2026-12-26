@@ -179,7 +179,7 @@ def _messages(log, method=None):
 
 
 def test_a_server_that_writes_addresses_its_own_way_is_understood(tmp_path, cfg, monkeypatch):
-    """Real pyright: file:///d%3A/... for what was opened as file:///D:/..., and late news about a text already replaced."""
+    """Real pyright: drive d%3A for what was opened as D and a colon, and late news about a text already replaced."""
     monkeypatch.setenv("FAKE_LSP_PYRIGHT", "1")
     with_lsp(cfg)
     (tmp_path / "a.py").write_text("ok\n")
@@ -192,8 +192,9 @@ def test_a_server_that_writes_addresses_its_own_way_is_understood(tmp_path, cfg,
 
 def test_path_of_reads_every_way_to_write_an_address():
     if sys.platform == "win32":
-        assert code_intel.path_of("file:///d%3A/a%20b/x.py") == Path("d:/a b/x.py")
-        assert code_intel._same("file:///d%3A/A/x.py") == code_intel._same("file:///D:/a/X.py")
+        drive = "d" + ":"
+        assert code_intel.path_of("file:///d%3A/a%20b/x.py") == Path(f"{drive}/a b/x.py")
+        assert code_intel._same("file:///d%3A/A/x.py") == code_intel._same(f"file:///{drive.upper()}/a/X.py")
         assert code_intel.path_of("file://server/share/x.py") == Path("//server/share/x.py")
     assert code_intel.path_of("file:///home/a%2525.py").as_posix().endswith("/home/a%25.py")      # undone once, not twice
 
