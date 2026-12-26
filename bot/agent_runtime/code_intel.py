@@ -1,6 +1,7 @@
 """Code intelligence after an edit: formatters and language servers (roadmap P5).
 
-Off unless configured - nothing here runs by default, and no language server is bundled:
+Off by default, and no language server is bundled. With `lsp.enabled` alone (the switch on the Agents page) the well-known
+servers that are installed are used (`KNOWN`); everything can be set:
 
     native_agent:
       code_intel:
@@ -13,7 +14,8 @@ Off unless configured - nothing here runs by default, and no language server is 
           max_problems: 10
           servers:
             python:     {command: ["pyright-langserver", "--stdio"], extensions: [".py"]}
-            typescript: {command: ["typescript-language-server", "--stdio"], extensions: [".ts", ".tsx", ".js"]}
+            typescript: {command: ["tsc", "--lsp", "--stdio"], extensions: [".ts", ".tsx", ".js", ".jsx"]}   # TypeScript 7+
+            # before TypeScript 7:  command: ["typescript-language-server", "--stdio"]
             rust:       {command: ["rust-analyzer"], extensions: [".rs"]}
 
 **Formatters** run without a shell (`{path}` is replaced by the file), with a scrubbed environment
@@ -26,9 +28,11 @@ the errors (and warnings if `include_warnings` is set) the server reports for th
 out it broke the build in the same step, not several later. A `lsp` tool answers questions:
 diagnostics, symbols, definition, references, hover.
 
-Tested against a small stand-in server, and by hand against **rust-analyzer** (which showed that modern
-servers answer diagnostics on request instead of pushing them; both styles are handled). **Not yet run
-against pyright or typescript-language-server.** A server still indexing may say nothing at first.
+Tested against a small stand-in server and, by hand on Windows, against the real **pyright**, **TypeScript 7** (`tsc --lsp`) and
+**rust-analyzer**. What they showed: a server may write a file's address its own way (`file:///d%3A/...`, or all in lower
+case), so files are compared as paths (`_same`); some push diagnostics and some answer when asked; and a server only knows an
+open file by what it was sent, so files that a command changed since are sent again first (`catch_up`). Not run against
+typescript-language-server. A server still indexing may say nothing at first.
 
 Every process here is in a sandbox_ns cell: a formatter with the 'tool' preset (recorded, windowless,
 bounded), and a language server in a cell of its own that is kept for as long as the server runs - so
@@ -41,12 +45,12 @@ import contextvars
 import json
 import logging
 import os
+import re
 import shutil
 import time
 from pathlib import Path
 from typing import Any, Optional
-from urllib.parse import quote, urlparse
-from urllib.request import url2pathname
+from urllib.parse import quote, unquote, urlparse
 
 from bot.sandbox_ns.cell import Cell, new_cell
 from bot.sandbox_ns.spawn import async_spawn
@@ -96,10 +100,27 @@ def uri_of(path: Path) -> str:
 
 
 def path_of(uri: str) -> Path:
-    raw = urlparse(uri).path
-    if os.name == "nt" and len(raw) > 2 and raw[0] == "/" and raw[2] == ":":
-        raw = raw[1:]                                    # drop the URI's leading slash so the drive letter starts the path
-    return Path(url2pathname(raw))
+    parts = urlparse(uri)
+    raw = unquote(parts.path)                            # first: some servers write the drive as d%3A
+    if os.name == "nt":
+        if len(raw) > 2 and raw[0] == "/" and raw[2] == ":":
+            raw = raw[1:]                                # drop the URI's leading slash so the drive letter starts the path
+        elif parts.netloc and parts.netloc != "localhost":
+            raw = f"//{parts.netloc}{raw}"               # a network share
+    return Path(raw)
+
+
+def _same(uri: str) -> str:
+    """One key per file, however a server writes its address."""
+    return os.path.normcase(str(path_of(uri))) if uri.startswith("file:") else uri
+
+
+LANGUAGES = {".py": "python", ".pyi": "python", ".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+             ".tsx": "typescriptreact", ".js": "javascript", ".mjs": "javascript", ".cjs": "javascript",
+             ".jsx": "javascriptreact", ".rs": "rust", ".go": "go", ".c": "c", ".h": "c", ".cc": "cpp", ".cpp": "cpp",
+             ".cxx": "cpp", ".hpp": "cpp", ".cs": "csharp", ".java": "java", ".kt": "kotlin", ".rb": "ruby", ".php": "php",
+             ".lua": "lua", ".swift": "swift", ".sh": "shellscript", ".json": "json", ".css": "css", ".html": "html",
+             ".vue": "vue", ".svelte": "svelte", ".zig": "zig", ".dart": "dart"}
 
 
 def followup(handler):
@@ -178,6 +199,29 @@ class LspError(Exception):
         self.code = code
 
 
+def _looks(path: Path) -> Optional[tuple]:
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
+
+
+SCAN_EVERY_S = 2.0      # at most: looking may take a third of the time, and on an idle disk it is quick
+SCAN_WAIT_S = 2.0
+MAX_SCANNED = 20_000
+MAX_CHANGES = 500
+
+
+def _project_files(root: Path) -> tuple[dict[str, tuple], float]:
+    """The project's source files (not its build output or packages), what each looks like on disk, and how long that took."""
+    from bot.codeintel import indexer
+
+    began = time.monotonic()
+    listed = [rel for rel in indexer.candidate_files(root) if Path(rel).suffix.lower() in LANGUAGES][:MAX_SCANNED]
+    return {rel: looks for rel in listed if (looks := _looks(root / rel))}, time.monotonic() - began
+
+
 # -32801 ContentModified and -32802 ServerCancelled: the server is not ready or the text moved on; ask again.
 RETRYABLE = (-32801, -32802)
 
@@ -200,6 +244,13 @@ class LspClient:
         self.alive = False
         self.started_at = time.monotonic()
         self.ready = False          # has the server shown it has loaded the project (by reporting something)?
+        self.quiescent: Optional[bool] = None    # what rust-analyzer says about itself
+        self._busy: set = set()                  # progress the server has begun and not ended
+        self._busy_at: Optional[float] = None    # when it last said anything about progress
+        self._tree: Optional[dict[str, tuple]] = None              # the project's files as the last look found them
+        self._scan: Optional[asyncio.Task] = None
+        self._scanned_at = self._scan_took = 0.0
+        self._sent: dict[str, tuple[Path, Optional[tuple]]] = {}   # open files: what they looked like on disk when sent
         self.loop: Optional[asyncio.AbstractEventLoop] = None  # the loop that owns the subprocess pipes
 
     async def start(self, timeout_s: float = 20.0) -> None:
@@ -221,6 +272,7 @@ class LspClient:
             self.cell = None
             raise LspError(f"could not start {self.name}: {exc}") from exc
         self._reader = asyncio.create_task(self._read_loop())
+        self._scan = asyncio.create_task(asyncio.to_thread(_project_files, self.root))
         root_uri = uri_of(self.root)
         result = await self.request("initialize", {
             "processId": os.getpid(), "rootUri": root_uri, "workspaceFolders": [{"uri": root_uri, "name": self.root.name}],
@@ -228,7 +280,8 @@ class LspClient:
             "capabilities": {"textDocument": {"synchronization": {"didSave": False}, "publishDiagnostics": {}, "diagnostic": {"dynamicRegistration": False},
                                               "documentSymbol": {"hierarchicalDocumentSymbolSupport": True},
                                               "definition": {}, "references": {}, "hover": {"contentFormat": ["plaintext", "markdown"]}},
-                             "workspace": {"workspaceFolders": True}}}, timeout_s=timeout_s)
+                             "workspace": {"workspaceFolders": True, "configuration": True}, "window": {"workDoneProgress": True},
+                             "experimental": {"serverStatusNotification": True}}}, timeout_s=timeout_s)
         self.capabilities = (result or {}).get("capabilities") or {}
         await self.notify("initialized", {})
         self.alive = True
@@ -253,8 +306,9 @@ class LspClient:
             self.proc.kill()
         except ProcessLookupError:
             pass
-        if self._reader:
-            self._reader.cancel()
+        for task in (self._reader, self._scan):
+            if task:
+                task.cancel()
         try:
             await asyncio.wait_for(self.proc.wait(), timeout=5)
         except Exception:  # noqa: BLE001
@@ -267,6 +321,8 @@ class LspClient:
 
     # ---- wire -------------------------------------------------------------------------
     async def _send(self, message: dict) -> None:
+        if "method" in message and message.get("params", 0) is None:
+            message = {k: v for k, v in message.items() if k != "params"}      # "no parameters" is not null
         if self.proc is None or self.proc.stdin is None:
             raise LspError("the server is not running")
         body = json.dumps({"jsonrpc": "2.0", **message}).encode("utf-8")
@@ -305,6 +361,54 @@ class LspClient:
             return {}
         return json.loads((await self.proc.stdout.readexactly(length)).decode("utf-8"))
 
+    def _answer(self, message: dict) -> Any:
+        """What to say when the server asks us something: mostly nothing, in the shape it expects."""
+        if message["method"] == "workspace/configuration":
+            items = (message.get("params") or {}).get("items") or []
+            return [self._setting(str((item or {}).get("section") or "")) for item in items]
+        if message["method"] == "workspace/applyEdit":
+            return {"applied": False}
+        return None
+
+    def _setting(self, section: str) -> Any:
+        """pyright: where the project's installed packages are, or every import of one would be reported as an error.
+
+        As folders to read, not as an interpreter: pyright would run that, and an agent can write to the workspace."""
+        if section not in ("python", "python.analysis"):
+            return None
+        found = []
+        for venv in (self.root / ".venv", self.root / "venv"):
+            found += [str(p) for p in (venv / "Lib" / "site-packages", *venv.glob("lib/python3*/site-packages")) if p.is_dir()]
+        if not found:
+            return None
+        return {"extraPaths": found[:1]} if section == "python.analysis" else {"analysis": {"extraPaths": found[:1]}}
+
+    def _heard(self, method: str, params: dict) -> None:
+        if method == "textDocument/publishDiagnostics":
+            key, version = _same(params.get("uri", "")), params.get("version")
+            if isinstance(version, int) and version < self._versions.get(key, 0):
+                return                                   # about a text that has been replaced since
+            self.diagnostics[key] = list(params.get("diagnostics") or [])
+            self._published.setdefault(key, asyncio.Event()).set()
+        elif method == "experimental/serverStatus":
+            self.quiescent = bool(params.get("quiescent"))
+        elif method == "$/progress":
+            kind = (params.get("value") or {}).get("kind")
+            if kind in ("begin", "end"):
+                (self._busy.add if kind == "begin" else self._busy.discard)(str(params.get("token")))
+                self._busy_at = time.monotonic()
+
+    def _loaded(self) -> bool:
+        """Can "no problems" be believed, or may the server still be reading the project?"""
+        now = time.monotonic()
+        if self.ready or now - self.started_at >= WARMUP_S:
+            return True
+        if self.quiescent is not None:
+            return self.quiescent
+        if self._busy_at is not None:
+            return not self._busy and now - self._busy_at >= 1.0
+        return now - self.started_at >= NO_PROGRESS_S
+
     async def _read_loop(self) -> None:
         try:
             while True:
@@ -313,14 +417,10 @@ class LspClient:
                     break
                 if not message:
                     continue
-                if "method" in message and "id" in message:               # the server asks us something: say "nothing"
-                    await self._send({"id": message["id"], "result": None})
+                if "method" in message and "id" in message:
+                    await self._send({"id": message["id"], "result": self._answer(message)})
                 elif "method" in message:
-                    if message["method"] == "textDocument/publishDiagnostics":
-                        params = message.get("params") or {}
-                        uri = params.get("uri", "")
-                        self.diagnostics[uri] = list(params.get("diagnostics") or [])
-                        self._published.setdefault(uri, asyncio.Event()).set()
+                    self._heard(message["method"], message.get("params") or {})
                 elif "id" in message:
                     fut = self._pending.get(message["id"])
                     if fut is not None and not fut.done():
@@ -342,16 +442,54 @@ class LspClient:
     async def sync(self, path: Path, text: str) -> str:
         """Tell the server the file's current text (opening it the first time). Returns its uri."""
         uri = uri_of(path)
-        version = self._versions.get(uri, 0) + 1
-        self._versions[uri] = version
-        self._published.pop(uri, None)
-        event = self._published.setdefault(uri, asyncio.Event())
-        if version == 1:
-            await self.notify("textDocument/didOpen", {"textDocument": {"uri": uri, "languageId": self.name, "version": 1, "text": text}})
+        key = _same(uri)
+        version = self._versions.get(key, 0) + 1
+        self._versions[key] = version
+        self._published[key] = asyncio.Event()
+        fresh = key not in self._sent
+        self._sent[key] = (Path(path), _looks(path))
+        if fresh:
+            language = LANGUAGES.get(Path(path).suffix.lower(), self.name)
+            await self.notify("textDocument/didOpen", {"textDocument": {"uri": uri, "languageId": language, "version": version, "text": text}})
         else:
             await self.notify("textDocument/didChange", {"textDocument": {"uri": uri, "version": version}, "contentChanges": [{"text": text}]})
-        del event
         return uri
+
+    async def _changed_elsewhere(self) -> list[dict]:
+        if self._scan is None:
+            if time.monotonic() - self._scanned_at < min(SCAN_EVERY_S, 2 * self._scan_took):
+                return []
+            self._scan = asyncio.create_task(asyncio.to_thread(_project_files, self.root))
+        await asyncio.wait({self._scan}, timeout=SCAN_WAIT_S)
+        if not self._scan.done():
+            return []                                    # a slow disk: the next call picks it up
+        scan, self._scan, self._scanned_at = self._scan, None, time.monotonic()
+        if scan.cancelled() or scan.exception():
+            return []
+        old, (self._tree, self._scan_took) = self._tree, scan.result()
+        if old is None:
+            return []
+        changed = [(rel, 2 if rel in old else 1) for rel, looks in self._tree.items() if old.get(rel) != looks]
+        changed += [(rel, 3) for rel in old if rel not in self._tree]
+        return [{"uri": uri_of(self.root / rel), "type": kind} for rel, kind in changed[:MAX_CHANGES]]
+
+    async def catch_up(self) -> None:
+        """Tell the server what something else (a command, git, a person) has changed since: open files are sent again,
+        others are named, because not every server watches the disk."""
+        changes = await self._changed_elsewhere()
+        for key, (path, before) in list(self._sent.items()):
+            now = await asyncio.to_thread(_looks, path)
+            if now == before:
+                continue
+            uri = uri_of(path)
+            changes.append({"uri": uri, "type": 3 if now is None else 2})
+            if now is None:
+                del self._sent[key]
+                await self.notify("textDocument/didClose", {"textDocument": {"uri": uri}})
+            else:
+                await self.sync(path, await asyncio.to_thread(path.read_text, encoding="utf-8", errors="replace"))
+        if changes:
+            await self.notify("workspace/didChangeWatchedFiles", {"changes": changes})
 
     async def wait_for_diagnostics(self, uri: str, wait_s: float, settle_s: float = 0.3) -> Optional[list[dict]]:
         """The diagnostics for `uri` after the last sync, or None if the server said nothing in time.
@@ -359,6 +497,7 @@ class LspClient:
         Newer servers (rust-analyzer, recent pyright) answer `textDocument/diagnostic` on request and never push,
         so a server that advertises that is asked directly. Others push `publishDiagnostics`, often twice (syntax
         first, then meaning), so after the first message we wait a moment for a second."""
+        key = _same(uri)
         if self.capabilities.get("diagnosticProvider"):
             deadline = time.monotonic() + wait_s
             while True:
@@ -373,22 +512,22 @@ class LspClient:
                 if isinstance(answer, dict) and answer.get("kind") == "full":
                     items = list(answer.get("items") or [])
                     # An empty answer just after start may only mean "not indexed yet": ask again for a short while.
-                    if not items and not self.ready and time.monotonic() - self.started_at < WARMUP_S and time.monotonic() < deadline:
+                    if not items and not self._loaded() and time.monotonic() < deadline:
                         await asyncio.sleep(0.5)
                         continue
-                    self.diagnostics[uri] = items
+                    self.diagnostics[key] = items
                     self.ready = self.ready or bool(items)
                     return items
                 if isinstance(answer, dict) and answer.get("kind") == "unchanged":
-                    return self.diagnostics.get(uri, [])
+                    return self.diagnostics.get(key, [])
                 break
-        event = self._published.setdefault(uri, asyncio.Event())
+        event = self._published.setdefault(key, asyncio.Event())
         try:
             await asyncio.wait_for(event.wait(), timeout=wait_s)
         except asyncio.TimeoutError:
             return None
         await asyncio.sleep(settle_s)
-        return self.diagnostics.get(uri, [])
+        return self.diagnostics.get(key, [])
 
     async def call(self, method: str, params: dict, timeout_s: float = 10.0) -> Any:
         return await self.request(method, params, timeout_s=timeout_s)
@@ -398,6 +537,7 @@ class LspClient:
 _clients: dict[tuple[str, str], LspClient] = {}
 _failed: dict[tuple[str, str], float] = {}
 COOL_OFF_S = 300.0
+NO_PROGRESS_S = 3.0  # a server that has not said by now that it is loading something is not
 WARMUP_S = 20.0     # a fresh server's first "no problems" is not trusted until it has been up this long (or says something)
 
 
@@ -405,11 +545,29 @@ def lsp_config() -> dict:
     return _cfg().get("lsp") or {}
 
 
+# Used when no `servers` are configured, each only if it is installed.
+KNOWN = {
+    "python": {"command": ["pyright-langserver", "--stdio"], "extensions": [".py", ".pyi"]},
+    "typescript": {"command": ["typescript-language-server", "--stdio"], "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"]},
+    "rust": {"command": ["rust-analyzer"], "extensions": [".rs"]},
+    "go": {"command": ["gopls"], "extensions": [".go"]},
+    "c": {"command": ["clangd"], "extensions": [".c", ".h", ".cc", ".cpp", ".cxx", ".hpp"]},
+}
+
+
+def servers() -> dict:
+    """The configured servers, or, when none are, the well-known ones that are installed here."""
+    configured = lsp_config().get("servers")
+    if configured:
+        return configured if isinstance(configured, dict) else {}
+    return {name: spec for name, spec in KNOWN.items() if shutil.which(spec["command"][0])}
+
+
 def server_for(path: Path) -> Optional[tuple[str, list[str]]]:
     cfg = lsp_config()
     if not cfg.get("enabled"):
         return None
-    for name, spec in (cfg.get("servers") or {}).items():
+    for name, spec in servers().items():
         if isinstance(spec, dict) and path.suffix.lower() in [str(e).lower() for e in (spec.get("extensions") or [])]:
             command = spec.get("command")
             if isinstance(command, list) and command:
@@ -518,13 +676,15 @@ async def after_writes(paths: list[Path], workspace: Path) -> str:
                 client = await client_for(path, workspace)
                 if client is None:
                     continue
+                await client.catch_up()
                 uri = await client.sync(path, path.read_text(encoding="utf-8", errors="replace"))
                 diags = await client.wait_for_diagnostics(uri, wait_s)
             except Exception as exc:  # noqa: BLE001 - never let a broken server fail the edit
                 logger.info("diagnostics unavailable for %s: %s", path, exc)
                 continue
             if diags is None:
-                notes.append(f"(the language server did not report on {path.name} within {wait_s:g}s)")
+                notes.append(f"(the language server did not report on {path.name} within {wait_s:g}s"
+                             + ("" if client.diagnostics else "; it may still be reading the project, ask again later with the lsp tool") + ")")
                 continue
             text = render_problems(path, workspace, diags, include_warnings=bool(cfg.get("include_warnings")), limit=limit)
             if text:
@@ -533,12 +693,16 @@ async def after_writes(paths: list[Path], workspace: Path) -> str:
 
 
 # ---- the lsp tool ---------------------------------------------------------------------------------
+KINDS = dict(enumerate(("file module namespace package class method property field constructor enum interface function variable "
+                        "constant string number boolean array object key null enum-member struct event operator type-parameter").split(), 1))
+
+
 def _flatten_symbols(symbols: list, depth: int = 0) -> list[str]:
     out = []
     for s in symbols or []:
         rng = s.get("range") or (s.get("location") or {}).get("range") or {}
         line = int((rng.get("start") or {}).get("line", 0)) + 1
-        out.append(f"{'  ' * depth}{s.get('name')} (kind {s.get('kind')}) line {line}")
+        out.append(f"{'  ' * depth}{s.get('name')} ({KINDS.get(s.get('kind'), 'symbol')}) line {line}")
         out.extend(_flatten_symbols(s.get("children") or [], depth + 1))
     return out
 
@@ -560,6 +724,22 @@ def _locations(result: Any, workspace: Path) -> str:
     return "\n".join(out)
 
 
+def _position(inp: dict, text: str) -> dict:
+    """Line and column, or the place of `symbol` (on that line, else its first place in the file)."""
+    from bot.agent_runtime.errors import ToolError
+
+    line, column, symbol = int(inp.get("line") or 0), int(inp.get("column") or 0), str(inp.get("symbol") or "").strip()
+    if symbol and not column:
+        word = re.compile(rf"(?<!\w){re.escape(symbol)}(?!\w)")
+        rows = text.splitlines()
+        for number in [line - 1] if line else range(len(rows)):
+            found = word.search(rows[number]) if 0 <= number < len(rows) else None
+            if found:
+                return {"line": number, "character": found.start()}
+        raise ToolError(f"{symbol!r} is not {f'on line {line}' if line else 'in that file'}")
+    return {"line": max(0, line - 1), "character": max(0, column - 1)}
+
+
 async def lsp_tool(inp: dict, *, workspace: Path, instance_id=None, device_tier=None) -> str:
     from bot.agent_runtime.errors import ToolError, safe_path
 
@@ -574,14 +754,16 @@ async def lsp_tool(inp: dict, *, workspace: Path, instance_id=None, device_tier=
     client = await client_for(path, workspace)
     if client is None:
         raise ToolError("no language server is configured for this file type, or it is not installed or failed to start")
-    uri = await client.sync(path, path.read_text(encoding="utf-8", errors="replace"))
-    position = {"line": max(0, int(inp.get("line") or 1) - 1), "character": max(0, int(inp.get("column") or 1) - 1)}
+    text = path.read_text(encoding="utf-8", errors="replace")
+    position = _position(inp, text)
+    await client.catch_up()
+    uri = await client.sync(path, text)
     doc = {"uri": uri}
     try:
         if action == "diagnostics":
             diags = await client.wait_for_diagnostics(uri, float(lsp_config().get("wait_s", 4)))
             if diags is None:
-                return "The language server did not report in time."
+                return "The language server did not report in time." + ("" if client.diagnostics else " It may still be reading the project.")
             text = render_problems(path, workspace, diags, include_warnings=True, limit=int(lsp_config().get("max_problems", 10)) * 3)
             return text or "No problems reported."
         if action == "symbols":
@@ -608,10 +790,11 @@ def register_all() -> None:
     toolspec.register(
         {"name": "lsp",
          "description": "Ask the project's language server: diagnostics (errors in a file), symbols (outline), definition, references, "
-                        "hover (type / docs) at a line and column. Needs a language server configured for the file type.",
+                        "hover (type / docs) at a line and column, or at a symbol's name. Needs a language server configured for the file type.",
          "input_schema": {"type": "object", "properties": {
              "action": {"type": "string", "enum": ["diagnostics", "symbols", "definition", "references", "hover"]},
-             "path": {"type": "string"}, "line": {"type": "integer", "description": "1-based"}, "column": {"type": "integer", "description": "1-based"}},
+             "path": {"type": "string"}, "line": {"type": "integer", "description": "1-based"}, "column": {"type": "integer", "description": "1-based"},
+             "symbol": {"type": "string", "description": "Instead of a column: the name to look at, on that line or anywhere in the file."}},
              "required": ["action", "path"]}},
         toolspec.ToolSpec("lsp", "read", read_only=True, concurrency_safe=False, origin="registered"), lsp_tool,
         enabled=lambda: bool(lsp_config().get("enabled")))

@@ -33,7 +33,7 @@ g.ShowWindow(h, c.SW_SHOWNOACTIVATE); print(h, flush=True); g.PumpMessages()
 
 @pytest.fixture(autouse=True)
 def _on(monkeypatch):
-    monkeypatch.setattr(apps, "_config", lambda: {"enabled": True, "allowed": ["Notepad.exe", "C:\\Tools\\Calc", "chrome.exe"]})
+    monkeypatch.setattr(apps, "_config", lambda: {"enabled": True, "allowed": ["Notepad.exe", "/tools/Calc", "chrome.exe"]})
     monkeypatch.setattr(sandbox, "_global_config", dict)
     apps._looks.clear()
     yield

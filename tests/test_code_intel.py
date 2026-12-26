@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -164,10 +165,115 @@ def test_the_lsp_tool_answers_questions(tmp_path, cfg):
     with_lsp(cfg)
     (tmp_path / "a.py").write_text("class Outer:\n    def inner(self):\n        pass\n\nTODO\nBROKEN\n")
     assert "6:1 error: found BROKEN" in lsp(tmp_path, action="diagnostics", path="a.py") and "warning: found TODO" in lsp(tmp_path, action="diagnostics", path="a.py")
-    assert lsp(tmp_path, action="symbols", path="a.py") == "Outer (kind 5) line 1\n  inner (kind 6) line 2"
+    assert lsp(tmp_path, action="symbols", path="a.py") == "Outer (class) line 1\n  inner (method) line 2"
     assert lsp(tmp_path, action="definition", path="a.py", line=1, column=1) == "a.py:4:5"
     assert lsp(tmp_path, action="references", path="a.py", line=1, column=1).splitlines() == ["a.py:1:1", "a.py:8:3"]
     assert lsp(tmp_path, action="hover", path="a.py", line=1, column=1) == "def add(a, b) -> int"
+
+
+def _messages(log, method=None):
+    import json
+
+    got = [json.loads(ln) for ln in log.read_text(encoding="utf-8").splitlines()]
+    return [m for m in got if m.get("method") == method] if method else got
+
+
+def test_a_server_that_writes_addresses_its_own_way_is_understood(tmp_path, cfg, monkeypatch):
+    """Real pyright: file:///d%3A/... for what was opened as file:///D:/..., and late news about a text already replaced."""
+    monkeypatch.setenv("FAKE_LSP_PYRIGHT", "1")
+    with_lsp(cfg)
+    (tmp_path / "a.py").write_text("ok\n")
+    began = time.monotonic()
+    assert lsp(tmp_path, action="diagnostics", path="a.py") == "No problems reported."
+    (tmp_path / "a.py").write_text("ok\nBROKEN\n")
+    assert lsp(tmp_path, action="diagnostics", path="a.py") == "a.py:2:1 error: found BROKEN [fake]".join(("  ", ""))
+    assert time.monotonic() - began < 9                                    # not by waiting the time out
+
+
+def test_path_of_reads_every_way_to_write_an_address():
+    if sys.platform == "win32":
+        assert code_intel.path_of("file:///d%3A/a%20b/x.py") == Path("d:/a b/x.py")
+        assert code_intel._same("file:///d%3A/A/x.py") == code_intel._same("file:///D:/a/X.py")
+        assert code_intel.path_of("file://server/share/x.py") == Path("//server/share/x.py")
+    assert code_intel.path_of("file:///home/a%2525.py").as_posix().endswith("/home/a%25.py")      # undone once, not twice
+
+
+def test_files_a_command_changed_are_sent_again_or_named(tmp_path, cfg, monkeypatch):
+    log = tmp_path / "log.txt"
+    monkeypatch.setenv("FAKE_LSP_LOG", str(log))
+    monkeypatch.setattr(code_intel, "SCAN_EVERY_S", 0)
+    monkeypatch.setattr(code_intel, "SCAN_WAIT_S", 30)
+    with_lsp(cfg)
+    for name in ("open.py", "closed.py", "gone.py", "asked.py"):
+        (tmp_path / name).write_text("ok\n")
+    for name in ("open.py", "gone.py", "asked.py"):
+        lsp(tmp_path, action="diagnostics", path=name)
+    (tmp_path / "open.py").write_text("changed by git\n")
+    (tmp_path / "closed.py").write_text("changed too\n")
+    (tmp_path / "new.py").write_text("new\n")
+    (tmp_path / "gone.py").unlink()
+    lsp(tmp_path, action="diagnostics", path="asked.py")
+    assert _messages(log, "textDocument/didChange")[0]["params"]["contentChanges"] == [{"text": "changed by git\n"}]
+    assert _messages(log, "textDocument/didClose")[0]["params"]["textDocument"]["uri"].endswith("gone.py")
+    named = {c["uri"].rsplit("/", 1)[1]: c["type"] for c in _messages(log, "workspace/didChangeWatchedFiles")[-1]["params"]["changes"]}
+    assert named == {"open.py": 2, "closed.py": 2, "new.py": 1, "gone.py": 3}
+
+
+def test_each_file_type_gets_its_own_language_and_the_server_its_settings(tmp_path, cfg, monkeypatch):
+    log = tmp_path / "log.txt"
+    monkeypatch.setenv("FAKE_LSP_LOG", str(log))
+    with_lsp(cfg)
+    cfg["lsp"]["servers"]["fake"]["extensions"] = [".ts", ".tsx", ".odd"]
+    packages = tmp_path / ".venv" / ("Lib/site-packages" if sys.platform == "win32" else "lib/python3.12/site-packages")
+    packages.mkdir(parents=True)
+    for name in ("a.ts", "b.tsx", "c.odd"):
+        (tmp_path / name).write_text("ok\n")
+        lsp(tmp_path, action="diagnostics", path=name)
+    assert [m["params"]["textDocument"]["languageId"] for m in _messages(log, "textDocument/didOpen")] == ["typescript", "typescriptreact", "fake"]
+    answer = next(m for m in _messages(log) if m.get("id") == 900 and "method" not in m)["result"]
+    assert [Path(p) for p in answer[0]["analysis"]["extraPaths"]] == [packages.resolve()] and answer[1] is None
+    assert "pythonPath" not in str(answer)                                 # a server would run it, and an agent can write there
+    run(code_intel.shutdown_all())
+    assert "params" not in _messages(log, "shutdown")[0]
+
+
+def test_a_symbol_can_be_named_instead_of_a_column(tmp_path, cfg):
+    text = "import add2\nx = add(1)\ny = add(2)\n"
+    assert code_intel._position({"symbol": "add"}, text) == {"line": 1, "character": 4}
+    assert code_intel._position({"symbol": "add", "line": 3}, text) == {"line": 2, "character": 4}
+    assert code_intel._position({"line": 2, "column": 5}, text) == {"line": 1, "character": 4}
+    with pytest.raises(Exception, match="not on line 1"):
+        code_intel._position({"symbol": "add", "line": 1}, text)
+
+
+def test_the_switch_alone_uses_what_is_installed(cfg, monkeypatch):
+    monkeypatch.setattr(code_intel.shutil, "which", lambda name: "x" if name == "gopls" else None)
+    cfg["lsp"] = {"enabled": True}
+    assert code_intel.server_for(Path("a.go")) == ("go", ["gopls"]) and code_intel.server_for(Path("a.py")) is None
+    cfg["lsp"]["servers"] = {"mine": {"command": ["m"], "extensions": [".py"]}}
+    assert code_intel.server_for(Path("a.go")) is None and code_intel.server_for(Path("a.py")) == ("mine", ["m"])
+    cfg["lsp"]["enabled"] = False
+    assert code_intel.server_for(Path("a.py")) is None
+
+
+REAL = {"pyright": (["pyright-langserver", "--stdio"], ".py", "def add(x: int) -> int:\n    return x\n", "from a import add\nadd(1)\n"),
+        "typescript": (["node", str(Path(__file__).parents[1] / "integrations/vscode/node_modules/typescript/bin/tsc"), "--lsp", "--stdio"], ".ts",
+                       "export const add = (x: number) => x;\n", 'import { add } from "./a";\nadd(1);\n')}
+
+
+@pytest.mark.parametrize("which", list(REAL))
+def test_a_real_server_if_there_is_one(tmp_path, cfg, which):
+    command, ext, a, b = REAL[which]
+    if not shutil.which(command[0]) or (which == "typescript" and not Path(command[1]).is_file()):
+        pytest.skip(f"{which} is not installed")
+    cfg["lsp"] = {"enabled": True, "wait_s": 60, "start_timeout_s": 60, "servers": {which: {"command": command, "extensions": [ext]}}}
+    (tmp_path / "tsconfig.json").write_text('{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler"}}')
+    (tmp_path / f"a{ext}").write_text(a)
+    (tmp_path / f"b{ext}").write_text(b)
+    assert lsp(tmp_path, action="diagnostics", path=f"b{ext}") == "No problems reported."
+    assert lsp(tmp_path, action="definition", path=f"b{ext}", line=2, symbol="add").startswith(f"a{ext}:1:")
+    (tmp_path / f"b{ext}").write_text(b.replace("add(1)", 'add("one")'))
+    assert f"b{ext}:2:5 error" in lsp(tmp_path, action="diagnostics", path=f"b{ext}")
 
 
 def test_the_lsp_tool_refuses_clearly(tmp_path, cfg):

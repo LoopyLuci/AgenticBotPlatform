@@ -6,7 +6,7 @@
 > of behaviour you can assume. Nothing has been pushed or released.
 
 > **What has never run against the real thing:** a live model on the eval suite **has** now run — four full runs of the free `opencode-zen/space-bunny-free`, reported in [evals.md](evals.md) — but a *measured comparison with any other product* still has not, and neither has Docker with a
-> daemon; a real git remote (skill fetch); Zed or any ACP editor; pyright and typescript-language-server (rust-analyzer *was* used); a GitHub
+> daemon; a real git remote (skill fetch); Zed or any ACP editor; typescript-language-server (pyright, TypeScript 7 and rust-analyzer *were* used); a GitHub
 > runner; the real OpenCode and OpenClaw programs; Gmail / a real mailbox, Twilio, a Signal bridge, BlueBubbles; a real Whisper service or Piper;
 > real websites in the browser tool (a real Edge against local pages *was* used); Firebase push; and the Android app, which implements none of
 > the new node, approval or canvas surfaces; Google Chat and Teams (built and tested against stand-ins of Google's and Microsoft's servers).
@@ -21,7 +21,7 @@
 | P3 | Context and memory | **Built** (embeddings are optional and need a ModelMistress hub; no tree-sitter; the user model is built but off by default) |
 | P4 | Agents, skills and commands | **Built** (no registry; git fetch untested against a real remote) |
 | PM | Model knowledge, limits and usage (added later) | **Built** (API, chat, and the Usage & limits screen in both UIs) |
-| P5 | Code intelligence and developer surfaces | **Built**, including the VS Code extension (none of it run against Zed, pyright, a GitHub runner or the real OpenCode / OpenClaw) |
+| P5 | Code intelligence and developer surfaces | **Built**, including the VS Code extension (none of it run against Zed, a GitHub runner or the real OpenCode / OpenClaw) |
 | P6 | Browser, computer use, routines (the Grok Bot pillar) | **Partly built** (browser, vault and its screen, routines, approvals, routines dashboard screen; Windows programs; not the cloud computer) |
 | P7 | Channels, devices and voice | **Partly built** (six new channels including Google Chat and Teams, node protocol, voice on Telegram/Discord/Slack, canvas - all against fakes; Android does not implement nodes) |
 | P8 | Learning and efficiency | **Built** (the model router auto-selects and auto-fails-over; the tuning harness has had its first live-model run, which came back within noise at n=4) |
@@ -204,7 +204,7 @@ would want to know about a model.
 
 | Deliverable | State |
 |---|---|
-| LSP client: diagnostics shown to the agent after every edit, and an `lsp` tool (diagnostics, symbols, definition, references, hover) | Built, off until configured. Tested against a stand-in server and **by hand against a real rust-analyzer**, which showed that modern servers answer diagnostics on request and refuse while loading (both handled). **Not run against pyright or typescript-language-server** |
+| LSP client: diagnostics shown to the agent after every edit, and an `lsp` tool (diagnostics, symbols, definition, references, hover) | Built, off by default; the switch alone uses the servers that are installed. Tested against a stand-in server and the real pyright, TypeScript 7 and rust-analyzer on Windows ([developer-surfaces.md](developer-surfaces.md)) |
 | Formatters on write (no shell, scrubbed environment, timeout; the agent's "I read this" record is refreshed) | Built, off until configured. Tested with a stand-in formatter; no real formatter (ruff, prettier) is installed here |
 | Headless `python -m abp_run` (ephemeral by default, JSON output, exit codes, approvals denied unless allowed) | Built |
 | ACP server `python -m abp_acp` for editors | Built. `--model auto` (the router; never Claude by default) and `scripted:FILE` for key-free integration tests. **Driven by a real client in a real editor host:** the VS Code extension's tests, inside a real VS Code. **Not yet run against Zed**. Now included in the desktop installer (it was missing, so an installed ABP could not run it) |

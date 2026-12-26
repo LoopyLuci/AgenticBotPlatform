@@ -76,14 +76,17 @@ Studio Marketplace or Open VSX.
 
 ## After an edit: formatters and language servers
 
-`native_agent.code_intel` in `config/backends.yaml` (off until configured; nothing is bundled). After the agent
+`native_agent.code_intel` (off by default; nothing is bundled). The switch "Code intelligence" on the Agents page is enough to
+use the well-known language servers installed on the computer; others, and formatters, are set in `config/backends.yaml`. After the agent
 writes a file it can run your formatter on it and show the agent the errors your language server finds, so a
 broken edit is noticed in the same step. An `lsp` tool answers diagnostics, symbols, definition, references and
 hover. See the module docstring in `bot/agent_runtime/code_intel.py` for the settings.
 
-Checked against a stand-in server **and by hand against a real rust-analyzer**: that showed modern servers answer
-diagnostics on request instead of pushing them, and refuse while loading, both of which are handled. Not yet run
-against pyright or typescript-language-server.
+Checked against a stand-in server and, on Windows, against the real **pyright**, **TypeScript 7** (`tsc --lsp --stdio`) and
+**rust-analyzer**; the first two also run in the test suite where they are installed. Files that a command or git changed are
+passed on before each question. Python packages in the project's `.venv` are found (as files to read: its interpreter is not
+run). On a large project the first answer can take a while, because the server reads the project first. Not run against
+typescript-language-server, gopls or clangd.
 
 ## Conversations: export
 

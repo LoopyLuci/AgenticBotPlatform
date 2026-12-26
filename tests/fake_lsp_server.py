@@ -30,6 +30,16 @@ def send(message):
 
 
 docs = {}
+versions = {}
+PYRIGHT = os.environ.get("FAKE_LSP_PYRIGHT") == "1"     # write addresses its own way, and number what it publishes
+LOG = os.environ.get("FAKE_LSP_LOG")                    # write every message received to this file
+
+
+def addressed(uri):
+    """file:///D:/x -> file:///d%3A/x, as pyright does (on other systems: an escaped letter, the same file too)."""
+    if len(uri) > 9 and uri[9] == ":":
+        return "file:///" + uri[8].lower() + "%3A" + uri[10:]
+    return uri[:-1] + "%" + format(ord(uri[-1]), "02X")
 
 
 def diagnostics(text):
@@ -46,6 +56,12 @@ def diagnostics(text):
 def publish(uri):
     if PULL:
         return
+    if PYRIGHT:
+        old = {"uri": addressed(uri), "version": versions[uri] - 1, "diagnostics": diagnostics("BROKEN long ago")}
+        send({"method": "textDocument/publishDiagnostics", "params": old})
+        send({"method": "textDocument/publishDiagnostics",
+              "params": {"uri": addressed(uri), "version": versions[uri], "diagnostics": diagnostics(docs[uri])}})
+        return
     send({"method": "textDocument/publishDiagnostics", "params": {"uri": uri, "diagnostics": []}})
     send({"method": "textDocument/publishDiagnostics", "params": {"uri": uri, "diagnostics": diagnostics(docs[uri])}})
 
@@ -56,12 +72,17 @@ while True:
         break
     method, rid = msg.get("method"), msg.get("id")
     params = msg.get("params") or {}
+    if LOG:
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write(json.dumps(msg) + "\n")
+    if method in ("textDocument/didOpen", "textDocument/didChange"):
+        versions[params["textDocument"]["uri"]] = params["textDocument"]["version"]
     if method == "initialize":
         caps = {"textDocumentSync": 1, "documentSymbolProvider": True, "hoverProvider": True}
         if PULL:
             caps["diagnosticProvider"] = {"identifier": "fake", "interFileDependencies": False, "workspaceDiagnostics": False}
         send({"id": rid, "result": {"capabilities": caps}})
-        send({"id": 900, "method": "workspace/configuration", "params": {"items": []}})     # a server-initiated request
+        send({"id": 900, "method": "workspace/configuration", "params": {"items": [{"section": "python"}, {"section": "x"}]}})     # a server-initiated request
     elif method == "textDocument/didOpen":
         doc = params["textDocument"]
         docs[doc["uri"]] = doc["text"]
