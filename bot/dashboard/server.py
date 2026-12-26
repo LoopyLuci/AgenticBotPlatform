@@ -945,6 +945,8 @@ def build_app() -> FastAPI:
 
     # The memory fabric (/api/memory/*; bot/memoryfabric): memories and conversations shared by every model.
     _area_routes("memoryfabric", "memory_api", _require_token)
+    _area_routes("meetings", "meetings_api", _require_token)
+    _area_routes("workflows", "workflows_api", _require_token)
     # The context vault (/api/context-vault/*; bot/context_vault): read-only status of the local tiered context store.
     _area_routes("context-vault", "context_vault_api", _require_token)
 

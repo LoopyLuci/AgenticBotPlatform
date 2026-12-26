@@ -53,11 +53,16 @@ logger = logging.getLogger("bot.voice")
 
 MAX_BYTES_PER_SECOND = 8_000            # a rough ceiling for compressed speech, used to turn max_seconds into a size limit
 COMMAND_TIMEOUT_S = 120.0
+LONG_TIMEOUT_S = 1800.0                 # for one part of a recording (bot/meetings), which a large model on a CPU hears slowly
 MAX_TTS_CHARS = 3000
 
 
 class VoiceError(Exception):
     pass
+
+
+class NoSpeech(VoiceError):
+    """The engine worked and heard nobody."""
 
 
 def _cfg() -> dict:
@@ -67,6 +72,11 @@ def _cfg() -> dict:
         return (config.current.get("voice")) or {}
     except Exception:  # noqa: BLE001
         return {}
+
+
+def engine(kind: str) -> str:
+    """The configured engine for `stt` or `tts`: "off", "openai_compatible", "command" or "sapi"."""
+    return str((_cfg().get(kind) or {}).get("engine") or "off").lower()
 
 
 def stt_enabled() -> bool:
@@ -170,7 +180,8 @@ def audio_name(filename: str = "", mimetype: str = "", *, default: str = "voice.
     return name or default
 
 
-async def _run(argv: list[str], *, stdin: Optional[bytes] = None) -> tuple[bytes, bytes, int]:
+async def _run(argv: list[str], *, stdin: Optional[bytes] = None, timeout_s: float = 0) -> tuple[bytes, bytes, int]:
+    timeout_s = timeout_s or COMMAND_TIMEOUT_S
     exe = shutil.which(argv[0]) or (argv[0] if Path(argv[0]).is_file() else None)
     if exe is None:
         raise VoiceError(f"{argv[0]!r} is not installed")
@@ -179,32 +190,34 @@ async def _run(argv: list[str], *, stdin: Optional[bytes] = None) -> tuple[bytes
     proc = await asyncio.create_subprocess_exec(exe, *argv[1:], stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
                                                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, env=sandbox.build_env())
     try:
-        out, err = await asyncio.wait_for(proc.communicate(stdin), timeout=COMMAND_TIMEOUT_S)
+        out, err = await asyncio.wait_for(proc.communicate(stdin), timeout=timeout_s)
     except asyncio.TimeoutError as exc:
         sandbox.kill(proc)
-        raise VoiceError(f"{Path(exe).name} timed out after {int(COMMAND_TIMEOUT_S)}s") from exc
+        raise VoiceError(f"{Path(exe).name} timed out after {int(timeout_s)}s") from exc
     return out, err, proc.returncode or 0
 
 
 # ---- speech to text ---------------------------------------------------------------------------------
-async def transcribe(audio: bytes, mime: str = "audio/ogg", *, filename: str = "voice.ogg", client: Optional[httpx.AsyncClient] = None) -> str:
+async def transcribe(audio: bytes, mime: str = "audio/ogg", *, filename: str = "voice.ogg", client: Optional[httpx.AsyncClient] = None,
+                     long: bool = False) -> str:
+    """`long`: a part of a recording the owner added, which may be longer and take longer than a voice message."""
     cfg = _cfg().get("stt") or {}
     engine = str(cfg.get("engine", "off")).lower()
     if engine in ("off", "", "none"):
         raise VoiceError("speech to text is not configured (voice.stt.engine)")
     if not audio:
         raise VoiceError("the audio is empty")
-    if len(audio) > max_bytes():
+    if not long and len(audio) > max_bytes():
         raise VoiceError(f"that voice message is longer than the {int(_cfg().get('max_seconds', 300))} second limit")
     await asyncio.to_thread(_privacy_check, "stt")
     if engine == "openai_compatible":
-        return await _stt_http(cfg, audio, mime, filename, client)
+        return await _stt_http(cfg, audio, mime, filename, client, 600 if long else 60)
     if engine == "command":
-        return await _stt_command(cfg, audio, Path(filename).suffix or ".ogg")
+        return await _stt_command(cfg, audio, Path(filename).suffix or ".ogg", LONG_TIMEOUT_S if long else 0)
     raise VoiceError(f"unknown speech-to-text engine {engine!r}")
 
 
-async def _stt_http(cfg: dict, audio: bytes, mime: str, filename: str, client: Optional[httpx.AsyncClient]) -> str:
+async def _stt_http(cfg: dict, audio: bytes, mime: str, filename: str, client: Optional[httpx.AsyncClient], timeout_s: float = 60) -> str:
     from bot.agent_runtime import usage_limits
 
     base = str(cfg.get("base_url") or "").rstrip("/")
@@ -223,7 +236,7 @@ async def _stt_http(cfg: dict, audio: bytes, mime: str, filename: str, client: O
     if cfg.get("language"):
         data["language"] = str(cfg["language"])
     own = client is None
-    client = client or httpx.AsyncClient(timeout=60)
+    client = client or httpx.AsyncClient(timeout=timeout_s)
     status = 0
     try:
         r = await client.post(f"{base}/audio/transcriptions", headers=headers, data=data, files={"file": (filename, audio, mime)})
@@ -243,11 +256,11 @@ async def _stt_http(cfg: dict, audio: bytes, mime: str, filename: str, client: O
         if own:
             await client.aclose()
     if not text:
-        raise VoiceError("no speech was recognised")
+        raise NoSpeech("no speech was recognised")
     return text
 
 
-async def _stt_command(cfg: dict, audio: bytes, suffix: str) -> str:
+async def _stt_command(cfg: dict, audio: bytes, suffix: str, timeout_s: float = 0) -> str:
     command = cfg.get("command")
     if not isinstance(command, list) or not command:
         raise VoiceError("voice.stt.command must be a list such as [\"whisper-cli\", \"-f\", \"{input}\"]")
@@ -256,13 +269,13 @@ async def _stt_command(cfg: dict, audio: bytes, suffix: str) -> str:
         source.write_bytes(audio)
         target = Path(tmp) / "out"
         argv = [str(a).replace("{input}", str(source)).replace("{output}", str(target)) for a in command]
-        out, err, code = await _run(argv)
+        out, err, code = await _run(argv, timeout_s=timeout_s)
         if code != 0:
             raise VoiceError(f"{Path(argv[0]).name} failed: {(err or out).decode('utf-8', 'replace').strip()[:200]}")
         written = target.with_suffix(".txt") if target.with_suffix(".txt").exists() else target
         text = (written.read_text(encoding="utf-8", errors="replace") if written.exists() else out.decode("utf-8", "replace")).strip()
     if not text:
-        raise VoiceError("no speech was recognised")
+        raise NoSpeech("no speech was recognised")
     return text
 
 

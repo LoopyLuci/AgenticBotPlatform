@@ -305,6 +305,24 @@ export const operations = {
   ],
   "query_params": []
  },
+ "DELETE /api/meetings/{mid}": {
+  "body": false,
+  "method": "DELETE",
+  "path": "/api/meetings/{mid}",
+  "path_params": [
+   "mid"
+  ],
+  "query_params": []
+ },
+ "DELETE /api/meetings/{mid}/audio": {
+  "body": false,
+  "method": "DELETE",
+  "path": "/api/meetings/{mid}/audio",
+  "path_params": [
+   "mid"
+  ],
+  "query_params": []
+ },
  "DELETE /api/memory/entries/{entry_id}": {
   "body": false,
   "method": "DELETE",
@@ -622,6 +640,15 @@ export const operations = {
   "query_params": [
    "delete_disks"
   ]
+ },
+ "DELETE /api/workflows/{wid}": {
+  "body": false,
+  "method": "DELETE",
+  "path": "/api/workflows/{wid}",
+  "path_params": [
+   "wid"
+  ],
+  "query_params": []
  },
  "GET /": {
   "body": false,
@@ -3034,6 +3061,31 @@ export const operations = {
    "lines"
   ]
  },
+ "GET /api/meetings": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/meetings",
+  "path_params": [],
+  "query_params": []
+ },
+ "GET /api/meetings/{mid}": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/meetings/{mid}",
+  "path_params": [
+   "mid"
+  ],
+  "query_params": []
+ },
+ "GET /api/meetings/{mid}/markdown": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/meetings/{mid}/markdown",
+  "path_params": [
+   "mid"
+  ],
+  "query_params": []
+ },
  "GET /api/memory": {
   "body": false,
   "method": "GET",
@@ -4934,6 +4986,40 @@ export const operations = {
   "path_params": [],
   "query_params": []
  },
+ "GET /api/workflow-runs/{rid}": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/workflow-runs/{rid}",
+  "path_params": [
+   "rid"
+  ],
+  "query_params": []
+ },
+ "GET /api/workflows": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/workflows",
+  "path_params": [],
+  "query_params": []
+ },
+ "GET /api/workflows/{wid}": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/workflows/{wid}",
+  "path_params": [
+   "wid"
+  ],
+  "query_params": []
+ },
+ "GET /api/workflows/{wid}/runs": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/workflows/{wid}/runs",
+  "path_params": [
+   "wid"
+  ],
+  "query_params": []
+ },
  "GET /canvas/{name}": {
   "body": false,
   "method": "GET",
@@ -5093,6 +5179,15 @@ export const operations = {
   "path": "/api/local-chat/sessions/{sid}",
   "path_params": [
    "sid"
+  ],
+  "query_params": []
+ },
+ "PATCH /api/meetings/{mid}": {
+  "body": true,
+  "method": "PATCH",
+  "path": "/api/meetings/{mid}",
+  "path_params": [
+   "mid"
   ],
   "query_params": []
  },
@@ -6885,6 +6980,41 @@ export const operations = {
   "path": "/api/mcp/{name}/enable",
   "path_params": [
    "name"
+  ],
+  "query_params": []
+ },
+ "POST /api/meetings": {
+  "body": false,
+  "method": "POST",
+  "path": "/api/meetings",
+  "path_params": [],
+  "query_params": [
+   "filename",
+   "title"
+  ]
+ },
+ "POST /api/meetings/text": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/meetings/text",
+  "path_params": [],
+  "query_params": []
+ },
+ "POST /api/meetings/{mid}/retry": {
+  "body": false,
+  "method": "POST",
+  "path": "/api/meetings/{mid}/retry",
+  "path_params": [
+   "mid"
+  ],
+  "query_params": []
+ },
+ "POST /api/meetings/{mid}/stop": {
+  "body": false,
+  "method": "POST",
+  "path": "/api/meetings/{mid}/stop",
+  "path_params": [
+   "mid"
   ],
   "query_params": []
  },
@@ -8899,6 +9029,50 @@ export const operations = {
   ],
   "query_params": []
  },
+ "POST /api/workflow-runs/{rid}/go-on": {
+  "body": false,
+  "method": "POST",
+  "path": "/api/workflow-runs/{rid}/go-on",
+  "path_params": [
+   "rid"
+  ],
+  "query_params": []
+ },
+ "POST /api/workflow-runs/{rid}/steps/{sid}/answer": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/workflow-runs/{rid}/steps/{sid}/answer",
+  "path_params": [
+   "rid",
+   "sid"
+  ],
+  "query_params": []
+ },
+ "POST /api/workflow-runs/{rid}/stop": {
+  "body": false,
+  "method": "POST",
+  "path": "/api/workflow-runs/{rid}/stop",
+  "path_params": [
+   "rid"
+  ],
+  "query_params": []
+ },
+ "POST /api/workflows": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/workflows",
+  "path_params": [],
+  "query_params": []
+ },
+ "POST /api/workflows/{wid}/run": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/workflows/{wid}/run",
+  "path_params": [
+   "wid"
+  ],
+  "query_params": []
+ },
  "POST /webhooks/bluebubbles": {
   "body": false,
   "method": "POST",
@@ -9141,6 +9315,13 @@ export const operations = {
   "path_params": [],
   "query_params": []
  },
+ "PUT /api/meetings/settings": {
+  "body": true,
+  "method": "PUT",
+  "path": "/api/meetings/settings",
+  "path_params": [],
+  "query_params": []
+ },
  "PUT /api/memory/settings": {
   "body": true,
   "method": "PUT",
@@ -9301,6 +9482,15 @@ export const operations = {
   "method": "PUT",
   "path": "/api/video/settings",
   "path_params": [],
+  "query_params": []
+ },
+ "PUT /api/workflows/{wid}": {
+  "body": true,
+  "method": "PUT",
+  "path": "/api/workflows/{wid}",
+  "path_params": [
+   "wid"
+  ],
   "query_params": []
  },
  "add_instance_api_runtime_instances_post": {
@@ -15601,6 +15791,100 @@ export const operations = {
    "limit"
   ]
  },
+ "meetings_add_api_meetings_post": {
+  "body": false,
+  "method": "POST",
+  "path": "/api/meetings",
+  "path_params": [],
+  "query_params": [
+   "filename",
+   "title"
+  ]
+ },
+ "meetings_add_text_api_meetings_text_post": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/meetings/text",
+  "path_params": [],
+  "query_params": []
+ },
+ "meetings_delete_api_meetings__mid__delete": {
+  "body": false,
+  "method": "DELETE",
+  "path": "/api/meetings/{mid}",
+  "path_params": [
+   "mid"
+  ],
+  "query_params": []
+ },
+ "meetings_drop_audio_api_meetings__mid__audio_delete": {
+  "body": false,
+  "method": "DELETE",
+  "path": "/api/meetings/{mid}/audio",
+  "path_params": [
+   "mid"
+  ],
+  "query_params": []
+ },
+ "meetings_get_api_meetings__mid__get": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/meetings/{mid}",
+  "path_params": [
+   "mid"
+  ],
+  "query_params": []
+ },
+ "meetings_list_api_meetings_get": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/meetings",
+  "path_params": [],
+  "query_params": []
+ },
+ "meetings_markdown_api_meetings__mid__markdown_get": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/meetings/{mid}/markdown",
+  "path_params": [
+   "mid"
+  ],
+  "query_params": []
+ },
+ "meetings_rename_api_meetings__mid__patch": {
+  "body": true,
+  "method": "PATCH",
+  "path": "/api/meetings/{mid}",
+  "path_params": [
+   "mid"
+  ],
+  "query_params": []
+ },
+ "meetings_retry_api_meetings__mid__retry_post": {
+  "body": false,
+  "method": "POST",
+  "path": "/api/meetings/{mid}/retry",
+  "path_params": [
+   "mid"
+  ],
+  "query_params": []
+ },
+ "meetings_settings_api_meetings_settings_put": {
+  "body": true,
+  "method": "PUT",
+  "path": "/api/meetings/settings",
+  "path_params": [],
+  "query_params": []
+ },
+ "meetings_stop_api_meetings__mid__stop_post": {
+  "body": false,
+  "method": "POST",
+  "path": "/api/meetings/{mid}/stop",
+  "path_params": [
+   "mid"
+  ],
+  "query_params": []
+ },
  "mem_add_api_memory_entries_post": {
   "body": true,
   "method": "POST",
@@ -18601,6 +18885,102 @@ export const operations = {
   "method": "POST",
   "path": "/webhooks/whatsapp",
   "path_params": [],
+  "query_params": []
+ },
+ "workflow_run_answer_api_workflow_runs__rid__steps__sid__answer_post": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/workflow-runs/{rid}/steps/{sid}/answer",
+  "path_params": [
+   "rid",
+   "sid"
+  ],
+  "query_params": []
+ },
+ "workflow_run_api_workflow_runs__rid__get": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/workflow-runs/{rid}",
+  "path_params": [
+   "rid"
+  ],
+  "query_params": []
+ },
+ "workflow_run_go_on_api_workflow_runs__rid__go_on_post": {
+  "body": false,
+  "method": "POST",
+  "path": "/api/workflow-runs/{rid}/go-on",
+  "path_params": [
+   "rid"
+  ],
+  "query_params": []
+ },
+ "workflow_run_stop_api_workflow_runs__rid__stop_post": {
+  "body": false,
+  "method": "POST",
+  "path": "/api/workflow-runs/{rid}/stop",
+  "path_params": [
+   "rid"
+  ],
+  "query_params": []
+ },
+ "workflows_add_api_workflows_post": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/workflows",
+  "path_params": [],
+  "query_params": []
+ },
+ "workflows_change_api_workflows__wid__put": {
+  "body": true,
+  "method": "PUT",
+  "path": "/api/workflows/{wid}",
+  "path_params": [
+   "wid"
+  ],
+  "query_params": []
+ },
+ "workflows_delete_api_workflows__wid__delete": {
+  "body": false,
+  "method": "DELETE",
+  "path": "/api/workflows/{wid}",
+  "path_params": [
+   "wid"
+  ],
+  "query_params": []
+ },
+ "workflows_get_api_workflows__wid__get": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/workflows/{wid}",
+  "path_params": [
+   "wid"
+  ],
+  "query_params": []
+ },
+ "workflows_list_api_workflows_get": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/workflows",
+  "path_params": [],
+  "query_params": []
+ },
+ "workflows_run_api_workflows__wid__run_post": {
+  "body": true,
+  "method": "POST",
+  "path": "/api/workflows/{wid}/run",
+  "path_params": [
+   "wid"
+  ],
+  "query_params": []
+ },
+ "workflows_runs_api_workflows__wid__runs_get": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/workflows/{wid}/runs",
+  "path_params": [
+   "wid"
+  ],
   "query_params": []
  }
 };

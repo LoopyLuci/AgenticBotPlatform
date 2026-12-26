@@ -405,7 +405,7 @@ def speech(monkeypatch):
            "tts": {"engine": "openai_compatible", "base_url": "http://127.0.0.1:9/v1", "format": "opus"}, "max_seconds": 1}
     seen = []
 
-    async def stt(section, audio, mime, filename, client):
+    async def stt(section, audio, mime, filename, client, timeout_s=60):
         seen.append((audio, mime, filename))
         return "hello there"
 

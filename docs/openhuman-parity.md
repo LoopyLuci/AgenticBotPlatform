@@ -32,7 +32,7 @@ is ABP's own code, written from OpenHuman's documented behaviour. This page trac
 | Goals | `rules.goals`, `goals.md` in the vault, every prompt | Done |
 | Session todos | `todo_write` / `todo_read` | Had |
 | Orchestrator, sub-agent fleets | swarms, `spawn_subagent`, delegation | Had |
-| Workflows (visual, durable) | routines, schedules | Had in part; a visual canvas is planned |
+| Workflows (visual, durable) | `bot/workflows` ([workflows.md](workflows.md)), routines, schedules | Done |
 | Cron & scheduling | `schedule_command`, routines | Had |
 | Coder tools | file, grep, git, shell, LSP tools | Had |
 | Browser & computer control | browser bridge / gateway | Had |
@@ -43,7 +43,7 @@ is ABP's own code, written from OpenHuman's documented behaviour. This page trac
 | Personalization (learned style, identity, vetoes) | memory extraction (`extract.py`), edicts (`rules.py`) | Done in part |
 | Messaging channels | Telegram, Discord, Slack, and more | Had |
 | Notifications & activity | push, activity log | Had |
-| Voice (STT/TTS, meeting agent) | `bot/voice.py` (voice messages, spoken replies, `/audio/*` in the model gateway) | Done in part; a meeting agent is planned |
+| Voice (STT/TTS, meeting agent) | `bot/voice.py` (voice messages, spoken replies, `/audio/*` in the model gateway), `bot/meetings` ([meetings.md](meetings.md)) | Done: notes from recordings and transcripts. Joining a live call is not |
 | Realtime mascot | ScreenBuddy integration | Planned (with the ScreenBuddy module) |
 | Theme Studio | Settings > Appearance > Colour theme (`theme-studio.js`): seven themes and your own, readable by construction | Done |
 | iOS companion | Android app + pairing | Had (Android) |

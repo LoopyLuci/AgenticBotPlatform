@@ -73,7 +73,7 @@ AGENT_PREFIX = "agent/"
 OWN_BACKUPS = "backups/"
 AGENT_REBUILDABLE = frozenset({"code_index", "worktrees", "lcwt", "browser", "difflint", "imports", "skill_quarantine"})
 AGENT_REBUILDABLE_DBS = frozenset({"session_index.db"})
-AGENT_RECORDS = ("*.json", "localchat/*.json", "manager/*.json", "todos/*.json", "canvas/**/*", "skill_drafts/**/*")
+AGENT_RECORDS = ("*.json", "localchat/*.json", "manager/*.json", "meetings/*.json", "todos/*.json", "canvas/**/*", "skill_drafts/**/*")
 DEFAULT_PASSWORD_ENV = "ABP_STATE_BACKUP_PASSWORD"
 # How many plain copies the owner keeps: the newest per day, ISO week and month (grandfather-father-son), see prune_plain_copies.
 KEEP_DAILY, KEEP_WEEKLY, KEEP_MONTHLY = 7, 4, 6

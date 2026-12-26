@@ -88,6 +88,12 @@ AREAS: dict[str, Area] = dict([
     # the context vault has no page of its own: a card on the Storage page, one tool, read-only routes
     _area("context-vault", "Context Vault", "", 174, routes=("/api/context-vault",), tools=("bot.context_vault.tools",),
           panel=False, api="bot.dashboard.context_vault_api"),
+    # meeting notes: a page of its own that is part of both UIs, its routes and one tool
+    _area("meetings", "Meetings", "", 172, routes=("/api/meetings",), tools=("bot.meetings.tools",), panel=False,
+          api="bot.dashboard.meetings_api"),
+    # workflows: a page of its own that is part of both UIs, its routes and the clock that carries them on
+    _area("workflows", "Workflows", "", 172, routes=("/api/workflows", "/api/workflow-runs"), tasks=("bot.workflows.run:run_forever",),
+          panel=False, api="bot.dashboard.workflows_api"),
     # the memory fabric has no page of its own: routes and the upkeep task only
     _area("memoryfabric", "Memory Fabric", "", 173, routes=("/api/memory",),
           tasks=("bot.memoryfabric.service:run_forever",), panel=False, api="bot.dashboard.memory_api"),

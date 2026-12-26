@@ -235,6 +235,10 @@ DENYLIST: frozenset[str] = frozenset({
     "bot.dashboard.memory_api", "bot.memoryfabric.store", "bot.memoryfabric.knowledge", "bot.memoryfabric.sources",
     "bot.memoryfabric.vault", "bot.memoryfabric.diff", "bot.memoryfabric.service", "bot.memoryfabric.extract",
     "bot.memoryfabric.rules",
+    # Meeting notes: routes and the tool register once; work.py holds the running jobs, store.py the file lock.
+    "bot.dashboard.meetings_api", "bot.meetings.store", "bot.meetings.work", "bot.meetings.tools",
+    # Workflows: routes register once; run.py holds the steps at work and the clock.
+    "bot.dashboard.workflows_api", "bot.workflows.run", "bot.workflows.store", "bot.workflows.spec",
     # The context vault: the singleton and its worker thread, the SQLite handle, the RAM tier and the registered tool; the
     # capture hooks are imported lazily by denied modules.
     "bot.context_vault.store", "bot.context_vault.tiers", "bot.context_vault.capture", "bot.context_vault.tools",

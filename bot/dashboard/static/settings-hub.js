@@ -40,6 +40,8 @@
       items: [['ABP Agents', 'Agent settings, safety, tools, skills and sub-agents', 'agents'],
         ['Permissions & approvals', 'Approval rules, modes, MCP pins, taint', 'permissions'],
         ['Memory', 'What bots remember, the sources they may read, goals and tool rules', 'memory'],
+        ['Meetings', 'Notes from recordings and transcripts, the model that writes them and who may read them', 'meetings'],
+        ['Workflows', 'Steps you draw that bots carry out, their schedules and runs', 'workflows'],
         ['Skills', 'Skill packs, quarantine and drafts', 'skills'],
         ['MCP servers', 'The MCP servers ABP runs and controlling ABP over MCP', 'control'],
         ['Automation', 'Hooks, agent settings and auto-manage', 'automation'],

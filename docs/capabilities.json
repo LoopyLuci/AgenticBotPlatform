@@ -3,9 +3,9 @@
  "counts": {
   "action": 102,
   "module": 10,
-  "page": 62,
-  "route": 1135,
-  "setting": 73
+  "page": 64,
+  "route": 1157,
+  "setting": 75
  },
  "entries": [
   {
@@ -247,6 +247,16 @@
    "label": "Live Logs",
    "network": false,
    "where": "#logs"
+  },
+  {
+   "cloud": false,
+   "desc": "Notes from recordings",
+   "id": "page:meetings",
+   "keywords": "meetings meeting notes minutes recording transcript transcribe summary decisions action items audio",
+   "kind": "page",
+   "label": "Meetings",
+   "network": false,
+   "where": "#meetings"
   },
   {
    "cloud": false,
@@ -627,6 +637,16 @@
    "label": "Virtual Machines",
    "network": false,
    "where": "#vms"
+  },
+  {
+   "cloud": false,
+   "desc": "Steps you draw, bots carry out",
+   "id": "page:workflows",
+   "keywords": "workflows workflow automation steps canvas flow diagram schedule approve check branch pipeline",
+   "kind": "page",
+   "label": "Workflows",
+   "network": false,
+   "where": "#workflows"
   },
   {
    "cloud": false,
@@ -1970,6 +1990,26 @@
   },
   {
    "cloud": false,
+   "desc": "API (meetings)",
+   "id": "route:DELETE /api/meetings/{mid}",
+   "keywords": "meetings",
+   "kind": "route",
+   "label": "Meetings Delete",
+   "network": false,
+   "where": "DELETE /api/meetings/{mid}"
+  },
+  {
+   "cloud": false,
+   "desc": "API (meetings)",
+   "id": "route:DELETE /api/meetings/{mid}/audio",
+   "keywords": "meetings",
+   "kind": "route",
+   "label": "Meetings Drop Audio",
+   "network": false,
+   "where": "DELETE /api/meetings/{mid}/audio"
+  },
+  {
+   "cloud": false,
    "desc": "API (memory)",
    "id": "route:DELETE /api/memory/entries/{entry_id}",
    "keywords": "memory",
@@ -2307,6 +2347,16 @@
    "label": "Vm Delete",
    "network": false,
    "where": "DELETE /api/vms/qemu/{name}"
+  },
+  {
+   "cloud": false,
+   "desc": "API (workflows)",
+   "id": "route:DELETE /api/workflows/{wid}",
+   "keywords": "workflows",
+   "kind": "route",
+   "label": "Workflows Delete",
+   "network": false,
+   "where": "DELETE /api/workflows/{wid}"
   },
   {
    "cloud": false,
@@ -5110,6 +5160,36 @@
   },
   {
    "cloud": false,
+   "desc": "API (meetings)",
+   "id": "route:GET /api/meetings",
+   "keywords": "meetings",
+   "kind": "route",
+   "label": "Meetings List",
+   "network": false,
+   "where": "GET /api/meetings"
+  },
+  {
+   "cloud": false,
+   "desc": "API (meetings)",
+   "id": "route:GET /api/meetings/{mid}",
+   "keywords": "meetings",
+   "kind": "route",
+   "label": "Meetings Get",
+   "network": false,
+   "where": "GET /api/meetings/{mid}"
+  },
+  {
+   "cloud": false,
+   "desc": "API (meetings)",
+   "id": "route:GET /api/meetings/{mid}/markdown",
+   "keywords": "meetings",
+   "kind": "route",
+   "label": "Meetings Markdown",
+   "network": false,
+   "where": "GET /api/meetings/{mid}/markdown"
+  },
+  {
+   "cloud": false,
    "desc": "API (memory)",
    "id": "route:GET /api/memory",
    "keywords": "memory",
@@ -7430,6 +7510,46 @@
   },
   {
    "cloud": false,
+   "desc": "API (workflow-runs)",
+   "id": "route:GET /api/workflow-runs/{rid}",
+   "keywords": "workflow-runs",
+   "kind": "route",
+   "label": "Workflow Run",
+   "network": false,
+   "where": "GET /api/workflow-runs/{rid}"
+  },
+  {
+   "cloud": false,
+   "desc": "API (workflows)",
+   "id": "route:GET /api/workflows",
+   "keywords": "workflows",
+   "kind": "route",
+   "label": "Workflows List",
+   "network": false,
+   "where": "GET /api/workflows"
+  },
+  {
+   "cloud": false,
+   "desc": "API (workflows)",
+   "id": "route:GET /api/workflows/{wid}",
+   "keywords": "workflows",
+   "kind": "route",
+   "label": "Workflows Get",
+   "network": false,
+   "where": "GET /api/workflows/{wid}"
+  },
+  {
+   "cloud": false,
+   "desc": "API (workflows)",
+   "id": "route:GET /api/workflows/{wid}/runs",
+   "keywords": "workflows",
+   "kind": "route",
+   "label": "Workflows Runs",
+   "network": false,
+   "where": "GET /api/workflows/{wid}/runs"
+  },
+  {
+   "cloud": false,
    "desc": "API ({name})",
    "id": "route:GET /canvas/{name}",
    "keywords": "{name}",
@@ -7607,6 +7727,16 @@
    "label": "Local Chat Update",
    "network": false,
    "where": "PATCH /api/local-chat/sessions/{sid}"
+  },
+  {
+   "cloud": false,
+   "desc": "API (meetings)",
+   "id": "route:PATCH /api/meetings/{mid}",
+   "keywords": "meetings",
+   "kind": "route",
+   "label": "Meetings Rename",
+   "network": false,
+   "where": "PATCH /api/meetings/{mid}"
   },
   {
    "cloud": false,
@@ -9877,6 +10007,46 @@
    "label": "Api Mcp Enable",
    "network": false,
    "where": "POST /api/mcp/{name}/enable"
+  },
+  {
+   "cloud": false,
+   "desc": "API (meetings)",
+   "id": "route:POST /api/meetings",
+   "keywords": "meetings",
+   "kind": "route",
+   "label": "Meetings Add",
+   "network": false,
+   "where": "POST /api/meetings"
+  },
+  {
+   "cloud": false,
+   "desc": "API (meetings)",
+   "id": "route:POST /api/meetings/text",
+   "keywords": "meetings",
+   "kind": "route",
+   "label": "Meetings Add Text",
+   "network": false,
+   "where": "POST /api/meetings/text"
+  },
+  {
+   "cloud": false,
+   "desc": "API (meetings)",
+   "id": "route:POST /api/meetings/{mid}/retry",
+   "keywords": "meetings",
+   "kind": "route",
+   "label": "Meetings Retry",
+   "network": false,
+   "where": "POST /api/meetings/{mid}/retry"
+  },
+  {
+   "cloud": false,
+   "desc": "API (meetings)",
+   "id": "route:POST /api/meetings/{mid}/stop",
+   "keywords": "meetings",
+   "kind": "route",
+   "label": "Meetings Stop",
+   "network": false,
+   "where": "POST /api/meetings/{mid}/stop"
   },
   {
    "cloud": false,
@@ -12480,6 +12650,56 @@
   },
   {
    "cloud": false,
+   "desc": "API (workflow-runs)",
+   "id": "route:POST /api/workflow-runs/{rid}/go-on",
+   "keywords": "workflow-runs",
+   "kind": "route",
+   "label": "Workflow Run Go On",
+   "network": false,
+   "where": "POST /api/workflow-runs/{rid}/go-on"
+  },
+  {
+   "cloud": false,
+   "desc": "API (workflow-runs)",
+   "id": "route:POST /api/workflow-runs/{rid}/steps/{sid}/answer",
+   "keywords": "workflow-runs",
+   "kind": "route",
+   "label": "Workflow Run Answer",
+   "network": false,
+   "where": "POST /api/workflow-runs/{rid}/steps/{sid}/answer"
+  },
+  {
+   "cloud": false,
+   "desc": "API (workflow-runs)",
+   "id": "route:POST /api/workflow-runs/{rid}/stop",
+   "keywords": "workflow-runs",
+   "kind": "route",
+   "label": "Workflow Run Stop",
+   "network": false,
+   "where": "POST /api/workflow-runs/{rid}/stop"
+  },
+  {
+   "cloud": false,
+   "desc": "API (workflows)",
+   "id": "route:POST /api/workflows",
+   "keywords": "workflows",
+   "kind": "route",
+   "label": "Workflows Add",
+   "network": false,
+   "where": "POST /api/workflows"
+  },
+  {
+   "cloud": false,
+   "desc": "API (workflows)",
+   "id": "route:POST /api/workflows/{wid}/run",
+   "keywords": "workflows",
+   "kind": "route",
+   "label": "Workflows Run",
+   "network": false,
+   "where": "POST /api/workflows/{wid}/run"
+  },
+  {
+   "cloud": false,
    "desc": "API (bluebubbles)",
    "id": "route:POST /webhooks/bluebubbles",
    "keywords": "bluebubbles",
@@ -12800,6 +13020,16 @@
   },
   {
    "cloud": false,
+   "desc": "API (meetings)",
+   "id": "route:PUT /api/meetings/settings",
+   "keywords": "meetings",
+   "kind": "route",
+   "label": "Meetings Settings",
+   "network": false,
+   "where": "PUT /api/meetings/settings"
+  },
+  {
+   "cloud": false,
    "desc": "API (memory)",
    "id": "route:PUT /api/memory/settings",
    "keywords": "memory",
@@ -12997,6 +13227,16 @@
    "label": "Video Settings",
    "network": false,
    "where": "PUT /api/video/settings"
+  },
+  {
+   "cloud": false,
+   "desc": "API (workflows)",
+   "id": "route:PUT /api/workflows/{wid}",
+   "keywords": "workflows",
+   "kind": "route",
+   "label": "Workflows Change",
+   "network": false,
+   "where": "PUT /api/workflows/{wid}"
   },
   {
    "cloud": false,
@@ -13220,6 +13460,16 @@
   },
   {
    "cloud": false,
+   "desc": "Notes from recordings and transcripts, the model that writes them and who may read them",
+   "id": "setting:agent/Meetings",
+   "keywords": "meetings",
+   "kind": "setting",
+   "label": "Meetings (Agent)",
+   "network": false,
+   "where": "settings/agent"
+  },
+  {
+   "cloud": false,
    "desc": "What bots remember, the sources they may read, goals and tool rules",
    "id": "setting:agent/Memory",
    "keywords": "memory",
@@ -13265,6 +13515,16 @@
    "keywords": "profiles",
    "kind": "setting",
    "label": "User profiles (Agent)",
+   "network": false,
+   "where": "settings/agent"
+  },
+  {
+   "cloud": false,
+   "desc": "Steps you draw that bots carry out, their schedules and runs",
+   "id": "setting:agent/Workflows",
+   "keywords": "workflows",
+   "kind": "setting",
+   "label": "Workflows (Agent)",
    "network": false,
    "where": "settings/agent"
   },

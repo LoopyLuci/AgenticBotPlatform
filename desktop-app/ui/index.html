@@ -824,6 +824,8 @@
       <a href="#server-chat" data-kw="server chat devices files desktop android"><span class="ic">🖥</span><span class="nav-txt"><b>Server Chat</b><small>Message &amp; send files between devices</small></span></a>
       <a href="#sessions" data-kw="sessions past conversations"><span class="ic">🗂</span><span class="nav-txt"><b>Sessions</b><small>Past conversations</small></span></a>
       <a href="#kanban" data-kw="kanban board cards tasks"><span class="ic">🗒</span><span class="nav-txt"><b>Kanban</b><small>Per-bot task board</small></span></a>
+      <a href="#meetings" data-kw="meetings meeting notes minutes recording transcript transcribe summary decisions action items audio"><span class="ic">🎙</span><span class="nav-txt"><b>Meetings</b><small>Notes from recordings</small></span></a>
+      <a href="#workflows" data-kw="workflows workflow automation steps canvas flow diagram schedule approve check branch pipeline"><span class="ic">🔀</span><span class="nav-txt"><b>Workflows</b><small>Steps you draw, bots carry out</small></span></a>
       <a href="#routines" data-kw="routines scheduled tasks recurring agent run pause resume template placeholders"><span class="ic">🔁</span><span class="nav-txt"><b>Routines</b><small>Saved tasks you can run &amp; re-time</small></span></a>
       <div class="nav-group" role="presentation">Agents</div>
       <a href="#agents" data-kw="agents abp agent native settings permissions safety tools skills sub-agents"><span class="ic">🤖</span><span class="nav-txt"><b>ABP Agents</b><small>Settings, safety, tools, skills</small></span></a>
@@ -1910,6 +1912,16 @@
       <div id="me-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
+    <section id="meetings">
+      <div class="sec-head"><h2>Meetings</h2><span class="desc">Add a recording or a transcript and get a summary, the decisions, who has to do what, and what is still open. Notes are written by a local model unless you choose another.</span></div>
+      <div id="mt-root"><p class="cardnote">Connecting to the ABP server…</p></div>
+    </section>
+
+    <section id="workflows">
+      <div class="sec-head"><h2>Workflows</h2><span class="desc">Draw a task as steps: ask a bot, check its answer, ask you first, wait, send a message. ABP carries them out, on a schedule if you like, and goes on after a restart. Bots keep their ordinary tools, permissions and approvals.</span></div>
+      <div id="wf-root"><p class="cardnote">Connecting to the ABP server…</p></div>
+    </section>
+
     <section id="skills">
       <div class="sec-head"><h2>Skills</h2><span class="desc">Skill packs the agent can read. Packs fetched from git wait in quarantine and drafts the agent wrote wait for review; only you can approve them. The automatic check next to a draft is advice, never a decision.</span></div>
       <div id="sk-root"><p class="cardnote">Connecting to the ABP server…</p></div>
@@ -2665,6 +2677,8 @@
 <script src="evals-panel.js"></script>
 <script src="sns-panel.js"></script>
 <script src="memory-panel.js"></script>
+<script src="meetings-panel.js"></script>
+<script src="workflows-panel.js"></script>
 <script src="swarm-builder.js"></script>
 <script src="skills-panel.js"></script>
 <script src="profiles-panel.js"></script>

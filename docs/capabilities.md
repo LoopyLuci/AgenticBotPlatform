@@ -4,11 +4,11 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 
 | Kind | Count |
 |---|---|
-| page | 62 |
+| page | 64 |
 | action | 102 |
-| route | 1135 |
+| route | 1157 |
 | module | 10 |
-| setting | 73 |
+| setting | 75 |
 
 ## Pages
 
@@ -38,6 +38,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 | Agentic Workspace | Chat & code with local models | `#local-chat` |  |
 | Local AI | Models, server, fine-tuning | `#localai` | net |
 | Live Logs | Streaming tail | `#logs` |  |
+| Meetings | Notes from recordings | `#meetings` |  |
 | Memory | What bots remember and may read | `#memory` | net |
 | Mobile | Pair & manage devices | `#mobile` | net |
 | Models | Providers, API keys, per-model toggles | `#models` | net cloud |
@@ -76,6 +77,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 | Vision | Objects, faces, text, screen | `#vision` |  |
 | VM-Harness | Virtual machines & containers | `#vm-harness` |  |
 | Virtual Machines | QEMU, Hyper-V, libvirt | `#vms` |  |
+| Workflows | Steps you draw, bots carry out | `#workflows` |  |
 
 ## Settings
 
@@ -93,11 +95,13 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 | ABP Agents (Agent) | Agent settings, safety, tools, skills and sub-agents | `settings/agent` |  |
 | Automation (Agent) | Hooks, agent settings and auto-manage | `settings/agent` |  |
 | MCP servers (Agent) | The MCP servers ABP runs and controlling ABP over MCP | `settings/agent` | net |
+| Meetings (Agent) | Notes from recordings and transcripts, the model that writes them and who may read them | `settings/agent` |  |
 | Memory (Agent) | What bots remember, the sources they may read, goals and tool rules | `settings/agent` |  |
 | Permissions & approvals (Agent) | Approval rules, modes, MCP pins, taint | `settings/agent` |  |
 | Routines (Agent) | Saved tasks you can run and re-time | `settings/agent` |  |
 | Skills (Agent) | Skill packs, quarantine and drafts | `settings/agent` |  |
 | User profiles (Agent) | What the agent learned about people | `settings/agent` |  |
+| Workflows (Agent) | Steps you draw that bots carry out, their schedules and runs | `settings/agent` |  |
 | Settings: Appearance & shortcuts | How ABP looks on this device and its keyboard shortcuts. | `settings/appearance` |  |
 | Appearance (Appearance & shortcuts) | Light or dark, colour themes, your own colours, accent, scale, density, icon (this device only) | `settings/appearance` |  |
 | Customize UI (Appearance & shortcuts) | Describe a change, preview, apply | `settings/appearance` |  |
@@ -1031,6 +1035,20 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 - `POST /api/mcp-external/{name}/disable` Api Mcp External Disable
 - `POST /api/mcp-external/{name}/enable` Api Mcp External Enable
 
+### meetings (11)
+
+- `DELETE /api/meetings/{mid}` Meetings Delete
+- `DELETE /api/meetings/{mid}/audio` Meetings Drop Audio
+- `GET /api/meetings` Meetings List
+- `GET /api/meetings/{mid}` Meetings Get
+- `GET /api/meetings/{mid}/markdown` Meetings Markdown
+- `PATCH /api/meetings/{mid}` Meetings Rename
+- `POST /api/meetings` Meetings Add
+- `POST /api/meetings/text` Meetings Add Text
+- `POST /api/meetings/{mid}/retry` Meetings Retry
+- `POST /api/meetings/{mid}/stop` Meetings Stop
+- `PUT /api/meetings/settings` Meetings Settings
+
 ### memory (30)
 
 - `DELETE /api/memory/entries/{entry_id}` Mem Forget
@@ -1772,6 +1790,23 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 
 - `GET /webhooks/whatsapp` Whatsapp Verify
 - `POST /webhooks/whatsapp` Whatsapp Webhook
+
+### workflow-runs (4)
+
+- `GET /api/workflow-runs/{rid}` Workflow Run
+- `POST /api/workflow-runs/{rid}/go-on` Workflow Run Go On
+- `POST /api/workflow-runs/{rid}/steps/{sid}/answer` Workflow Run Answer
+- `POST /api/workflow-runs/{rid}/stop` Workflow Run Stop
+
+### workflows (7)
+
+- `DELETE /api/workflows/{wid}` Workflows Delete
+- `GET /api/workflows` Workflows List
+- `GET /api/workflows/{wid}` Workflows Get
+- `GET /api/workflows/{wid}/runs` Workflows Runs
+- `POST /api/workflows` Workflows Add
+- `POST /api/workflows/{wid}/run` Workflows Run
+- `PUT /api/workflows/{wid}` Workflows Change
 
 ### {name} (4)
 
