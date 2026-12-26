@@ -17,7 +17,7 @@ from bot.support_bot.engine import support_bot
 
 
 def register(app: FastAPI) -> None:
-    from bot.dashboard.server import _caller_device_id, _require_token, _require_token_or_api_key
+    from bot.dashboard.server import _caller_device_id, _identify_caller, _require_token, _require_token_or_api_key
 
 
     @app.post("/api/desktop/start", dependencies=[Depends(_require_token)])
@@ -48,12 +48,17 @@ def register(app: FastAPI) -> None:
                 "providers_changed": providers_changed, "providers_summary": providers_summary}
 
     @app.post("/api/config/set", dependencies=[Depends(_require_token_or_api_key)])
-    async def api_config_set(payload: dict = Body(...)):
+    async def api_config_set(payload: dict = Body(...), caller: str = Depends(_identify_caller)):
         path = payload.get("path")
         value = payload.get("value")
         if not path or not isinstance(path, list):
             raise HTTPException(status_code=400, detail="payload must be {path: [...], value: ...}")
-        config.set_value(path, value, actor="dashboard")
+        if caller != "dashboard":
+            from bot.agent_runtime import settings_schema
+
+            if settings_schema.owner_only(path):
+                raise HTTPException(status_code=403, detail="agent settings can only be changed on the computer that runs ABP")
+        config.set_value(path, value, actor="dashboard" if caller == "dashboard" else caller)
         return {"ok": True, "version": config.version}
 
     @app.get("/api/snapshots", dependencies=[Depends(_require_token)])

@@ -403,7 +403,10 @@ def _identify_caller(
     reachable by mobile keys too — a deliberate choice (full parity with
     the desktop dashboard) rather than an oversight: it means a lost or
     unlocked phone can rewrite bot credentials or security settings, same
-    as a lost desktop session could. Mobile-key *management itself*
+    as a lost desktop session could. The exception is the agent's own settings
+    (settings_schema.owner_only: permission mode and rules, sandbox, limits),
+    which only the desktop token may change; PHONE_SETTINGS there lists what the
+    phone app's own screen may still set. Mobile-key *management itself*
     (minting/revoking other devices' keys, reading the full key list)
     stays on the strict _require_token, so a phone can't provision new
     devices on its own authority.

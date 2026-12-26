@@ -24,6 +24,7 @@
   let editing = null;              // index of the bot rule being edited, -1 for a new one, null for none
   let note = '';                   // result of the last action
   let rulesErr = '';
+  let typed = null;     // a rule that could not be saved, put back into the form
   let errAt = 'top';    // next to what was pressed: 'top' (approvals), 'rules', 'pins' or 'marks'
   let actErr = '';      // why the last change was not made; reading the rules again does not wipe it
   let lookup = null;               // result of a taint lookup by hand
@@ -104,7 +105,7 @@
       ${(h.problems || []).length ? `<p class="cardnote">Skipped rules in the host settings: ${E(h.problems.join('; '))}</p>` : ''}
       ${h.rules.length ? `<div class="pm-scroll"><table class="pm-table"><thead><tr><th>Decision</th><th>Tool / class</th><th>Pattern</th><th>Note</th></tr></thead><tbody>${h.rules.map((r, i) => ruleRow(r, i, false)).join('')}</tbody></table></div>`
         : '<p class="pm-empty">The host has no rules of its own.</p>'}
-      <p class="pm-note">Host rules live in the settings file (native_agent.permissions) and apply to every bot; this screen shows them but does not edit them. A deny rule always wins.</p>`;
+      <p class="pm-note">Host rules apply to every bot; a deny rule always wins. Change them under <a href="#agents">ABP Agents</a>, on its Safety tab.</p>`;
     const opts = bots.map((b) => `<option value="${E(b.id)}"${String(b.id) === String(botId) ? ' selected' : ''}>${E(b.name || 'bot ' + b.id)}</option>`).join('');
     let botPart = '';
     if (!bots.length) botPart = '<p class="pm-empty">No bots yet.</p>';
@@ -115,7 +116,7 @@
           <span class="pm-note">In force: <b>${E(bot.effective.mode)}</b>, ${bot.effective.rules.length} rule(s) in total</span></div>
         ${locked ? '<p class="pm-note">The host locked permissions, so this bot cannot change its mode or rules.</p>' : ''}
         ${rules.length ? `<div class="pm-scroll"><table class="pm-table"><thead><tr><th>Decision</th><th>Tool / class</th><th>Pattern</th><th>Note</th><th></th></tr></thead><tbody>${rules.map((r, i) => ruleRow(r, i, !locked)).join('')}</tbody></table></div>` : '<p class="pm-empty">This bot has no rules of its own.</p>'}
-        ${editing !== null && !locked ? ruleForm(editing >= 0 ? rules[editing] : null) : (locked ? '' : '<div class="pm-bar"><button class="btn" data-pm="rule-new">Add rule</button></div>')}`;
+        ${editing !== null && !locked ? ruleForm(typed || (editing >= 0 ? rules[editing] : null)) : (locked ? '' : '<div class="pm-bar"><button class="btn" data-pm="rule-new">Add rule</button></div>')}`;
     }
     return `<h3>Host rules</h3>${hostPart}
       <h3>Rules for one bot</h3><div class="pm-bar"><select id="pm-bot" aria-label="Bot">${opts}</select></div>${errLine('rules')}${rulesErr ? `<p class="cardnote">${E(rulesErr)}</p>` : ''}${botPart}`;
@@ -239,15 +240,16 @@
         const s = (($('pm-session') || {}).value || '').trim();
         if (s) api('/api/agent/taint?session=' + encodeURIComponent(s)).then((t) => { lookup = t; actErr = ''; render(); }).catch((e) => { errAt = 'marks'; actErr = errText(e); render(); });
       }
-      else if (a === 'rule-new') { editing = -1; render(); }
-      else if (a === 'rule-edit') { editing = Number(el.dataset.i); render(); }
-      else if (a === 'rule-cancel') { editing = null; render(); }
+      else if (a === 'rule-new') { editing = -1; typed = null; render(); }
+      else if (a === 'rule-edit') { editing = Number(el.dataset.i); typed = null; render(); }
+      else if (a === 'rule-cancel') { editing = typed = null; actErr = ''; render(); }
       else if (a === 'rule-save') {
         const r = readRule();
-        if (!r.tool) { errAt = 'rules'; actErr = 'A rule needs a tool (a name, class:<permission> or *).'; render(); return; }
+        if (!r.tool) { typed = r; errAt = 'rules'; actErr = 'A rule needs a tool (a name, class:<permission> or *).'; render(); return; }
         if (editing >= 0) rules[editing] = r; else rules.push(r);
-        editing = null;
-        act(() => putBot({ rules }), 'Rule saved.', 'rules');
+        const at = editing;
+        editing = typed = null;
+        act(() => putBot({ rules }), 'Rule saved.', 'rules').then(() => { if (actErr && editing === null) { editing = at; typed = r; render(); } });
       }
       else if (a === 'rule-del') {
         const i = Number(el.dataset.i), r = rules[i];

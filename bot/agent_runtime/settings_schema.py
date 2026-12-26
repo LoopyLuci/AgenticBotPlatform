@@ -330,6 +330,23 @@ def _path(field: dict) -> tuple[str, ...]:
     return (field["root"], *(field["key"].split(".") if field["key"] else ()))
 
 
+# On the phone app's own settings screen (SettingsRepository.kt) as well as on the Agents page.
+PHONE_SETTINGS = {("agent_control", "mode"), ("features", "ui_automation_enabled"), ("features", "verbose_telemetry"),
+                  ("security", "confirm_destructive")}
+
+
+def owner_only(path: Any) -> bool:
+    """Whether a config path reaches an agent setting: one of the fields here, a part of one, or a branch that holds one.
+    These are saved with the desktop's own token (POST /api/agent/config), so the general settings route must not be a way
+    round that for a paired phone."""
+    want = tuple(str(p) for p in path)
+    if want[:1] == ("native_agent",):
+        return True
+    if want in PHONE_SETTINGS:
+        return False
+    return any(all(a == b for a, b in zip(want, _path(f))) for f in FIELDS)
+
+
 def _lookup(tree: Any, path: tuple[str, ...]) -> Any:
     node = tree
     for part in path:

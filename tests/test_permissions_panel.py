@@ -73,3 +73,10 @@ def test_a_change_that_was_not_saved_says_so_after_the_rules_are_read_again():
     assert 'role="alert"' in js and "E(actErr)" in js
     for place in ("top", "rules", "pins", "marks"):      # next to what was pressed, in each part of the screen
         assert js.count("${errLine('" + place + "')}") == 1, place
+
+
+def test_a_rule_that_was_not_saved_goes_back_into_the_form():
+    js = JS.read_text(encoding="utf-8")
+    save = js[js.index("a === 'rule-save'"):js.index("a === 'rule-del'")]
+    assert save.count("typed = r") == 2, "both a refused save and a missing tool keep what was typed"
+    assert "typed || (editing >= 0" in js
