@@ -16,9 +16,10 @@ import json
 import os
 import sqlite3
 import sys
+import threading
 import time
 from pathlib import Path
-from typing import Any, Iterable, Iterator, Optional
+from typing import Any, Callable, Iterable, Iterator, Optional
 
 from . import SCHEMA_VERSION, events
 
@@ -65,10 +66,10 @@ class EventStore:
         self._ready = False
 
     # ---- connection -------------------------------------------------------
-    def _connect(self) -> sqlite3.Connection:
+    def _connect(self, *, check_same_thread: bool = True) -> sqlite3.Connection:
         if not self._ready:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(str(self.path), timeout=30, isolation_level=None)
+        conn = sqlite3.connect(str(self.path), timeout=30, isolation_level=None, check_same_thread=check_same_thread)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA busy_timeout=30000")
         if not self._ready:
@@ -76,6 +77,23 @@ class EventStore:
             self._ready = True
         conn.execute("PRAGMA synchronous=NORMAL")
         return conn
+
+    def hold(self) -> Callable[[], None]:
+        """Keep the log open until the returned function is called (any thread, any number of times).
+
+        When the last connection to a WAL database closes, SQLite copies the log back and flushes the disk. With a
+        connection per append and nothing else open, that is every append: 0.4 s each was measured on a busy disk. A
+        writer with several events to record holds the log for that long, and only the end pays."""
+        conn = self._connect(check_same_thread=False)
+        lock, open_ = threading.Lock(), [True]
+
+        def release() -> None:
+            with lock:
+                if open_:
+                    open_.clear()
+                    conn.close()
+
+        return release
 
     @staticmethod
     def _initialise(conn: sqlite3.Connection) -> None:

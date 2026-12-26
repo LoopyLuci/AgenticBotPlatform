@@ -150,3 +150,11 @@ def test_the_panel_only_calls_routes_that_exist(client):
     assert called == {"/api/agent/traces", "/api/agent/traces/"}
     assert "/api/agent/traces" in paths and "/api/agent/traces/{run_id}" in paths
     assert client.get("/static/traces-panel.js").status_code == 200
+
+
+def test_an_answer_that_comes_after_back_or_another_run_is_dropped():
+    """Seen in a browser: Back during a refresh threw the reader into the run they had just left."""
+    js = (ROOT / "bot/dashboard/static/traces-panel.js").read_text(encoding="utf-8")
+    assert "a === 'back') { turn++" in js and "const mine = ++turn" in js
+    assert js.count("if (mine !== turn) return;") == 3
+    assert "<td class=\"tr-mono\">${link(r.run_id)}</td>" in js, "a run opens from the keyboard too"

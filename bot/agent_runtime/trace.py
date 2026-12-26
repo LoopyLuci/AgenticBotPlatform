@@ -19,13 +19,14 @@ run that spawned it, so a swarm reads as a tree.
 
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import logging
 import os
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from abp_cicd.store import EventStore
 
@@ -116,6 +117,11 @@ class Trace:
         self.workspace: Optional[str] = None
         self._store = store
         self._token: Optional[contextvars.Token] = None
+        self._release: Optional[Callable[[], None]] = None
+        try:
+            self._release = (store or get_store()).hold()       # one open log for the whole run: see EventStore.hold
+        except Exception:  # noqa: BLE001 - every event then opens it on its own, slower but the same
+            logger.debug("could not hold the trace store open", exc_info=True)
         parent = _current.get()
         self.parent_run = parent.run_id if parent else None
         if self.parent_run:
@@ -176,12 +182,27 @@ class Trace:
                                      "tokens": self.tokens, "usd": self.usd,
                                      "duration_ms": int((time.monotonic() - self.started) * 1000),
                                      "task_id": self.task_id})
+        try:       # both wait for the disk, so they never do it on the event loop that serves every bot
+            asyncio.get_running_loop().run_in_executor(None, self._finish)
+        except RuntimeError:     # no loop in this thread, or it is shutting down
+            self._finish()
+
+    def _finish(self) -> None:
         try:       # the memory graph learns from every finished run; it never raises into the turn
             from bot.memory_graph import builder
 
             builder.on_run_end(self)
         except Exception:  # noqa: BLE001
             logger.debug("memory graph hook failed", exc_info=True)
+        self._let_go()
+
+    def _let_go(self) -> None:
+        release, self._release = self._release, None
+        if release:
+            try:
+                release()
+            except Exception:  # noqa: BLE001
+                logger.debug("could not close the trace store", exc_info=True)
 
 
 def start(**fields: Any) -> Optional[Trace]:

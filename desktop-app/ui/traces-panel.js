@@ -20,6 +20,7 @@
   let list = null;
   let detail = null;      // the open run, or null for the list
   let loading = false;
+  let turn = 0;           // counts opens and Backs, so an answer that arrives after one of them is dropped
   let err = '';
 
   function css() {
@@ -33,7 +34,7 @@
 .tr-table{width:100%;border-collapse:collapse;font-size:12.5px}
 .tr-table th{text-align:left;color:var(--muted);font-weight:600;padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}
 .tr-table td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
-.tr-table td.n{text-align:right;font-variant-numeric:tabular-nums}
+.tr-table th.n{text-align:right}.tr-table td.n{text-align:right;font-variant-numeric:tabular-nums}
 .tr-table tr.go{cursor:pointer}
 .tr-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface-2);color:var(--ink-soft)}
 .tr-chip.bad{background:var(--critical-soft);color:var(--critical-ink)}
@@ -64,8 +65,8 @@
         <td>${E(when(r.started))}</td><td>${chip(r.status)}</td>
         <td><b>${E(r.agent || '-')}</b><br><span class="tr-note">${E(r.model || '')}${r.instance_id != null ? ' · bot ' + E(r.instance_id) : ''}${r.parent_run ? ' · sub-agent' : ''}</span></td>
         <td class="n">${E(dur(r.duration_ms))}</td><td class="n">${num(r.llm_calls)}</td><td class="n">${num(r.tool_calls)}${r.failed_tools ? ` <span class="tr-chip bad">${num(r.failed_tools)} failed</span>` : ''}${r.denied_tools ? ` <span class="tr-chip bad">${num(r.denied_tools)} denied</span>` : ''}</td>
-        <td class="n">${num(r.tokens)}</td><td class="tr-mono">${E(short(r.run_id))}</td></tr>`).join('')
-      : `<tr><td colspan="8" class="tr-empty">${list ? 'No runs match. Runs appear here as soon as a native agent answers a message or runs a routine.' : 'Loading…'}</td></tr>`;
+        <td class="n">${num(r.tokens)}</td><td class="tr-mono">${link(r.run_id)}</td></tr>`).join('')
+      : `<tr><td colspan="8" class="tr-empty">${list ? 'No runs match. Runs appear here as soon as a native agent answers a message or runs a routine.' : err ? '-' : 'Loading…'}</td></tr>`;
     const from = d.total ? offset + 1 : 0;
     const to = Math.min(d.total, offset + (d.runs || []).length);
     return `<div class="tr-bar">
@@ -75,7 +76,7 @@
         <select id="tr-range" aria-label="Time range">${[['', 'Any time'], ['1h', 'Last hour'], ['24h', 'Last 24 hours'], ['7d', 'Last 7 days']].map(([v, l]) => `<option value="${v}"${f.range === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
         <button class="btn" data-tr="apply">Apply</button>
         <button class="btn" data-tr="refresh">Refresh</button></div>
-      <div class="tr-scroll"><table class="tr-table"><thead><tr><th>Started</th><th>Status</th><th>Agent</th><th>Duration</th><th>Model calls</th><th>Tool calls</th><th>Tokens</th><th>Run</th></tr></thead>
+      <div class="tr-scroll"><table class="tr-table"><thead><tr><th>Started</th><th>Status</th><th>Agent</th><th class="n">Duration</th><th class="n">Model calls</th><th class="n">Tool calls</th><th class="n">Tokens</th><th>Run</th></tr></thead>
       <tbody>${body}</tbody></table></div>
       <div class="tr-bar"><button class="btn" data-tr="prev"${offset <= 0 ? ' disabled' : ''}>Previous</button>
         <button class="btn" data-tr="next"${offset + PAGE >= d.total ? ' disabled' : ''}>Next</button>
@@ -131,27 +132,30 @@
   async function load() {
     if (!$('tr-root') || loading) return;
     loading = true;
+    const mine = turn;
     try {
-      if (detail) detail = await api('/api/agent/traces/' + encodeURIComponent(detail.run.run_id));
-      else list = await api('/api/agent/traces?' + query());
+      const got = detail ? await api('/api/agent/traces/' + encodeURIComponent(detail.run.run_id)) : await api('/api/agent/traces?' + query());
+      if (mine !== turn) return;
+      if (detail) detail = got; else list = got;
       err = '';
     } catch (e) {
-      err = errText(e);
+      if (mine === turn) err = errText(e);
     } finally {
-      loading = false;
-      render();
+      if (mine === turn) { loading = false; render(); }
     }
   }
 
   async function open(id) {
-    detail = { run: { run_id: id }, totals: {}, events: [] };
+    const mine = ++turn;
     loading = false;
     try {
-      detail = await api('/api/agent/traces/' + encodeURIComponent(id));
+      const got = await api('/api/agent/traces/' + encodeURIComponent(id));
+      if (mine !== turn) return;
+      detail = got;
       err = '';
     } catch (e) {
-      detail = null;
-      err = errText(e);
+      if (mine !== turn) return;
+      err = errText(e);           // what was on the screen stays
     }
     render();
     const root = $('tr-root'); if (root && root.scrollIntoView) root.scrollIntoView();
@@ -172,7 +176,7 @@
       if (!el) return;
       const a = el.dataset.tr;
       if (a === 'open') open(el.dataset.run);
-      else if (a === 'back') { detail = null; render(); load(); }
+      else if (a === 'back') { turn++; loading = false; detail = null; err = ''; render(); load(); }
       else if (a === 'apply') { readFilters(); load(); }
       else if (a === 'prev') { offset = Math.max(0, offset - PAGE); load(); }
       else if (a === 'next') { offset += PAGE; load(); }

@@ -117,3 +117,52 @@ def test_denied_and_failed_calls_are_counted(tmp_path, monkeypatch):
     result = run_task(task, lambda t: ScriptedTransport(t.script))
     assert result["passed"], result["checks"]
     assert result["denied"] == 1
+
+
+def test_the_log_stays_open_for_a_run_and_is_let_go_at_its_end(tmp_path):
+    """SQLite flushes the disk when the last connection closes; that used to happen after every event (0.4 s each on a busy disk)."""
+    path = tmp_path / "held.db"
+    store = trace.EventStore(path, kinds=trace.TRACE_KINDS)
+    wal = path.with_name("held.db-wal")
+    run = trace.Trace(store=store, agent="a", model="m")
+    for _ in range(3):
+        run.llm_call(model="m", duration_ms=1, tokens=2)
+        assert wal.exists() and wal.stat().st_size > 0, "the log was closed in the middle of the run"
+    run.end("ok")
+    assert not wal.exists(), "nothing may keep the file open after the run"
+    path.rename(tmp_path / "moved.db")        # Windows refuses this while a connection is open
+    moved = trace.EventStore(tmp_path / "moved.db", kinds=trace.TRACE_KINDS)
+    assert moved.verify_chain() == {"ok": True, "count": 5, "first_bad_seq": None, "reason": ""}
+
+
+def test_the_end_of_a_run_does_not_hold_up_the_event_loop(tmp_path, monkeypatch):
+    import asyncio
+    import threading
+
+    from bot.memory_graph import builder
+
+    where, let_go = [], threading.Event()
+
+    def learn(run):
+        where.append(threading.current_thread())
+        let_go.wait(10)
+
+    monkeypatch.setattr(builder, "on_run_end", learn)
+
+    async def turn():
+        run = trace.Trace(store=trace.EventStore(tmp_path / "loop.db", kinds=trace.TRACE_KINDS), agent="a", model="m")
+        run.end("ok")            # returns although the learning is still waiting
+        done = not let_go.is_set()
+        let_go.set()
+        return done
+
+    assert asyncio.run(turn())
+    assert where and where[0] is not threading.current_thread()
+
+
+def test_a_store_that_cannot_be_held_open_still_records(tmp_path, monkeypatch):
+    store = trace.EventStore(tmp_path / "plain.db", kinds=trace.TRACE_KINDS)
+    monkeypatch.setattr(store, "hold", lambda: 1 / 0)
+    run = trace.Trace(store=store, agent="a", model="m")
+    run.end("ok")
+    assert [e["kind"] for e in store.events()] == ["agent.run.start", "agent.run.end"]

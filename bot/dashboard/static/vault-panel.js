@@ -15,6 +15,7 @@
   let q = '';
   let err = '';
   let msg = '';
+  let bad = '';           // '' when msg is good news; 'add' or 'del' names the part of the screen that failed
   let busy = false;
   let draft = {};          // the non-secret fields, kept if a store fails so they need not be retyped
 
@@ -26,6 +27,7 @@
 .vt-bar input{max-width:200px}
 .vt-note{color:var(--muted);font-size:12px}
 .vt-key{background:var(--surface-2);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13px}
+.vt-scroll{overflow-x:auto}
 .vt-table{width:100%;border-collapse:collapse;font-size:12.5px}
 .vt-table th{text-align:left;color:var(--muted);font-weight:600;padding:6px;border-bottom:1px solid var(--line)}
 .vt-table td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -55,11 +57,12 @@
     const body = rowsHtml();
     root.innerHTML = (err ? `<p class="cardnote">Vault unavailable: ${E(err)}</p>` : '') +
       (d.readable === false ? `<p class="cardnote">The vault cannot be read: ${E(d.error)}</p>` : '') +
-      (msg ? `<p class="vt-note" role="status">${E(msg)}</p>` : '') +
+      (msg && !bad ? `<p class="vt-note" role="status">${E(msg)}</p>` : '') +
+      (msg && bad === 'del' ? `<p class="cardnote" role="alert">${E(msg)}</p>` : '') +
       `<div class="vt-key"><b>Key protection: ${E(d.key_source === 'env' ? 'ABP_VAULT_KEY is set' : d.key_source === 'file' ? 'key file beside the vault' : d.key_source === 'none' ? 'no key yet' : '-')}</b><br>${E(d.key_note)}</div>
       <div class="vt-bar"><input id="vt-q" type="search" placeholder="Search name, site or username" aria-label="Search" value="${E(q)}"><button class="btn" data-vt="refresh">Refresh</button>
         <span class="vt-note">The agent sees names, sites and usernames only. Passwords and codes are never shown here.</span></div>
-      <table class="vt-table"><thead><tr><th>Name</th><th>Site</th><th>Username</th><th>Stored</th><th>Added</th><th></th></tr></thead><tbody id="vt-body">${body}</tbody></table>
+      <div class="vt-scroll"><table class="vt-table"><thead><tr><th>Name</th><th>Site</th><th>Username</th><th>Stored</th><th>Added</th><th></th></tr></thead><tbody id="vt-body">${body}</tbody></table></div>
       <h3>Add a login</h3>
       <form id="vt-form" autocomplete="off"><div class="vt-form">
         <input id="vt-name" placeholder="Name (letters, digits, - _ .)" aria-label="Name" maxlength="60" value="${E(draft.name)}">
@@ -68,7 +71,7 @@
         <input id="vt-pass" type="password" placeholder="Password" aria-label="Password" autocomplete="new-password">
         <input id="vt-totp" type="password" placeholder="TOTP secret (optional)" aria-label="TOTP secret" autocomplete="off">
       </div><button class="btn" type="submit"${busy ? ' disabled' : ''}>Store</button>
-      <span class="vt-note">Sent once over this connection, then forgotten by this page. To change an entry, delete it and add it again.</span></form>`;
+      <span class="vt-note">Sent once over this connection, then forgotten by this page. To change an entry, delete it and add it again.</span>${msg && bad === 'add' ? `<p class="cardnote" role="alert">${E(msg)}</p>` : ''}</form>`;
     if (typing && $(typing) && typing !== 'vt-pass' && typing !== 'vt-totp') { try { $(typing).focus(); } catch (_) {} }
   }
 
@@ -85,10 +88,10 @@
     busy = true;
     try {
       await api('/api/vault', { method: 'POST', body: JSON.stringify(body) });
-      msg = 'Stored ' + body.name.trim() + '.';
+      msg = 'Stored ' + body.name.trim() + '.'; bad = '';
       draft = {};
     } catch (e) {
-      msg = 'Not stored: ' + errText(e);
+      msg = 'Not stored: ' + errText(e).replace(/\.?$/, '.') + ' The password and TOTP secret were cleared; type them again.'; bad = 'add';
       draft = { name: body.name, origin: body.origin, username: body.username };
       body.password = body.totp_secret = '';
     }
@@ -99,7 +102,7 @@
 
   async function del(name) {
     if (!window.confirm('Delete the stored login "' + name + '"? This cannot be undone.')) return;
-    try { await api(`/api/vault/${encodeURIComponent(name)}`, { method: 'DELETE' }); msg = 'Deleted ' + name + '.'; } catch (e) { msg = 'Not deleted: ' + errText(e); }
+    try { await api(`/api/vault/${encodeURIComponent(name)}`, { method: 'DELETE' }); msg = 'Deleted ' + name + '.'; bad = ''; } catch (e) { msg = 'Not deleted: ' + errText(e); bad = 'del'; }
     await load();
   }
 
@@ -113,7 +116,11 @@
       if (!el) return;
       if (el.dataset.vt === 'del') del(el.dataset.name); else { msg = ''; load(); }
     });
-    root.addEventListener('input', (ev) => { if (ev.target.id === 'vt-q') { q = ev.target.value; if ($('vt-body')) $('vt-body').innerHTML = rowsHtml(); } });
+    root.addEventListener('input', (ev) => {
+      const k = { 'vt-name': 'name', 'vt-origin': 'origin', 'vt-user': 'username' }[ev.target.id];
+      if (k) draft[k] = ev.target.value;      // typed text survives a refresh; the two secrets are never kept
+      if (ev.target.id === 'vt-q') { q = ev.target.value; if ($('vt-body')) $('vt-body').innerHTML = rowsHtml(); }
+    });
     root.addEventListener('submit', (ev) => { ev.preventDefault(); if (!busy) add(); });
     const onHash = () => { if ((location.hash || '').replace('#', '') === 'vault') load(); };
     window.addEventListener('hashchange', onHash);

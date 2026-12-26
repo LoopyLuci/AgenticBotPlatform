@@ -82,6 +82,7 @@ class Graph:
                 pass
             conn.executescript(_SCHEMA)
             self._ready = True
+        conn.execute("PRAGMA synchronous=NORMAL")       # with WAL: safe against a crash, and no disk flush per commit
         return conn
 
     # ---- episodes --------------------------------------------------------------------------------------

@@ -10,7 +10,7 @@ import pytest
 from abp_agenteval.scripted import ScriptedTransport
 from abp_agenteval.task import Call, Say
 from bot import db
-from bot.agent_runtime import loop_guard, toolspec
+from bot.agent_runtime import coding_tools, loop_guard, toolspec  # noqa: F401 - coding_tools registers grep and glob
 from bot.agent_runtime.loop_guard import Limits, Watchdog
 from bot.agent_runtime.transports.anthropic import AnthropicTransport
 from bot.agent_runtime.transports.base import NormalizedResponse, ToolCall
@@ -219,14 +219,17 @@ def test_parallel_reads_in_the_loop_answer_every_call(temp_db, tmp_path):
 # ---- cancellation keeps the conversation valid ----------------------------------------
 @pytest.fixture
 def slow_tool():
+    running = []
+
     async def handler(inp, **kw):
+        running.append(inp)
         await asyncio.sleep(30)
         return "never"
 
     toolspec.register({"name": "slow_read", "description": "slow", "input_schema": {"type": "object", "properties": {}}},
                       toolspec.ToolSpec("slow_read", "read", read_only=True, concurrency_safe=True, origin="registered"),
                       handler)
-    yield
+    yield running
     toolspec.unregister("slow_read")
 
 
@@ -237,7 +240,11 @@ def test_cancelling_mid_tool_answers_the_open_calls_so_the_session_stays_usable(
         t = Recording([Call("slow_read", {}, more=(("slow_read", {"n": 2}),))])
         backend = NativeAgentBackend(t, model="m")
         task = asyncio.ensure_future(backend.ask("go", context={"cwd": str(tmp_path), "desktop_session_key": session}))
-        await asyncio.sleep(0.5)
+        for _ in range(6000):     # a busy disk can hold up the start of the turn for seconds
+            if len(slow_tool) == 2 or task.done():
+                break
+            await asyncio.sleep(0.01)
+        assert len(slow_tool) == 2 and not task.done()     # both tools are running: this is "mid tool"
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task

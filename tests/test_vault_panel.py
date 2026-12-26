@@ -171,3 +171,11 @@ def test_an_unreadable_vault_is_reported_without_leaking(client, monkeypatch):
     d = r.json()
     assert r.status_code == 200 and d["readable"] is False and d["entries"] == [] and "decrypted" in d["error"]
     _never_leaks(r)
+
+
+def test_a_refusal_is_shown_beside_the_form_and_never_brings_the_secret_back():
+    js = (ROOT / "bot/dashboard/static/vault-panel.js").read_text(encoding="utf-8")
+    form = js[js.index('<form id="vt-form"'):js.index("</form>")]
+    assert "bad === 'add'" in form and 'role="alert"' in form
+    kept = js[js.index("const k = {"):js.index("if (k) draft[k]")]
+    assert "vt-pass" not in kept and "vt-totp" not in kept

@@ -551,3 +551,37 @@ def test_a_free_model_that_is_used_up_is_passed_over_when_picking_one(monkeypatc
     assert run(synthetic_gen._free_provider_models({})) == [("alpha", "a-two")]
     usage_limits.note_rate_limited("alpha", "a-two", 600)
     assert run(synthetic_gen._free_provider_models({})) == []
+
+
+def test_counting_a_call_never_waits_for_the_disk_on_the_event_loop(monkeypatch):
+    """Every bot shares one loop. On a busy disk one usage row took 0.4 s, and every bot stood still for it."""
+    import asyncio
+    import threading
+
+    where = []
+    real = usage_limits._db
+    monkeypatch.setattr(usage_limits, "_db", lambda: (where.append(threading.current_thread()), real())[1])
+    monkeypatch.setattr(usage_limits, "_capacity_ok", lambda *a: where.append(threading.current_thread()))
+    monkeypatch.setattr(usage_limits, "_capacity_failure", lambda *a: where.append(threading.current_thread()))
+
+    class Provider:
+        provider_key = "anywhere"
+        fail = False
+
+    async def send(self, **kwargs):
+        if self.fail:
+            raise RuntimeError("HTTP 500")
+        return type("R", (), {"tokens": 7, "input_tokens": 3})()
+
+    async def two_calls():
+        me = threading.current_thread()
+        await usage_limits.guarded(Provider(), send, (), {"model": "m"})
+        bad = Provider()
+        bad.fail = True
+        with pytest.raises(RuntimeError):
+            await usage_limits.guarded(bad, send, (), {"model": "m"})
+        return me
+
+    loop_thread = asyncio.run(two_calls())
+    assert len(where) >= 6 and loop_thread not in where
+    assert [(r["calls"], r["errors"]) for r in usage_limits.report() if r["provider"] == "anywhere"] == [(2, 1)]

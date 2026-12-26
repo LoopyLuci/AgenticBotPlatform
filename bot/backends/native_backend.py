@@ -479,9 +479,9 @@ class NativeAgentBackend(Backend):
                 from bot.agent_runtime import estop as _estop
 
                 if not isinstance(exc, _estop.EstopEngagedError):
-                    _observe(transport, model, ok=False, error=str(exc), started=started)
+                    await asyncio.to_thread(_observe, transport, model, ok=False, error=str(exc), started=started)
                 raise
-            _observe(transport, model, ok=True, tokens=response.tokens, started=started)
+            await asyncio.to_thread(_observe, transport, model, ok=True, tokens=response.tokens, started=started)     # writes to disk
             return response
 
         total_tokens = 0

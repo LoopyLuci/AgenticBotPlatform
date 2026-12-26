@@ -406,7 +406,7 @@ async def before_call(provider: str, model: str, est_tokens: int = 0, *, now: Op
                     need_s, why = wait, (f"{provider}/{model} reports no {kind} left; it frees up at {show_time(r['resets_at'])} "
                                          f"(in {show_span(wait)}).")
         limits = _limits(provider, model)
-        windows = _windows(provider, model, moment, limits)
+        windows = await asyncio.to_thread(_windows, provider, model, moment, limits)
         for w in windows:
             cost = 1 if w["name"].startswith("requests") else est_tokens
             if w["used"] + cost > w["limit"] and (cost <= w["limit"]):
@@ -491,12 +491,14 @@ async def guarded(transport, fn, args: tuple, kwargs: dict):
             parsed = observe_headers(provider, model, headers)
             if status == 429:
                 note_rate_limited(provider, model, parsed.get("retry_after_s"))
-            record(provider, model, tokens=0, status=status)
-            _capacity_failure(transport, provider, model, status, exc, headers)
+            await asyncio.to_thread(record, provider, model, tokens=0, status=status)
+            await asyncio.to_thread(_capacity_failure, transport, provider, model, status, exc, headers)
             raise
         observe_headers(provider, model, getattr(transport, "rate_headers", {}) or {})
-        _capacity_ok(transport, provider, model)
-        record(provider, model, tokens=int(getattr(response, "tokens", 0) or 0) or est, input_tokens=int(getattr(response, "input_tokens", 0) or 0))
+        # Both write to disk and wait for it. In a thread, so one bot's bookkeeping never holds up the others.
+        await asyncio.to_thread(_capacity_ok, transport, provider, model)
+        await asyncio.to_thread(record, provider, model, tokens=int(getattr(response, "tokens", 0) or 0) or est,
+                                input_tokens=int(getattr(response, "input_tokens", 0) or 0))
         return response
     finally:
         _inside.reset(token)
