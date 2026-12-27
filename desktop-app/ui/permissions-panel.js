@@ -268,7 +268,7 @@
     if ('IntersectionObserver' in window) {
       new IntersectionObserver((es) => es.forEach((e) => { visible = e.isIntersecting; if (visible && live.approvals === null) load(true); })).observe(root);
     }
-    setInterval(() => { if (visible && !document.hidden && !formOpen()) load(false); }, REFRESH_MS);
+    setInterval(() => { if (visible && !document.hidden && !window.ABP.menuOpen() && !formOpen()) load(false); }, REFRESH_MS);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

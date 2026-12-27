@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bot Control — Agentic Bot Platform Dashboard</title>
 <script src="ui-prelude.js"></script>
+<script src="ui-shell.js"></script>
 <link rel="stylesheet" href="local-chat.css">
 <style>
   @media (prefers-color-scheme: dark) {
@@ -752,6 +753,7 @@
   .ts-colour { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; }
   .ts-colour input { width:34px; height:26px; padding:0; border:1px solid var(--line); border-radius:6px; background:none; cursor:pointer; }
 </style>
+<link rel="stylesheet" href="ui-shell.css">
 </head>
 <body>
 
@@ -817,73 +819,118 @@
       <input type="text" id="sidenav-search" aria-label="Search sections" placeholder="Search sections">
     </div>
     <nav class="sidenav" id="sidenav">
-      <div class="nav-group" role="presentation">Work</div>
-      <a href="#local-chat" data-kw="local chat models modelmistress coding agent build plan review offline"><span class="ic">✦</span><span class="nav-txt"><b>Agentic Workspace</b><small>Chat &amp; code with local models</small></span></a>
-      <a href="#overview" data-kw="overview live status kpis"><span class="ic">◆</span><span class="nav-txt"><b>Overview</b><small>Live status &amp; KPIs</small></span></a>
-      <a href="#chat" data-kw="chat message conversation"><span class="ic">💬</span><span class="nav-txt"><b>Remote Bot Chat</b><small>Talk to any connected bot</small></span></a>
-      <a href="#server-chat" data-kw="server chat devices files desktop android"><span class="ic">🖥</span><span class="nav-txt"><b>Server Chat</b><small>Message &amp; send files between devices</small></span></a>
-      <a href="#sessions" data-kw="sessions past conversations"><span class="ic">🗂</span><span class="nav-txt"><b>Sessions</b><small>Past conversations</small></span></a>
-      <a href="#kanban" data-kw="kanban board cards tasks"><span class="ic">🗒</span><span class="nav-txt"><b>Kanban</b><small>Per-bot task board</small></span></a>
-      <a href="#meetings" data-kw="meetings meeting notes minutes recording transcript transcribe summary decisions action items audio"><span class="ic">🎙</span><span class="nav-txt"><b>Meetings</b><small>Notes from recordings</small></span></a>
-      <a href="#workflows" data-kw="workflows workflow automation steps canvas flow diagram schedule approve check branch pipeline"><span class="ic">🔀</span><span class="nav-txt"><b>Workflows</b><small>Steps you draw, bots carry out</small></span></a>
-      <a href="#routines" data-kw="routines scheduled tasks recurring agent run pause resume template placeholders"><span class="ic">🔁</span><span class="nav-txt"><b>Routines</b><small>Saved tasks you can run &amp; re-time</small></span></a>
-      <div class="nav-group" role="presentation">Agents</div>
-      <a href="#agents" data-kw="agents abp agent native settings permissions safety tools skills sub-agents"><span class="ic">🤖</span><span class="nav-txt"><b>ABP Agents</b><small>Settings, safety, tools, skills</small></span></a>
-      <a href="#swarms" data-kw="swarms orchestration multi-bot"><span class="ic">🐝</span><span class="nav-txt"><b>Swarms</b><small>Multi-bot orchestration</small></span></a>
-      <a href="#bots" data-kw="bots agents instances"><span class="ic">🤖</span><span class="nav-txt"><b>Bots</b><small>Manage bot instances</small></span></a>
-      <a href="#memory" data-kw="memory memories remember recall sources folder github rss web notes obsidian vault goals tool rules knowledge embedding share bots"><span class="ic">🧠</span><span class="nav-txt"><b>Memory</b><small>What bots remember and may read</small></span></a>
-      <a href="#skills" data-kw="skills packs quarantine drafts approve reject git fetch skill.md learning"><span class="ic">🧩</span><span class="nav-txt"><b>Skills</b><small>Packs, quarantine and drafts</small></span></a>
-      <a href="#coordination" data-kw="coordination work board tasks locks agents swarm sub-agent duplicate idle lease"><span class="ic">🧩</span><span class="nav-txt"><b>Coordination</b><small>Who is doing what</small></span></a>
-      <a href="#evals" data-kw="evals eval benchmark reports pass rate model calls tokens failing tasks"><span class="ic">🧪</span><span class="nav-txt"><b>Evals</b><small>Agent eval results</small></span></a>
-      <a href="#traces" data-kw="traces runs agent timeline model calls tool calls approvals errors tokens duration sub-agent debug"><span class="ic">🧵</span><span class="nav-txt"><b>Traces</b><small>What each agent run did</small></span></a>
-      <a href="#sns" data-kw="sandbox processes cells running cpu memory kill reflex limits call site"><span class="ic">📦</span><span class="nav-txt"><b>Sandbox</b><small>What ABP has running</small></span></a>
-      <a href="#support-bot" data-kw="support bot assistant ai help manage local"><span class="ic">🆘</span><span class="nav-txt"><b>Support Bot</b><small>Local assistant for server management</small></span></a>
-      <a href="#training" data-kw="training model health phrases custom instructions"><span class="ic">🎓</span><span class="nav-txt"><b>Training</b><small>Support Bot phrases &amp; bot instructions</small></span></a>
-      <div class="nav-group" role="presentation">Models &amp; AI</div>
-      <a href="#models" data-kw="models providers api keys free toggle"><span class="ic">🧩</span><span class="nav-txt"><b>Models</b><small>Providers, API keys, per-model toggles</small></span></a>
-      <a href="#router" data-unit="router" data-kw="router model routing auto learning decisions policy training feedback"><span class="ic">🧭</span><span class="nav-txt"><b>Model Router</b><small>Decisions, learning, training &amp; policy</small></span></a>
-      <a href="#localai" data-unit="localai" data-kw="local ai ollama unsloth llama models gguf pull fine-tune finetune lora training gpu inference server"><span class="ic">🦙</span><span class="nav-txt"><b>Local AI</b><small>Models, server, fine-tuning</small></span></a>
-      <a href="#ollama" data-unit="ollama" data-kw="ollama local models pull modelfile gguf cloud llama load gpu"><span class="ic">🦙</span><span class="nav-txt"><b>Local Models</b><small>Pull, load, create &amp; cloud models</small></span></a>
-      <a href="#unsloth" data-unit="unsloth" data-kw="unsloth studio local models gguf load gpu fine-tune train export hugging face"><span class="ic">🦥</span><span class="nav-txt"><b>Model Studio</b><small>Local models, fine-tuning &amp; export</small></span></a>
-      <a href="#lab" data-unit="neurallab" data-kw="neural lab network design train moe mixture experts brainbuilder amethyst importers system models tuning telemetry cpu stability"><span class="ic">🧠</span><span class="nav-txt"><b>Neural Lab</b><small>Design, train, system models</small></span></a>
-      <a href="#studio" data-unit="studio" data-kw="studio generative ui gui code preview live variant theme design components generate model apply revert"><span class="ic">🎨</span><span class="nav-txt"><b>Studio</b><small>Change the UI, see it live</small></span></a>
-      <a href="#vision" data-unit="vision" data-kw="vision computer vision opencv image camera screen ocr text faces objects qr barcode detect find compare edit"><span class="ic">👁</span><span class="nav-txt"><b>Vision</b><small>Objects, faces, text, screen</small></span></a>
-      <a href="#usage" data-kw="usage limits models tokens calls rate limit 429 quota allowance blocked remaining reset"><span class="ic">📊</span><span class="nav-txt"><b>Usage &amp; limits</b><small>Model use, allowances &amp; blocks</small></span></a>
-      <div class="nav-group" role="presentation">System</div>
-      <a href="#jobs" data-kw="jobs queue history backends"><span class="ic">▤</span><span class="nav-txt"><b>Jobs</b><small>Queue, history &amp; backends</small></span></a>
-      <a href="#telemetry" data-kw="connections telemetry health latency errors"><span class="ic">◈</span><span class="nav-txt"><b>Connections &amp; Telemetry</b><small>Health, latency &amp; errors</small></span></a>
-      <a href="#database" data-kw="database storage maintenance"><span class="ic">▥</span><span class="nav-txt"><b>Database</b><small>Storage &amp; maintenance</small></span></a>
-      <a href="#logs" data-kw="live logs streaming tail"><span class="ic">▦</span><span class="nav-txt"><b>Live Logs</b><small>Streaming tail</small></span></a>
-      <a href="#diagnostics" data-kw="diagnostics crash reports telemetry system info support bundle"><span class="ic">🩺</span><span class="nav-txt"><b>Diagnostics</b><small>Crash reports, telemetry &amp; support bundle</small></span></a>
-      <a href="#resilience" data-kw="resilience hot reload health"><span class="ic">↻</span><span class="nav-txt"><b>Resilience</b><small>Hot reload &amp; health checks</small></span></a>
-      <a href="#control" data-kw="control center backends models security settings"><span class="ic">⚙</span><span class="nav-txt"><b>Control Center</b><small>Backends, models &amp; security</small></span></a>
-      <a href="#permissions" data-kw="permissions approvals approve deny rules allow ask mode plan bypass mcp pins taint untrusted security"><span class="ic">🛡️</span><span class="nav-txt"><b>Permissions &amp; approvals</b><small>Approvals, rules, MCP pins</small></span></a>
-      <a href="#vault" data-kw="vault credentials logins passwords totp two-factor secrets browser agent keys"><span class="ic">🔑</span><span class="nav-txt"><b>Vault</b><small>Logins the browser agent can use</small></span></a>
-      <a href="#profiles" data-kw="user profiles model preferences expertise goals learn approve forget export privacy"><span class="ic">👤</span><span class="nav-txt"><b>User profiles</b><small>What the agent learned about people</small></span></a>
-      <a href="#hardware" data-kw="hardware health temperature cpu gpu vram ram memory pagefile disk whea machine check crash governor load workers"><span class="ic">🌡</span><span class="nav-txt"><b>Hardware</b><small>Health &amp; load governor</small></span></a>
-      <a href="#power" data-unit="power" data-kw="power sleep keep awake wake on lan wol magic packet remote control linked server"><span class="ic">⏻</span><span class="nav-txt"><b>Power</b><small>Keep awake &amp; wake machines</small></span></a>
-      <a href="#netguard" data-unit="netguard" data-kw="sentinel ad block adblock ads trackers dns blocklist hosts firewall rules ports block ip"><span class="ic">🛡</span><span class="nav-txt"><b>Sentinel</b><small>Ad-blocking &amp; firewall</small></span></a>
-      <a href="#storage" data-unit="storage" data-kw="storage nas file server unraid parity array disks shares smb webdav backup sync transfer raid smart drive health duplicates cache mover ransomware"><span class="ic">🗄</span><span class="nav-txt"><b>Storage</b><small>File server, parity, backups</small></span></a>
-      <a href="#modules" data-unit="modules" data-kw="modules programs repos install update build hub pipeline brainbuilder wrightspace tridentdroid modelmistress continuum"><span class="ic">▦</span><span class="nav-txt"><b>Modules</b><small>Every program ABP drives</small></span></a>
-      <a href="#cluster" data-unit="cluster" data-kw="cluster nodes share resources cpu gpu ram jobs scheduler gang array distributed compute"><span class="ic">⧉</span><span class="nav-txt"><b>Cluster</b><small>Share machines, run jobs</small></span></a>
-      <a href="#updates" data-kw="updates upgrade version install"><span class="ic">⬆</span><span class="nav-txt"><b>Updates</b><small>Check &amp; install the latest version</small></span></a>
-      <div class="nav-group" role="presentation">Infrastructure</div>
-      <a href="#tailscale" data-kw="tailscale vpn funnel serve exit node tailnet"><span class="ic">🛰</span><span class="nav-txt"><b>Tailscale</b><small>Tailnet, Serve &amp; Funnel, devices, ACLs</small></span></a>
-      <a href="#containers" data-kw="docker containers portainer images volumes networks stacks compose"><span class="ic">📦</span><span class="nav-txt"><b>Containers</b><small>Docker, images, stacks, templates</small></span></a>
-      <a href="#vms" data-kw="vm virtual machines qemu hyper-v libvirt kvm"><span class="ic">🖥</span><span class="nav-txt"><b>Virtual Machines</b><small>QEMU, Hyper-V, libvirt</small></span></a>
-      <a href="#vm-harness" data-unit="vm-harness" data-kw="vm harness virtual machines qemu virtualbox vmware hyper-v wsl kvm docker podman kubernetes containers"><span class="ic">🖧</span><span class="nav-txt"><b>VM-Harness</b><small>Virtual machines &amp; containers</small></span></a>
-      <a href="#infra-rules" data-kw="automation rules containers vm tailscale restart schedule"><span class="ic">⚙</span><span class="nav-txt"><b>Infra Automation</b><small>Rules for containers, VMs, Tailscale</small></span></a>
-      <a href="#hosting" data-unit="hosting" data-kw="hosting web site website domain dns cloudflare tunnel netlify vercel pages vps server deploy ssl https certificate port forward router ftp self-host"><span class="ic">🌐</span><span class="nav-txt"><b>Hosting</b><small>Websites, domains, DNS, deploys</small></span></a>
-      <a href="#servers" data-kw="servers linked federation multi-machine"><span class="ic">🌐</span><span class="nav-txt"><b>Linked Servers</b><small>Manage other AgenticBotPlatform installs</small></span></a>
-      <a href="#ssh-toolkit" data-kw="ssh toolkit connections remote machines"><span class="ic">🔑</span><span class="nav-txt"><b>SSH Toolkit</b><small>Manage SSH connections</small></span></a>
-      <a href="#browser" data-kw="browser extension chrome edge agent navigate tabs"><span class="ic">🌐</span><span class="nav-txt"><b>Browser</b><small>Link your real browser</small></span></a>
-      <a href="#transferdaemon" data-unit="transferdaemon" data-kw="transferdaemon transfer daemon messages files send encrypted contacts relays p2p"><span class="ic">⇄</span><span class="nav-txt"><b>TransferDaemon</b><small>Encrypted messages &amp; files</small></span></a>
-      <a href="#hermes-manager" data-unit="hermes-manager" data-kw="hermes manager gateway logs sessions config backups updates skills cron"><span class="ic">☤</span><span class="nav-txt"><b>Hermes Manager</b><small>Manage the Hermes agent</small></span></a>
-      <a href="#mobile" data-kw="mobile android pairing devices"><span class="ic">📱</span><span class="nav-txt"><b>Mobile</b><small>Pair &amp; manage devices</small></span></a>
-      <a href="#platforms" data-kw="platforms legacy single-bot"><span class="ic">🔌</span><span class="nav-txt"><b>Platforms</b><small>Legacy single-bot config</small></span></a>
-      <a href="#automation" data-kw="automation hooks agent settings auto-manage lifecycle"><span class="ic">🔗</span><span class="nav-txt"><b>Automation</b><small>Hooks, agent settings &amp; auto-manage</small></span></a>
-      <a href="#customize" data-kw="customize generative ui ai preview diff"><span class="ic">✨</span><span class="nav-txt"><b>Customize UI</b><small>Describe a change, preview, apply</small></span></a>
-      <a href="#settings" class="nav-settings" data-kw="settings preferences setup wizard backends configuration options search"><span class="ic">⚙</span><span class="nav-txt"><b>Settings</b><small>Every setting, organized</small></span></a>
+      <a href="#local-chat" data-kw="local chat models modelmistress coding agent build plan review offline"><span class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16v4M17 18h4"/></svg></span><span class="nav-txt"><b>Agentic Workspace</b><small>Chat &amp; code with local models</small></span></a>
+      <a href="#overview" data-kw="overview live status kpis"><span class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span><span class="nav-txt"><b>Overview</b><small>Live status &amp; KPIs</small></span></a>
+      <div class="nav-area" data-area="chats">
+        <button type="button" class="nav-area-btn" aria-expanded="false" title="Chats"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12z"/></svg><span class="nav-area-name">Chats</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-pages">
+          <a href="#chat" data-kw="chat message conversation"><span class="ic">💬</span><span class="nav-txt"><b>Remote Bot Chat</b><small>Talk to any connected bot</small></span></a>
+          <a href="#sessions" data-kw="sessions past conversations"><span class="ic">🗂</span><span class="nav-txt"><b>Sessions</b><small>Past conversations</small></span></a>
+          <a href="#meetings" data-kw="meetings meeting notes minutes recording transcript transcribe summary decisions action items audio"><span class="ic">🎙</span><span class="nav-txt"><b>Meetings</b><small>Notes from recordings</small></span></a>
+          <a href="#support-bot" data-kw="support bot assistant ai help manage local"><span class="ic">🆘</span><span class="nav-txt"><b>Support Bot</b><small>Local assistant for server management</small></span></a>
+          <a href="#server-chat" data-kw="server chat devices files desktop android"><span class="ic">🖥</span><span class="nav-txt"><b>Server Chat</b><small>Message &amp; send files between devices</small></span></a>
+        </div>
+      </div>
+      <div class="nav-area" data-area="team">
+        <button type="button" class="nav-area-btn" aria-expanded="false" title="Agents &amp; bots"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 13v1M15 13v1M2 13v2M22 13v2"/></svg><span class="nav-area-name">Agents &amp; bots</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-pages">
+          <a href="#agents" data-kw="agents abp agent native settings permissions safety tools skills sub-agents"><span class="ic">🤖</span><span class="nav-txt"><b>ABP Agents</b><small>Settings, safety, tools, skills</small></span></a>
+          <a href="#bots" data-kw="bots agents instances"><span class="ic">🤖</span><span class="nav-txt"><b>Bots</b><small>Manage bot instances</small></span></a>
+          <a href="#swarms" data-kw="swarms orchestration multi-bot"><span class="ic">🐝</span><span class="nav-txt"><b>Swarms</b><small>Multi-bot orchestration</small></span></a>
+          <a href="#skills" data-kw="skills packs quarantine drafts approve reject git fetch skill.md learning"><span class="ic">🧩</span><span class="nav-txt"><b>Skills</b><small>Packs, quarantine and drafts</small></span></a>
+          <a href="#memory" data-kw="memory memories remember recall sources folder github rss web notes obsidian vault goals tool rules knowledge embedding share bots"><span class="ic">🧠</span><span class="nav-txt"><b>Memory</b><small>What bots remember and may read</small></span></a>
+          <a href="#profiles" data-kw="user profiles model preferences expertise goals learn approve forget export privacy"><span class="ic">👤</span><span class="nav-txt"><b>User profiles</b><small>What the agent learned about people</small></span></a>
+          <a href="#training" data-kw="training model health phrases custom instructions"><span class="ic">🎓</span><span class="nav-txt"><b>Training</b><small>Support Bot phrases &amp; bot instructions</small></span></a>
+          <a href="#platforms" data-kw="platforms legacy single-bot"><span class="ic">🔌</span><span class="nav-txt"><b>Platforms</b><small>Legacy single-bot config</small></span></a>
+        </div>
+      </div>
+      <div class="nav-area" data-area="auto">
+        <button type="button" class="nav-area-btn" aria-expanded="false" title="Automation"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a4 4 0 0 1 4 4v5.5"/><path d="M6 8.5V20"/></svg><span class="nav-area-name">Automation</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-pages">
+          <a href="#workflows" data-kw="workflows workflow automation steps canvas flow diagram schedule approve check branch pipeline"><span class="ic">🔀</span><span class="nav-txt"><b>Workflows</b><small>Steps you draw, bots carry out</small></span></a>
+          <a href="#routines" data-kw="routines scheduled tasks recurring agent run pause resume template placeholders"><span class="ic">🔁</span><span class="nav-txt"><b>Routines</b><small>Saved tasks you can run &amp; re-time</small></span></a>
+          <a href="#kanban" data-kw="kanban board cards tasks"><span class="ic">🗒</span><span class="nav-txt"><b>Kanban</b><small>Per-bot task board</small></span></a>
+          <a href="#jobs" data-kw="jobs queue history backends"><span class="ic">▤</span><span class="nav-txt"><b>Jobs</b><small>Queue, history &amp; backends</small></span></a>
+          <a href="#coordination" data-kw="coordination work board tasks locks agents swarm sub-agent duplicate idle lease"><span class="ic">🧩</span><span class="nav-txt"><b>Coordination</b><small>Who is doing what</small></span></a>
+          <a href="#automation" data-kw="automation hooks agent settings auto-manage lifecycle"><span class="ic">🔗</span><span class="nav-txt"><b>Automation</b><small>Hooks, agent settings &amp; auto-manage</small></span></a>
+        </div>
+      </div>
+      <div class="nav-area" data-area="models-area">
+        <button type="button" class="nav-area-btn" aria-expanded="false" title="Models"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span class="nav-area-name">Models</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-pages">
+          <a href="#models" data-kw="models providers api keys free toggle"><span class="ic">🧩</span><span class="nav-txt"><b>Models</b><small>Providers, API keys, per-model toggles</small></span></a>
+          <a href="#router" data-unit="router" data-kw="router model routing auto learning decisions policy training feedback"><span class="ic">🧭</span><span class="nav-txt"><b>Model Router</b><small>Decisions, learning, training &amp; policy</small></span></a>
+          <a href="#localai" data-unit="localai" data-kw="local ai ollama unsloth llama models gguf pull fine-tune finetune lora training gpu inference server"><span class="ic">🦙</span><span class="nav-txt"><b>Local AI</b><small>Models, server, fine-tuning</small></span></a>
+          <a href="#ollama" data-unit="ollama" data-kw="ollama local models pull modelfile gguf cloud llama load gpu"><span class="ic">🦙</span><span class="nav-txt"><b>Local Models</b><small>Pull, load, create &amp; cloud models</small></span></a>
+          <a href="#unsloth" data-unit="unsloth" data-kw="unsloth studio local models gguf load gpu fine-tune train export hugging face"><span class="ic">🦥</span><span class="nav-txt"><b>Model Studio</b><small>Local models, fine-tuning &amp; export</small></span></a>
+          <a href="#lab" data-unit="neurallab" data-kw="neural lab network design train moe mixture experts brainbuilder amethyst importers system models tuning telemetry cpu stability"><span class="ic">🧠</span><span class="nav-txt"><b>Neural Lab</b><small>Design, train, system models</small></span></a>
+          <a href="#vision" data-unit="vision" data-kw="vision computer vision opencv image camera screen ocr text faces objects qr barcode detect find compare edit"><span class="ic">👁</span><span class="nav-txt"><b>Vision</b><small>Objects, faces, text, screen</small></span></a>
+          <a href="#usage" data-kw="usage limits models tokens calls rate limit 429 quota allowance blocked remaining reset"><span class="ic">📊</span><span class="nav-txt"><b>Usage &amp; limits</b><small>Model use, allowances &amp; blocks</small></span></a>
+        </div>
+      </div>
+      <div class="nav-area" data-area="safety">
+        <button type="button" class="nav-area-btn" aria-expanded="false" title="Safety"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="nav-area-name">Safety</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-pages">
+          <a href="#permissions" data-kw="permissions approvals approve deny rules allow ask mode plan bypass mcp pins taint untrusted security"><span class="ic">🛡️</span><span class="nav-txt"><b>Permissions &amp; approvals</b><small>Approvals, rules, MCP pins</small></span></a>
+          <a href="#sns" data-kw="sandbox processes cells running cpu memory kill reflex limits call site"><span class="ic">📦</span><span class="nav-txt"><b>Sandbox</b><small>What ABP has running</small></span></a>
+          <a href="#vault" data-kw="vault credentials logins passwords totp two-factor secrets browser agent keys"><span class="ic">🔑</span><span class="nav-txt"><b>Vault</b><small>Logins the browser agent can use</small></span></a>
+          <a href="#netguard" data-unit="netguard" data-kw="sentinel ad block adblock ads trackers dns blocklist hosts firewall rules ports block ip"><span class="ic">🛡</span><span class="nav-txt"><b>Sentinel</b><small>Ad-blocking &amp; firewall</small></span></a>
+        </div>
+      </div>
+      <div class="nav-area" data-area="devices">
+        <button type="button" class="nav-area-btn" aria-expanded="false" title="Devices &amp; network"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="10" rx="1.5"/><path d="M7 19h5"/><rect x="17" y="9" width="4.5" height="10" rx="1"/></svg><span class="nav-area-name">Devices &amp; network</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-pages">
+          <a href="#mobile" data-kw="mobile android pairing devices"><span class="ic">📱</span><span class="nav-txt"><b>Mobile</b><small>Pair &amp; manage devices</small></span></a>
+          <a href="#servers" data-kw="servers linked federation multi-machine"><span class="ic">🌐</span><span class="nav-txt"><b>Linked Servers</b><small>Manage other AgenticBotPlatform installs</small></span></a>
+          <a href="#browser" data-kw="browser extension chrome edge agent navigate tabs"><span class="ic">🌐</span><span class="nav-txt"><b>Browser</b><small>Link your real browser</small></span></a>
+          <a href="#ssh-toolkit" data-kw="ssh toolkit connections remote machines"><span class="ic">🔑</span><span class="nav-txt"><b>SSH Toolkit</b><small>Manage SSH connections</small></span></a>
+          <a href="#tailscale" data-kw="tailscale vpn funnel serve exit node tailnet"><span class="ic">🛰</span><span class="nav-txt"><b>Tailscale</b><small>Tailnet, Serve &amp; Funnel, devices, ACLs</small></span></a>
+          <a href="#transferdaemon" data-unit="transferdaemon" data-kw="transferdaemon transfer daemon messages files send encrypted contacts relays p2p"><span class="ic">⇄</span><span class="nav-txt"><b>TransferDaemon</b><small>Encrypted messages &amp; files</small></span></a>
+          <a href="#cluster" data-unit="cluster" data-kw="cluster nodes share resources cpu gpu ram jobs scheduler gang array distributed compute"><span class="ic">⧉</span><span class="nav-txt"><b>Cluster</b><small>Share machines, run jobs</small></span></a>
+        </div>
+      </div>
+      <div class="nav-area" data-area="infra">
+        <button type="button" class="nav-area-btn" aria-expanded="false" title="Hosting &amp; machines"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h.01M8 16.5h.01"/></svg><span class="nav-area-name">Hosting &amp; machines</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-pages">
+          <a href="#hosting" data-unit="hosting" data-kw="hosting web site website domain dns cloudflare tunnel netlify vercel pages vps server deploy ssl https certificate port forward router ftp self-host"><span class="ic">🌐</span><span class="nav-txt"><b>Hosting</b><small>Websites, domains, DNS, deploys</small></span></a>
+          <a href="#containers" data-kw="docker containers portainer images volumes networks stacks compose"><span class="ic">📦</span><span class="nav-txt"><b>Containers</b><small>Docker, images, stacks, templates</small></span></a>
+          <a href="#vms" data-kw="vm virtual machines qemu hyper-v libvirt kvm"><span class="ic">🖥</span><span class="nav-txt"><b>Virtual Machines</b><small>QEMU, Hyper-V, libvirt</small></span></a>
+          <a href="#vm-harness" data-unit="vm-harness" data-kw="vm harness virtual machines qemu virtualbox vmware hyper-v wsl kvm docker podman kubernetes containers"><span class="ic">🖧</span><span class="nav-txt"><b>VM-Harness</b><small>Virtual machines &amp; containers</small></span></a>
+          <a href="#infra-rules" data-kw="automation rules containers vm tailscale restart schedule"><span class="ic">⚙</span><span class="nav-txt"><b>Infra Automation</b><small>Rules for containers, VMs, Tailscale</small></span></a>
+        </div>
+      </div>
+      <div class="nav-area" data-area="data">
+        <button type="button" class="nav-area-btn" aria-expanded="false" title="Files &amp; data"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="nav-area-name">Files &amp; data</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-pages">
+          <a href="#storage" data-unit="storage" data-kw="storage nas file server unraid parity array disks shares smb webdav backup sync transfer raid smart drive health duplicates cache mover ransomware"><span class="ic">🗄</span><span class="nav-txt"><b>Storage</b><small>File server, parity, backups</small></span></a>
+          <a href="#database" data-kw="database storage maintenance"><span class="ic">▥</span><span class="nav-txt"><b>Database</b><small>Storage &amp; maintenance</small></span></a>
+        </div>
+      </div>
+      <div class="nav-area" data-area="system">
+        <button type="button" class="nav-area-btn" aria-expanded="false" title="System"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></svg><span class="nav-area-name">System</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-pages">
+          <a href="#hardware" data-kw="hardware health temperature cpu gpu vram ram memory pagefile disk whea machine check crash governor load workers"><span class="ic">🌡</span><span class="nav-txt"><b>Hardware</b><small>Health &amp; load governor</small></span></a>
+          <a href="#power" data-unit="power" data-kw="power sleep keep awake wake on lan wol magic packet remote control linked server"><span class="ic">⏻</span><span class="nav-txt"><b>Power</b><small>Keep awake &amp; wake machines</small></span></a>
+          <a href="#telemetry" data-kw="connections telemetry health latency errors"><span class="ic">◈</span><span class="nav-txt"><b>Connections &amp; Telemetry</b><small>Health, latency &amp; errors</small></span></a>
+          <a href="#traces" data-kw="traces runs agent timeline model calls tool calls approvals errors tokens duration sub-agent debug"><span class="ic">🧵</span><span class="nav-txt"><b>Traces</b><small>What each agent run did</small></span></a>
+          <a href="#evals" data-kw="evals eval benchmark reports pass rate model calls tokens failing tasks"><span class="ic">🧪</span><span class="nav-txt"><b>Evals</b><small>Agent eval results</small></span></a>
+          <a href="#logs" data-kw="live logs streaming tail"><span class="ic">▦</span><span class="nav-txt"><b>Live Logs</b><small>Streaming tail</small></span></a>
+          <a href="#diagnostics" data-kw="diagnostics crash reports telemetry system info support bundle"><span class="ic">🩺</span><span class="nav-txt"><b>Diagnostics</b><small>Crash reports, telemetry &amp; support bundle</small></span></a>
+          <a href="#resilience" data-kw="resilience hot reload health"><span class="ic">↻</span><span class="nav-txt"><b>Resilience</b><small>Hot reload &amp; health checks</small></span></a>
+          <a href="#modules" data-unit="modules" data-kw="modules programs repos install update build hub pipeline brainbuilder wrightspace tridentdroid modelmistress continuum"><span class="ic">▦</span><span class="nav-txt"><b>Modules</b><small>Every program ABP drives</small></span></a>
+          <a href="#hermes-manager" data-unit="hermes-manager" data-kw="hermes manager gateway logs sessions config backups updates skills cron"><span class="ic">☤</span><span class="nav-txt"><b>Hermes Manager</b><small>Manage the Hermes agent</small></span></a>
+          <a href="#updates" data-kw="updates upgrade version install"><span class="ic">⬆</span><span class="nav-txt"><b>Updates</b><small>Check &amp; install the latest version</small></span></a>
+        </div>
+      </div>
+      <div class="nav-area" data-area="design">
+        <button type="button" class="nav-area-btn" aria-expanded="false" title="Design"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg><span class="nav-area-name">Design</span><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-pages">
+          <a href="#studio" data-unit="studio" data-kw="studio generative ui gui code preview live variant theme design components generate model apply revert"><span class="ic">🎨</span><span class="nav-txt"><b>Studio</b><small>Change the UI, see it live</small></span></a>
+          <a href="#customize" data-kw="customize generative ui ai preview diff"><span class="ic">✨</span><span class="nav-txt"><b>Customize UI</b><small>Describe a change, preview, apply</small></span></a>
+          <a href="#control" hidden data-kw="control center backends models security settings"><span class="ic">⚙</span><span class="nav-txt"><b>Control Center</b><small>Backends, models &amp; security</small></span></a>
+        </div>
+      </div>
+      <a href="#settings" class="nav-settings" data-kw="settings preferences setup wizard backends configuration options search"><span class="ic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span><span class="nav-txt"><b>Settings</b><small>Every setting, organized</small></span></a>
     </nav>
     <div class="side-status">
       <div class="row"><span>Desktop</span><b id="s-desktop">—</b></div>
@@ -1023,7 +1070,7 @@
       <div class="sec-head"><h2>Control Center</h2><span class="desc">Every setting the bot exposes — changes apply via hot reload, no restart</span></div>
 
       <div class="grid g2">
-        <div class="card" id="tray-card">
+        <div data-set="appearance" class="card" id="tray-card">
           <h3>System tray</h3>
           <p class="cardnote">ABP keeps running in the tray (with the bot server) when its window is hidden. Right-click the tray icon for Show, Minimize to tray and Quit; only one copy of ABP can ever run.</p>
           <label class="settingrow"><div><div class="st">Close button minimizes to tray</div><div class="sd">Off: closing the window quits ABP</div></div><input type="checkbox" id="tray-close"></label>
@@ -1031,7 +1078,7 @@
           <label class="settingrow"><div><div class="st">Start hidden in the tray</div><div class="sd">Useful when ABP launches at login</div></div><input type="checkbox" id="tray-start-hidden"></label>
           <div class="row" style="gap:8px; margin-top:8px;"><button class="btn" id="btn-tray-hide">Minimize to tray now</button><button class="btn danger" id="btn-tray-quit">Quit ABP</button></div>
         </div>
-        <div class="card">
+        <div data-set="backends" class="card">
           <h3>Backend router</h3>
           <div class="settingrow">
             <div><div class="st">Default backend</div><div class="sd">Used when no action-type override matches</div></div>
@@ -1049,7 +1096,7 @@
           <div id="action-overrides-list"></div>
         </div>
 
-        <div class="card">
+        <div data-set="backends" class="card">
           <h3>Models — Claude</h3>
           <div class="settingrow">
             <div><div class="st">api (Anthropic API)</div><div class="sd">Model used for every request routed to the api backend</div></div>
@@ -1059,7 +1106,7 @@
           <p class="cardnote" id="model-api-note"></p>
         </div>
 
-        <div class="card">
+        <div data-set="backends" class="card">
           <h3>Models — Hermes Agent</h3>
           <div class="settingrow">
             <div><div class="st">hermes_cli</div><div class="sd">Passed to `hermes -z` — blank uses Hermes's own default</div></div>
@@ -1073,7 +1120,7 @@
           <p class="cardnote" id="model-hermes-note"></p>
         </div>
 
-        <div class="card">
+        <div data-set="backends" class="card">
           <h3>Models — other agent CLIs</h3>
           <div class="settingrow">
             <div><div class="st">opencode</div><div class="sd">Passed to `opencode run --model` — blank uses OpenCode's own default. Format: provider/model (e.g. openrouter/~anthropic/claude-sonnet-latest, run `opencode models` for the full list).</div></div>
@@ -1089,7 +1136,7 @@
           </div>
         </div>
 
-        <div class="card">
+        <div data-set="agents" class="card">
           <h3>Agent control</h3>
           <div class="settingrow">
             <div><div class="st">Cross-agent targeting</div><div class="sd">Whether one bot instance may ask/command another via ask_instance/run_swarm</div></div>
@@ -1100,14 +1147,14 @@
           <p class="cardnote">Under "Allowlist," set which instances each bot may target from its edit form in the Bots tab.</p>
         </div>
 
-        <div class="card">
+        <div data-set="agents" class="card">
           <h3>Feature toggles</h3>
           <div class="settingrow"><div><div class="st">UI automation backend</div><div class="sd">Allow routing to the Desktop window</div></div><div class="toggle" id="tg-ui-automation" data-path="features,ui_automation_enabled"></div></div>
           <div class="settingrow"><div><div class="st">Confirm destructive actions</div><div class="sd">Restart / stop / MCP changes need a tap</div></div><div class="toggle" id="tg-confirm" data-path="security,confirm_destructive"></div></div>
           <div class="settingrow"><div><div class="st">Verbose telemetry</div><div class="sd">Log every backend call, not just failures</div></div><div class="toggle" id="tg-verbose" data-path="features,verbose_telemetry"></div></div>
         </div>
 
-        <div class="card">
+        <div data-set="data" class="card">
           <h3>Data retention</h3>
           <p class="cardnote">Automatically prunes old rows from the jobs, telemetry, connection-log, and Support Bot classification tables once a day — the tables that otherwise just grow forever. Never touches audit log, chat/session history, or config history, and never deletes a job that isn't finished yet regardless of age.</p>
           <div class="settingrow"><div><div class="st">Enabled</div><div class="sd">Turn off to keep every row forever (not recommended for a long-running server)</div></div><div class="toggle" id="tg-retention" data-path="retention,enabled"></div></div>
@@ -1115,7 +1162,7 @@
           <div class="settingrow"><div><div class="st">Auto-VACUUM every (days)</div><div class="sd">Reclaims the disk space pruning frees up; briefly locks writes. 0 = never (manual Vacuum button only)</div></div><input type="number" id="retention-vacuum-days" aria-label="Auto-VACUUM every (days)" min="0" style="width:100px;"></div>
         </div>
 
-        <div class="card">
+        <div data-set="appearance" class="card">
           <h3>Appearance</h3>
           <p class="cardnote">Per-device display preferences — saved on this device only, applied instantly, no server round trip.</p>
           <div class="settingrow">
@@ -1159,7 +1206,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;" id="snapshots-card">
+      <div data-set="data" class="card" style="margin-top:14px;" id="snapshots-card">
         <h3>Snapshots</h3>
         <p class="cardnote">A point-in-time copy of config + the database — take one before a risky change, restore it if the change turns out wrong. Creating one never stops the app; restoring briefly reopens the database connection, not a full restart.</p>
         <div class="tablewrap" style="margin-top:6px;">
@@ -1177,7 +1224,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;" id="config-backups-card">
+      <div data-set="data" class="card" style="margin-top:14px;" id="config-backups-card">
         <h3>Config history</h3>
         <p class="cardnote">A copy of each config file is kept before every change, and whenever the file is edited by hand. Restore puts a version back and applies it at once; the version it replaces is kept too, so a restore can be undone. Secret values are shown as &lt;hidden&gt;.</p>
         <div class="row" style="margin-top:6px; gap:8px; align-items:center;">
@@ -1193,7 +1240,7 @@
         <pre id="config-backups-view" class="cardnote" style="display:none; max-height:320px; overflow:auto; white-space:pre-wrap;"></pre>
       </div>
 
-      <div class="card" style="margin-top:14px;" id="hotreload-card">
+      <div data-set="system" class="card" style="margin-top:14px;" id="hotreload-card">
         <h3>Hot Reload</h3>
         <p class="cardnote">Applies an edit to AgenticBotPlatform's own <code>bot/*.py</code> to this already-running process — most files take effect on the very next call; Discord/Slack/Matrix code gets a brief reconnect; a documented set of core files (routing, the database connection, the dashboard itself) still need a full restart, reported here as "restart required" rather than silently skipped.</p>
         <div class="settingrow">
@@ -1209,12 +1256,12 @@
       </div>
 
       <div class="grid g2" style="margin-top:14px;">
-        <div class="card">
+        <div data-set="agents" class="card">
           <h3>Security — allowlisted users</h3>
           <table style="margin-top:6px;"><thead><tr><th>Telegram ID</th><th>Name</th><th></th></tr></thead><tbody id="allowed-users-tbody"></tbody></table>
           <button class="btn" id="btn-add-user" style="margin-top:10px;">+ Add allowed user</button>
         </div>
-        <div class="card">
+        <div data-set="system" class="card">
           <h3>Process controls</h3>
           <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;">
             <button class="btn" id="btn-desktop-start">Start Desktop</button>
@@ -1226,7 +1273,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-set="connections" class="card" style="margin-top:14px;">
         <h3>TURN Server (WebRTC mesh relay)</h3>
         <p class="cardnote">Used by the Android app's WebRTC fallback for mesh APK transfers, when two devices can't reach each other directly (symmetric NAT, restrictive firewalls). AgenticBotPlatform never runs the relay itself — this only mints short-lived credentials for a real TURN server (coturn) you run separately with the same shared secret. See docs/turn-server-setup.md.</p>
         <div class="settingrow"><div><div class="st">Enabled</div><div class="sd">Turn on once a coturn server is actually running and reachable</div></div><div class="toggle" id="tg-turn-enabled" data-path="turn,enabled"></div></div>
@@ -1235,7 +1282,7 @@
         <div class="settingrow"><div><div class="st">Credential lifetime (seconds)</div><div class="sd">How long a minted credential stays valid</div></div><input type="number" id="turn-ttl" aria-label="Credential lifetime (seconds)" min="60" style="width:100px;"></div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-set="system" class="card" style="margin-top:14px;">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
           <div>
             <h3>Environment</h3>
@@ -1270,13 +1317,13 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-set="connections" class="card" style="margin-top:14px;">
         <h3>MCP servers</h3>
         <p class="cardnote">Servers Claude Desktop itself has configured — enable/disable each below.</p>
         <div id="mcp-list"></div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-set="connections" class="card" style="margin-top:14px;">
         <h3>Control this app over MCP</h3>
         <p class="cardnote">Registers this app's own control server (<code class="mono">bot/mcp_server.py</code>) with Claude Desktop as an MCP server named <code class="mono">agentic-bot-platform</code>, so Claude Desktop (or Claude Code via <code class="mono">claude mcp add</code>) can check status, list jobs, flip backends, and start/stop/restart Claude Desktop itself &mdash; the same things this dashboard can do, but callable as MCP tools instead of clicks.</p>
         <button class="btn" id="btn-mcp-self-register">Register with Claude Desktop</button>
@@ -1311,10 +1358,10 @@
       </div>
     </section>
 
-    <section id="diagnostics">
+    <section id="diagnostics" data-tabs="System|Events|Crash reports|Processes">
       <div class="sec-head"><h2>Diagnostics</h2><span class="desc">System info, error telemetry, and crash reports — all local, nothing sent anywhere automatically</span></div>
 
-      <div class="grid g3">
+      <div data-tab="System" class="grid g3">
         <div class="card">
           <h3>System</h3>
           <table style="margin-top:6px;"><tbody id="diag-system-info"></tbody></table>
@@ -1331,17 +1378,17 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Events" class="card" style="margin-top:14px;">
         <h3>Recent self-healing events</h3>
         <div class="timeline" id="diag-events"></div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Crash reports" class="card" style="margin-top:14px;">
         <h3>Crash reports <span class="cardnote" id="diag-crash-count"></span></h3>
         <div class="timeline" id="diag-crash-list"></div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Processes" class="card" style="margin-top:14px;">
         <h3>Processes <span class="cardnote" id="diag-processes-note"></span></h3>
         <div class="segmented" style="margin-bottom:10px;">
           <button class="active" data-tab="cells">Cells</button>
@@ -1480,10 +1527,10 @@
       </div>
     </section>
 
-    <section id="training">
+    <section id="training" data-tabs="Health|Phrases|Generated data|Modules">
       <div class="sec-head"><h2>Training</h2><span class="desc">Improve the Support Bot's recognition, and give any bot instance persistent custom instructions — separate from each other, and from any live conversation</span></div>
 
-      <div class="card">
+      <div data-tab="Health" class="card">
         <h3>Model health <span style="font-weight:400; color:var(--muted); font-size:12px;">— hybrid classifier self-monitoring</span></h3>
         <p class="cardnote">Every message the Support Bot classifies runs through <b>two</b> independent models — the deterministic TF-IDF centroid model and a trained neural network (MLP) — and the hybrid trusts whichever is right more often. This is that behavior, measured live over real traffic, not a static claim.</p>
         <div class="grid kpis" id="training-health-kpis" style="margin-top:10px;">
@@ -1496,7 +1543,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Phrases" class="card" style="margin-top:14px;">
         <h3>Support Bot phrases</h3>
         <p class="cardnote">Add example phrasings for an intent the Support Bot misrecognized or missed entirely — retrains <b>both</b> the TF-IDF model and the neural network immediately, no restart. These are layered on top of the built-in baseline (<code>training_data.py</code>), never replacing it.</p>
         <div class="row" style="gap:8px; margin-top:10px; flex-wrap:wrap;">
@@ -1513,7 +1560,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Phrases" class="card" style="margin-top:14px;">
         <h3>Bulk import</h3>
         <p class="cardnote">One "phrase | intent" pair per line — imports and retrains once at the end, not once per line.</p>
         <textarea id="training-bulk-input" aria-label="Phrases to import, one per line" rows="4" style="width:100%; font-family:monospace; font-size:12px;" placeholder="restart the bot | bot_restart&#10;kick the bot back on | bot_restart"></textarea>
@@ -1523,7 +1570,7 @@
         <div class="cardnote" id="training-bulk-status"></div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Phrases" class="card" style="margin-top:14px;">
         <h3>Retrain &amp; Evaluate</h3>
         <p class="cardnote">Trains a candidate model on a held-out split, measures its real accuracy, and only activates it if accuracy hasn't regressed past the tolerance below — a bad batch of examples can never silently degrade the live model.</p>
         <div class="row" style="gap:8px; align-items:center;">
@@ -1534,7 +1581,7 @@
         <div id="training-retrain-result" style="margin-top:10px;"></div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Health" class="card" style="margin-top:14px;">
         <h3>Recent misses <span style="font-weight:400; color:var(--muted); font-size:12px;">— real disagreements &amp; unknowns from live traffic</span></h3>
         <p class="cardnote">Real messages the hybrid classifier got wrong or couldn't decide on. Assign the correct intent to fix the underlying gap directly — this also feeds synthetic generation's own targeting.</p>
         <div class="tablewrap" style="margin-top:10px;">
@@ -1545,7 +1592,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Generated data" class="card" style="margin-top:14px;">
         <h3>Synthetic data generation <span style="font-weight:400; color:var(--muted); font-size:12px;">— free models only</span></h3>
         <p class="cardnote">Dispatches a swarm (one child per configured provider with a known-free model — a provider with none is skipped, never spent on) to write new example phrases for the intents with the fewest examples or the most recent misclassifications. A phrase 2+ independent free models write with near-identical wording is auto-approved straight into the live set (still shown below, with an "auto" badge); everything else lands in review.</p>
         <div class="row" style="gap:8px;">
@@ -1568,7 +1615,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Generated data" class="card" style="margin-top:14px;">
         <h3>Approved examples <span style="font-weight:400; color:var(--muted); font-size:12px;">— human or auto-approved, revertible</span></h3>
         <p class="cardnote">Every approval — a manual click or the 2-model-agreement auto-approve rule — is reversible: reverting deletes the exact live phrase it created and retrains.</p>
         <div class="tablewrap" style="margin-top:10px;">
@@ -1579,7 +1626,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Modules" class="card" style="margin-top:14px;">
         <h3>Knowledge Modules <span style="font-weight:400; color:var(--muted); font-size:12px;">— independently trainable/toggleable intent groups</span></h3>
         <p class="cardnote">Disabling a module removes it from classification instantly, without deleting its trained model — re-enabling is free. Retraining one module never touches any other.</p>
         <div class="tablewrap" style="margin-top:10px;">
@@ -1623,10 +1670,10 @@
       </div>
     </section>
 
-    <section id="bots">
+    <section id="bots" data-tabs="Bots|Add a bot|Schedules|Plugins|Backups">
       <div class="sec-head"><h2>Bots</h2><span class="desc">Run any number of independent bots at once — a Claude bot and a Hermes bot on the same platform, or several platforms each, all with fully separate chats and jobs. Changes here take effect on the next server restart.</span></div>
 
-      <div class="card">
+      <div data-tab="Add a bot" class="card">
         <h3>Add a bot</h3>
         <div class="wizard-field">
           <label>Name</label>
@@ -1782,7 +1829,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;" id="plugins-card">
+      <div data-tab="Plugins" class="card" style="margin-top:14px;" id="plugins-card">
         <h3>Plugins</h3>
         <p class="cardnote">Local Python files that register extra agent tools and/or slash commands — trusted local code with the same privileges the app already has (not sandboxed, not fetched from a network). Enter the path to a <code>plugin.py</code> already on this machine's disk.</p>
         <div class="tablewrap" style="margin-top:6px;">
@@ -1800,7 +1847,14 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;" id="pairing-card">
+      
+
+      <div data-tab="Bots" class="card" style="margin-top:14px;">
+        <h3>Configured bots</h3>
+        <div class="botgrid" id="bots-grid"></div>
+      </div>
+
+      <div data-tab="Bots" class="card" style="margin-top:14px;" id="pairing-card">
         <h3>Pending pairings</h3>
         <p class="cardnote">Someone messaged a bot from an unrecognized chat ID and got a one-time code — approve here to add them to that bot's allowed users.</p>
         <div class="tablewrap" style="margin-top:6px;">
@@ -1811,12 +1865,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
-        <h3>Configured bots</h3>
-        <div class="botgrid" id="bots-grid"></div>
-      </div>
-
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Schedules" class="card" style="margin-top:14px;">
         <h3>Schedules</h3>
         <p class="cardnote">Recurring prompts a bot runs on its own — the same store <code>/cron</code>, <code>/loop</code>, and <code>/heartbeat</code> already write to in chat, now visible and manageable here too.</p>
         <div class="row" style="gap:10px; align-items:center; margin-top:8px;">
@@ -1846,7 +1895,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Backups" class="card" style="margin-top:14px;">
         <h3>Backups</h3>
         <p class="cardnote">Every create/update/delete snapshots the full bot list first — kept indefinitely, nothing here is auto-deleted.</p>
         <div class="tablewrap" style="margin-top:6px;">
@@ -2110,10 +2159,10 @@
       </div>
     </section>
 
-    <section id="swarms">
+    <section id="swarms" data-tabs="Swarms|Run|Add a swarm|Project context|Activity|Limits">
       <div class="sec-head"><h2>Swarms</h2><span class="desc">Groups of bots working together on one prompt — fan out to several bots and merge the answers, have a leader pick the best one, relay drafts through a pipeline, decompose into subtasks, or build a fully custom step graph.</span></div>
 
-      <div class="card">
+      <div data-tab="Add a swarm" class="card">
         <h3>Add a swarm</h3>
         <div class="wizard-field">
           <label>Name</label>
@@ -2147,7 +2196,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Swarms" class="card" style="margin-top:14px;">
         <h3>Configured swarms</h3>
         <div class="tablewrap" style="margin-top:6px;">
           <table>
@@ -2157,7 +2206,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Limits" class="card" style="margin-top:14px;">
         <h3>Hermes swarm tools <span style="font-weight:400; color:var(--muted); font-size:12px;">— which Hermes agents can organize a swarm themselves</span></h3>
         <p class="cardnote">A Hermes-backed instance can always spawn its own sub-agents via its native <code>delegate_task</code> tool. Enabling swarm tools additionally registers this app's own MCP server into that instance's Hermes config, so its agent can reach OTHER bot instances too — <code>ask_instance</code>, <code>run_swarm</code>, <code>dispatch_swarm_goal</code>, and more, mid-turn. Takes effect on that instance's next message, not immediately.</p>
         <div class="tablewrap" style="margin-top:10px;">
@@ -2168,7 +2217,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Project context" class="card" style="margin-top:14px;">
         <h3>Project context <span style="font-weight:400; color:var(--muted); font-size:12px;">— shared markdown docs every agent can read/write</span></h3>
         <p class="cardnote">Small, named documents any registered instance (any backend) can read via <code>read_project_context</code> or write via <code>write_project_context</code> — the one place a swarm of workers and their manager keep something like a project-status update in sync, independent of any one instance's own conversation history. Capped at 8KB per doc, 50 docs total.</p>
         <div class="wizard-field">
@@ -2192,7 +2241,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Run" class="card" style="margin-top:14px;">
         <h3>Run a swarm</h3>
         <div class="wizard-field">
           <label>Swarm</label>
@@ -2216,7 +2265,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Activity" class="card" style="margin-top:14px;">
         <h3>Run history</h3>
         <div class="tablewrap" style="margin-top:6px;">
           <table>
@@ -2226,7 +2275,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Limits" class="card" style="margin-top:14px;">
         <h3>Swarm budget <span style="font-weight:400; color:var(--muted); font-size:12px;">— pre-dispatch cost ceiling for dispatch_swarm_goal</span></h3>
         <p class="cardnote">A worst-case ESTIMATE gate (max children &times; assumed tokens/child &times; the resolved model's known price) checked before a dispatch is ever sent — not a real spend tracker. A refused dispatch is logged below as <code>swarm_dispatch_blocked</code> and never touches Hermes.</p>
         <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-top:10px;">
@@ -2239,7 +2288,7 @@
         <div style="margin-top:10px;"><button class="btn" id="budget-save-btn">Save</button> <span id="budget-save-status" class="cardnote" style="display:inline;"></span></div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Activity" class="card" style="margin-top:14px;">
         <h3>Delegation activity <span style="font-weight:400; color:var(--muted); font-size:12px;">— who asked whom to do what</span></h3>
         <p class="cardnote">Every cross-instance call — <code>ask_instance</code>, <code>dispatch_swarm_goal</code>, and an <code>api</code>-backend agent's own <code>delegate_to_instance</code> — logged here, newest first. A dispatch row can be expanded for its live tool-call status and post-hoc per-child breakdown.</p>
         <div class="tablewrap" style="margin-top:10px;">
@@ -2276,14 +2325,14 @@
       <div id="br-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
-    <section id="ssh-toolkit">
+    <section id="ssh-toolkit" data-tabs="Connections|Updates">
       <div class="sec-head"><h2>SSH Toolkit</h2><span class="desc">Manage SSH connections to other machines — a separately maintained tool (<a href="https://github.com/LoopyLuci/SSH_Toolkit" target="_blank" rel="noopener">SSH_Toolkit</a>), vendored here as a submodule, reached from the GUI, TUI, and CLI alike.</span></div>
 
       <div class="card">
         <p class="cardnote" id="ssh-toolkit-availability">Checking availability…</p>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Connections" class="card" style="margin-top:14px;">
         <h3>Add a connection</h3>
         <div class="wizard-field">
           <div class="row">
@@ -2298,7 +2347,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Connections" class="card" style="margin-top:14px;">
         <h3>Configured connections</h3>
         <div class="tablewrap" style="margin-top:6px;">
           <table>
@@ -2308,7 +2357,7 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px;">
+      <div data-tab="Updates" class="card" style="margin-top:14px;">
         <h3>Toolkit updates</h3>
         <p class="cardnote" id="ssh-toolkit-version">—</p>
         <div class="wizard-foot">
@@ -2601,7 +2650,7 @@
     </section>
 
     <section id="settings">
-      <div class="sec-head"><h2>Settings</h2><span class="desc">Every setting in one place · each links to where it lives</span></div>
+      <div class="sec-head"><h2>Settings</h2></div>
       <div id="settings-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
@@ -2670,6 +2719,7 @@
 <script src="coordination-panel.js"></script>
 <script src="likeness.js"></script>
 <script src="video.js"></script>
+<script src="agent-access.js"></script>
 <script src="local-chat.js"></script>
 <script src="theme-studio.js"></script>
 <script src="settings-hub.js"></script>

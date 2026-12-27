@@ -53,7 +53,7 @@
         return rawFetch(path).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
       },
       every: function (ms, fn) {
-        var h = setInterval(function () { try { var p = fn(); if (p && p.catch) p.catch(function () {}); } catch (_e) { /* a panel's tick reports its own errors */ } }, ms);
+        var h = setInterval(function () { if (ABP.menuOpen && ABP.menuOpen()) return; try { var p = fn(); if (p && p.catch) p.catch(function () {}); } catch (_e) { /* a panel's tick reports its own errors */ } }, ms);
         counts.timers++;
         rec.timers.push(h);
         return function () { var i = rec.timers.indexOf(h); if (i >= 0) { rec.timers.splice(i, 1); clearInterval(h); counts.timers--; } };

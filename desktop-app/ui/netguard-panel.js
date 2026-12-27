@@ -168,7 +168,7 @@
     const root = $('ng-root');
     if (!root) return;
     window.ABP.whenShown('netguard', () => render(), { every: 30000 });
-    setInterval(() => { if (!document.hidden && window.ABP.isShown('netguard')) queries(); }, 3000);
+    setInterval(() => { if (!document.hidden && !window.ABP.menuOpen() && window.ABP.isShown('netguard')) queries(); }, 3000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

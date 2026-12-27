@@ -32,6 +32,7 @@
 })();
 
 (function () {
+  document.documentElement.classList.add('paged');       // one page at a time (ui-shell.js), set here so the others never flash by
   try {
     var root = document.documentElement;
     var theme = localStorage.getItem('bs-ui-theme');
@@ -64,59 +65,8 @@
   };
 })();
 
-// Jumping to a section, for every link and button that does it. The page is one long scroller whose panels fill in when
-// they come near the screen, so a position measured once is wrong a moment later: jump, then keep the target in place
-// while the panels above it grow, until they are done or the person scrolls.
-(function () {
-  var ABP = window.ABP = window.ABP || {};
-  var current = null;
-  var TOUCHED = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
-  var HOLD_MS = 30000;
-  ABP.goTo = function (target, holdMs) {
-    if (!target) return;
-    var scroller = document.querySelector('main');
-    if (!scroller || !scroller.contains(target)) { target.scrollIntoView({ block: 'start' }); return; }
-    if (current) current();
-    var sections = document.querySelectorAll('section');
-    // Off-screen sections have a placeholder height (content-visibility: auto) until they are laid out for real.
-    sections.forEach(function (s) { s.style.contentVisibility = 'visible'; });
-    void document.body.offsetHeight;
-    var bar = scroller.querySelector('.topbar');      // two rows high on a phone
-    function margin() { return Math.max(parseFloat(getComputedStyle(target).scrollMarginTop) || 70, bar ? bar.offsetHeight - 14 : 0); }
-    function off() { return target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - margin(); }
-    // (a target whose module was just unloaded has no place to go to)
-    function align() { if (target.getClientRects().length && Math.abs(off()) > 1) scroller.scrollTo({ top: scroller.scrollTop + off(), behavior: 'instant' }); }
-    // Far jumps are instant: gliding past forty panels would load every one of them on the way.
-    var near = Math.abs(off()) < scroller.clientHeight * 1.5 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (near) scroller.scrollTo({ top: scroller.scrollTop + off(), behavior: 'smooth' }); else align();
-    var watch = 'ResizeObserver' in window ? new ResizeObserver(align) : null;
-    var started = setTimeout(function () { align(); if (watch) sections.forEach(function (s) { watch.observe(s); }); }, near ? 600 : 0);
-    // Then the off-screen sections go back to placeholders, but the place is still kept: on a busy machine the panels
-    // above the target get their answers later than that, and would push it out of sight as they grow.
-    var timer = setTimeout(function () { release(); timer = setTimeout(end, HOLD_MS); }, holdMs || 4000);
-    function release() { sections.forEach(function (s) { s.style.contentVisibility = ''; }); }
-    function end() {
-      clearTimeout(started); clearTimeout(timer);
-      if (watch) watch.disconnect();
-      TOUCHED.forEach(function (e) { removeEventListener(e, end, true); });
-      release();
-      if (current === end) current = null;
-    }
-    current = end;
-    setTimeout(function () { if (current === end) TOUCHED.forEach(function (e) { addEventListener(e, end, { capture: true, passive: true }); }); }, 0);
-  };
-  // A link straight to a section (a bookmark, a reload, the back button). #settings/... is the settings page's own.
-  function fromHash(holdMs) {
-    var id = decodeURIComponent((location.hash || '').slice(1));
-    var el = id && document.getElementById(id);
-    if (el && el.tagName === 'SECTION' && id !== 'local-chat') ABP.goTo(el, holdMs);
-  }
-  document.addEventListener('DOMContentLoaded', function () { fromHash(8000); });
-  window.addEventListener('hashchange', function () { fromHash(); });
-})();
-
 // Loading a panel when its section comes on screen, however the person got there: a sidebar link, a direct link, a
-// jump from Settings, or just scrolling. (Panels used to wait for the address to change, which a sidebar click does not
+// jump from Settings, or Back. (Panels used to wait for the address to change, which a sidebar click does not
 // do, so they stayed on "Connecting...".)
 //   opts.every  run load() again this often while the section is on screen and the window is visible
 //   opts.stop   run when the section leaves the screen, to end the panel's own timers
@@ -134,7 +84,7 @@
     sec.addEventListener('input', function () { typed = true; });
     sec.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('button')) typed = false; });
     function run() { at = Date.now(); load(); }
-    function tick() { if (!document.hidden && !typed && !sec.querySelector(':focus-visible')) run(); }
+    function tick() { if (!document.hidden && !typed && !(ABP.menuOpen && ABP.menuOpen()) && !sec.querySelector(':focus-visible')) run(); }
     function enter() {
       settle = null;
       shown[id] = on = true;
@@ -159,43 +109,4 @@
       else if (!settle && !on) settle = setTimeout(enter, 120);
     }).observe(sec);
   };
-})();
-
-// The top bar names the section being read (it said "Agentic Workspace" - before that "Overview" - whatever was on screen).
-(function trackTitle() {
-  let queued = false;
-  function update() {
-    queued = false;
-    const scroller = document.querySelector('main');
-    const title = document.querySelector('.topbar .title');
-    if (!scroller || !title) return;
-    const top = title.parentNode.getBoundingClientRect().bottom + 32;      // the bar is two rows high on a phone
-    let current = null;
-    document.querySelectorAll('main > section[id]').forEach((s) => {
-      if (s.offsetParent !== null && s.getBoundingClientRect().top <= top) current = s;
-    });
-    if (!current) current = document.querySelector('main > section[id]');
-    if (!current) return;
-    const link = document.querySelector(`nav.sidenav a[href="#${current.id}"]`);
-    // the desktop app's links also hold a one-line description, the web page's only the name
-    const label = link && (link.querySelector('.nav-txt b') || link.querySelector('.nav-txt'));
-    const h = current.querySelector('h2');
-    // The first screen's heading already says what it is; the bar repeats nothing there.
-    const name = current.id === 'local-chat' ? '' : (label && label.textContent || h && h.textContent || '').trim();
-    if (title.textContent !== name) title.textContent = name;
-  }
-  function onScroll() { if (!queued) { queued = true; requestAnimationFrame(update); } }
-  function start() {
-    const scroller = document.querySelector('main');
-    if (!scroller) return;
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    // sections hold placeholder heights (content-visibility) until shown, so positions settle only after a jump ends
-    scroller.addEventListener('scrollend', onScroll);
-    const settle = () => { onScroll(); setTimeout(onScroll, 700); setTimeout(onScroll, 4300); };
-    window.addEventListener('hashchange', settle);
-    window.addEventListener('resize', onScroll);
-    document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('nav.sidenav a')) settle(); });
-    settle();
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

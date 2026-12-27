@@ -194,7 +194,7 @@
     $('tdp-sendfile').addEventListener('click', async () => { const f = $('tdp-file').value.trim(); if (!f) return; $('tdp-file').value = ''; await send({ file: f }); });
     await load();
     stopLive();
-    st.live = setInterval(() => { if (document.hidden || st.tab !== 'messages') return; load().catch(() => {}); }, 3000);
+    st.live = setInterval(() => { if (document.hidden || window.ABP.menuOpen() || st.tab !== 'messages') return; load().catch(() => {}); }, 3000);
   }
 
   async function transfers(body) {
@@ -210,7 +210,7 @@
       render();
     }));
     stopLive();
-    if (list.some((t) => t.transferred_bytes < t.size_bytes)) st.live = setInterval(() => { if (st.tab === 'transfers' && !document.hidden) render(); }, 2000);
+    if (list.some((t) => t.transferred_bytes < t.size_bytes)) st.live = setInterval(() => { if (st.tab === 'transfers' && !document.hidden && !window.ABP.menuOpen()) render(); }, 2000);
   }
 
   async function windowTab(body) {
@@ -275,7 +275,7 @@
     $('tdp-tui-quit').addEventListener('click', async () => { try { await call('tui.quit'); st.status = await api('/api/transferdaemon/status'); render(); } catch (e) { toast(errText(e), 'error'); } });
     await draw();
     stopLive();
-    st.live = setInterval(() => { if (st.tab === 'terminal' && !document.hidden) draw().catch(() => stopLive()); }, 1500);
+    st.live = setInterval(() => { if (st.tab === 'terminal' && !document.hidden && !window.ABP.menuOpen()) draw().catch(() => stopLive()); }, 1500);
   }
 
   async function relays(body) {

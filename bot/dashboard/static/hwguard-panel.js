@@ -158,7 +158,7 @@ ${(data.history || []).slice(-12).reverse().map((h) => `<tr><td>${E(new Date(h.t
     if ('IntersectionObserver' in window) {
       new IntersectionObserver((es) => es.forEach((e) => { visible = e.isIntersecting; if (visible) load(); })).observe(root);
     }
-    setInterval(() => { if (visible && !document.hidden) load(); }, REFRESH_MS);
+    setInterval(() => { if (visible && !document.hidden && !window.ABP.menuOpen()) load(); }, REFRESH_MS);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof api === 'function' ? api : null);

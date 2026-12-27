@@ -1,7 +1,8 @@
 // Agentic Workspace: ABP's first screen. A chat with local models on the ModelMistress hub, with ABP's own agent
-// (bot/localchat, /api/local-chat). Sessions on the left, the conversation in the middle, the session's model, mode,
-// autonomy, cloud assist and workspace in the top bar, model and session details on the right, and the hub's state in a
-// status strip at the bottom. The model picker shows every model the hub can run with each figure labelled by where it
+// (bot/localchat, /api/local-chat). Sessions on the left with the hub's state under them, the conversation in the middle, and
+// what the next message uses (agent type, model, folder, permissions, the Factory's helper agent and sandbox) under the box it
+// is typed in, each opening a small panel that explains the choices. Session, Factory and Create details are on the right.
+// Everything is drawn with ABP.paint, so a refresh never closes an open menu or loses what is being typed. The model picker shows every model the hub can run with each figure labelled by where it
 // came from (measured, planned, metadata, estimated). Replies stream from /api/ws (chat_stream frames for chat_id
 // "localchat:<sid>"); a tool that needs a person arrives as a local_chat_approval frame and is decided inline.
 // Sessions (S2): the sidebar groups them (Pinned, Needs you, Working now, user groups, Today, Earlier, Archived) with a
@@ -42,10 +43,23 @@
   const MODES = [['chat', 'Chat', 'Talk with every tool on hand: skills, memory, search, web, generation (edits ask first)'], ['build', 'Build', 'The agent edits and runs commands; edits ask as usual'],
     ['plan', 'Plan', 'Proposes a plan for your approval first'], ['review', 'Review', 'Reads only'],
     ['factory', 'Factory', 'A goal becomes a conductor plan; confined workers run it only when you press Run']];
-  const AUTONOMY = ['0 Locked', '1 Cautious', '2 Supervised', '3 Trusted', '4 Autonomous', '5 Sovereign'];
-  const CLOUD = [['off', 'Cloud off'], ['ask', 'Cloud: ask'], ['auto', 'Cloud: auto']];
-  const GROK_BOX = { wsl_vm: 'Grok box: Linux VM', appcontainer: 'Grok box: AppContainer' };
-  const GROK = { off: 'Grok off', advisor: 'Grok: advisor', confined: 'Grok: confined', auto: 'Grok: auto' };
+  const AUTONOMY = [['Locked', 'Asks before everything, even reading.'], ['Cautious', 'Reads on its own. Asks before every edit and command.'],
+    ['Supervised', 'Follows each tool\'s own approval setting: edits ask first.'], ['Trusted', 'Edits files in the project folder. Asks before commands.'],
+    ['Autonomous', 'Edits, builds and runs tests. Asks before other commands.'], ['Sovereign', 'Edits and runs any single command without asking.']];
+  const CLOUD = [['off', 'Off', 'Only local models. Nothing leaves this computer.'], ['ask', 'Ask me', 'A button sends one message to a cloud model when you want it.'],
+    ['auto', 'Automatic', 'ABP uses a cloud model when the local one is not enough and capacity allows.']];
+  const ICON = {
+    chat: '<path d="M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12z"/>', build: '<path d="M14.5 6.5a4 4 0 0 0-5.3 4.9L4 16.6 7.4 20l5.2-5.2a4 4 0 0 0 4.9-5.3L15 12l-3-3z"/>',
+    plan: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>', review: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    factory: '<path d="M3 20V10l6 4v-4l6 4V5h6v15z"/><path d="M8 17h.01M12 17h.01M16 17h.01"/>', model: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', shield: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>',
+    people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5.2a3.2 3.2 0 0 1 0 5.8M17.5 14.3c2.1.7 3.5 2.8 3.5 5.7"/>', more: '<path stroke-width="3.2" d="M5 12h.01M12 12h.01M19 12h.01"/>',
+    cloud: '<path d="M7 18.5a4.5 4.5 0 0 1-.4-9 5.5 5.5 0 0 1 10.6 1.1A4 4 0 0 1 17.5 18.5z"/>',
+    panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/>', side: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>', filter: '<path d="M4 6h16M7 12h10M10 18h4"/>', send: '<path d="M12 19V5M6 11l6-6 6 6"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="1.5"/>', book: '<path d="M6 4h12v16l-6-4-6 4z"/>',
+  };
+  const ico = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+  const folderName = (w) => String(w || '').split(/[\\/]/).filter(Boolean).pop() || '';
   const GROUP_LABEL = { loaded: 'Loaded', gpu: 'Fits on the GPU', cpu: 'Runs on the CPU (slow)', too_big: 'Too big for this machine', other: 'Other (not planned by the hub)', cloud: 'Cloud (Grok, xAI)', misty: 'Misty, ModelMistress\'s own agent' };
   const SOURCE_LABEL = { measured: 'measured', estimated: 'estimated', rough_estimate: 'rough estimate', planned: 'planned', metadata: 'metadata', unknown: 'unknown' };
   const RUNS_ON = { gpu: 'GPU', cpu: 'CPU', none: 'does not fit', unknown: 'unknown', cloud: 'xAI cloud', auto: 'picked per question' };
@@ -60,10 +74,11 @@
     collapsed: (() => { try { return JSON.parse(store.get('collapsed') || '{}'); } catch (_) { return {}; } })(),
     catalog: null, catalogErr: '', status: null, setup: null,
     panes: [],                // [{sid, session, messages, running, draft:{text, tools}, approvals, err, el}]
-    active: 0, pickerFor: -1, rightOpen: store.get('right') !== '0', visible: false, timer: null,
+    active: 0, pickerFor: -1, rightOpen: store.get('right') === '1', rightTab: store.get('right-tab') || 'session', pop: null, filtersOpen: false, visible: false, timer: null,
     defaults: { mode: 'build', autonomy: 2, cloud_assist: 'ask', workspace: store.get('workspace') || '' },
   };
   const ABP = window.ABP = window.ABP || {};
+  const paint = (el, html) => { if (ABP.paint) ABP.paint(el, html); else el.innerHTML = html; };
 
   // ---- markdown (everything escaped first; only a fixed set of tags is produced) --------------------------------------
   function inline(s) {
@@ -201,10 +216,6 @@
     S.panes.forEach((p, i) => { if (!p.sid) renderMsgs(i); });       // the empty state says when the hub is down
     renderStatus();
   }
-  async function loadGrok() {
-    try { S.grok = await api('/api/local-chat/grok-mode'); } catch (_) { S.grok = null; }
-    S.panes.forEach((p, i) => renderTop(i));
-  }
   async function setCheckins(change) {
     try {
       const ci = await api('/api/manager/checkin/settings', { method: 'PUT', body: JSON.stringify(change) });
@@ -241,31 +252,6 @@
     } catch (e) { toast(errText(e), 'error'); }
     S.panes.forEach((_, n) => renderRight(n));
   }
-  async function rebuildGrokVm() {
-    try {
-      const vm = await api('/api/local-chat/grok-vm/rebuild', { method: 'POST', body: '{}' });
-      S.grok = { ...S.grok, vm };
-      toast(`Rebuilding the Grok VM for Grok ${vm.host_version}; the current one keeps working until it is done.`);
-      const poll = setInterval(async () => {
-        await loadGrok();
-        if (!S.grok || !S.grok.vm || !S.grok.vm.building) {
-          clearInterval(poll);
-          toast(S.grok && S.grok.vm && S.grok.vm.error ? `Grok VM rebuild failed: ${S.grok.vm.error}` : 'The Grok VM is rebuilt.',
-            S.grok && S.grok.vm && S.grok.vm.error ? 'error' : undefined);
-        }
-      }, 15000);
-    } catch (e) { toast(errText(e), 'error'); }
-    S.panes.forEach((p, i) => renderTop(i));
-  }
-  async function setGrok(change) {
-    try {
-      S.grok = await api('/api/local-chat/grok-mode', { method: 'PUT', body: JSON.stringify(change) });
-      const what = 'mode' in change ? `Grok set to ${change.mode}` : 'confine_backend' in change ? `Confined Grok runs in ${GROK_BOX[change.confine_backend] || change.confine_backend}`
-        : `Internet for confined Grok ${change.network_approved ? 'on' : 'off'}`;
-      toast(S.grok.why ? `${what}; a Factory run now gets ${S.grok.effective}: ${S.grok.why}` : `${what} for the next Factory run.`);
-    } catch (e) { toast(errText(e), 'error'); }
-    S.panes.forEach((p, i) => renderTop(i));
-  }
   async function loadSetup() {
     try { S.setup = await api('/api/setup/status'); } catch (_) { S.setup = null; }
     renderHint();
@@ -273,7 +259,7 @@
   async function openSession(sid, i) {
     const p = pane(i);
     if (!p) return;
-    p.sid = sid; p.session = null; p.messages = []; p.draft = null; p.approvals = []; p.err = ''; p.wt = null; p.checkpoints = []; p.queued = [];
+    p.fresh = true; p.sid = sid; p.session = null; p.messages = []; p.draft = null; p.approvals = []; p.err = ''; p.wt = null; p.checkpoints = []; p.queued = [];
     if (sid) store.set('last', sid);
     renderPane(i == null ? S.active : i);
     if (!sid) return;
@@ -487,22 +473,19 @@
     const root = $('lc-root');
     if (!root) return;
     if (!root.querySelector('.lc')) {
-      root.innerHTML = `<div class="lc${S.rightOpen ? '' : ' lc-noright'}">
+      root.innerHTML = `<div class="lc-hint hidden" id="lc-hint" role="status"></div>
+<div class="lc${S.rightOpen ? '' : ' lc-noright'}"><button type="button" class="lc-scrim" data-lc="side" aria-label="Close the session list"></button>
   <aside class="lc-side" aria-label="Agentic Workspace sessions">
-    <div class="lc-side-head"><button type="button" class="btn primary lc-new" data-lc="new">+ New session</button>
-      <button type="button" class="lc-icon" data-lc="new-group" aria-label="New group" title="New group">⊞</button>
-      <button type="button" class="lc-icon" data-lc="import" aria-label="Import from Hermes and OpenCode" title="Import chats, memories, skills and settings from Hermes Agent and OpenCode">⇩</button>
-      <button type="button" class="lc-icon" data-lc="notify" aria-label="Desktop notifications" title="Notify me when a session needs me or finishes">🔔</button></div>
-    <input type="search" class="lc-search" id="lc-search" aria-label="Search sessions and messages" placeholder="Search titles and messages">
-    <div class="lc-filters" id="lc-filters"></div>
-    <label class="lc-arch"><input type="checkbox" id="lc-archived"> Archived</label>
+    <div class="lc-side-head"><button type="button" class="btn primary lc-new" data-lc="new">${ico('plus')}New session</button>
+      <button type="button" class="lc-icon" data-lc="side-more" aria-haspopup="menu" aria-label="More: groups, import, notifications" title="More">${ico('more')}</button></div>
+    <div class="lc-side-find"><input type="search" class="lc-search" id="lc-search" aria-label="Search sessions and messages" placeholder="Search sessions">
+      <button type="button" class="lc-icon" data-lc="filters" id="lc-filter-btn" aria-expanded="false" aria-controls="lc-filters" aria-label="Filter the sessions" title="Filter">${ico('filter')}</button></div>
+    <div class="lc-filters hidden" id="lc-filters"></div>
     <div class="lc-list" id="lc-list" role="list"></div>
-    <button type="button" class="lc-mini lc-prune" data-lc="prune" title="Remove worktrees no session owns (never ones with uncommitted work)">Clean up worktrees</button>
+    <div class="lc-status" id="lc-status" role="status" aria-live="polite"></div>
   </aside>
   <div class="lc-panes" id="lc-panes"></div>
 </div>
-<div class="lc-hint hidden" id="lc-hint" role="status"></div>
-<div class="lc-status" id="lc-status" role="status" aria-live="polite"></div>
 <div class="lc-picker hidden" id="lc-picker" role="dialog" aria-label="Choose a model"></div>
 <div class="lc-picker lc-modal hidden" id="lc-modal" role="dialog" aria-modal="true" aria-label="Agentic Workspace"></div>`;
     }
@@ -529,14 +512,17 @@
   <div class="lc-msgs" data-part="msgs" role="log" aria-live="polite" aria-label="Conversation"></div>
   <div class="lc-composer">
     <div class="lc-slash hidden" data-part="slash" role="listbox" aria-label="Commands"></div>
-    <textarea class="lc-input" rows="3" aria-label="Message to the local model" placeholder="Message the local model. Ctrl+Enter sends, Tab switches the agent type, / for commands. Drop text files to add them."></textarea>
-    <div class="lc-compose-bar">
-      <span class="lc-note" data-part="cnote"></span>
-      <button type="button" class="btn danger hidden" data-lc="cancel" aria-label="Stop the reply (Ctrl+C)">Stop</button>
-      <button type="button" class="btn hidden" data-lc="queue" aria-label="Queue this message for the next turn">Queue</button>
-      <button type="button" class="btn hidden" data-lc="cloud-send" aria-label="Send this one message to the cloud model" title="Cloud assist: this message only">Ask the cloud</button>
-      <button type="button" class="btn primary" data-lc="send" aria-label="Send (Ctrl+Enter)">Send</button>
+    <div class="lc-pop hidden" data-part="pop" role="dialog" tabindex="-1"></div>
+    <div class="lc-box">
+      <textarea class="lc-input" rows="2" aria-label="Message to the agent" placeholder="Describe a task or ask a question"></textarea>
+      <div class="lc-compose-bar"><div class="lc-tools-row" data-part="tools"></div>
+        <button type="button" class="btn hidden" data-lc="queue" aria-label="Queue this message for the next turn">Queue</button>
+        <button type="button" class="lc-icon hidden" data-lc="cloud-send" aria-label="Send this one message to the cloud model" title="Ask the cloud: only this message goes to a cloud model">${ico('cloud')}</button>
+        <button type="button" class="lc-round lc-stop hidden" data-lc="cancel" aria-label="Stop the reply (Ctrl+C)" title="Stop (Ctrl+C)">${ico('stop')}</button>
+        <button type="button" class="lc-round" data-lc="send" aria-label="Send (Ctrl+Enter)" title="Send (Ctrl+Enter)">${ico('send')}</button>
+      </div>
     </div>
+    <p class="lc-foot"><span data-part="cnote"></span><span class="lc-keys"><kbd>Ctrl</kbd> <kbd>Enter</kbd> send · <kbd>/</kbd> commands · <kbd>Tab</kbd> agent type</span></p>
   </div>
 </div><aside class="lc-right" data-part="right" aria-label="Details"></aside></div>`;
   }
@@ -549,37 +535,86 @@
   const part = (i, name) => { const p = pane(i); return p && p.el ? p.el.querySelector(`[data-part="${name}"]`) : null; };
 
   // ---- the top bar ---------------------------------------------------------------------------------------------------
-  function renderTop(i) {
+  function currentModel(p) { return (p.session && p.session.model) || S.defaults.model || (S.catalog && S.catalog.default_model) || ''; }
+  function renderTop(i) {                       // the session's title and menus, and the row of choices under the message box
     const el = part(i, 'top');
     if (!el) return;
     const p = pane(i);
+    paint(el, `<button type="button" class="lc-icon lc-side-btn" data-lc="side" aria-label="Show the session list" title="Sessions">${ico('side')}</button>
+<h3 class="lc-title" title="${E((p.session && p.session.title) || '')}">${E((p.session && p.session.title) || 'New session')}</h3><span class="lc-top-gap"></span>
+${p.sid ? `<button type="button" class="lc-icon" data-lc="pop" data-v="chapters" aria-haspopup="dialog" aria-label="Chapters" title="Chapters">${ico('book')}</button>
+<button type="button" class="lc-icon" data-lc="menu" data-sid="${E(p.sid)}" aria-haspopup="menu" aria-label="More for this session" title="More">${ico('more')}</button>` : ''}
+${S.panes.length > 1 ? `<button type="button" class="lc-icon" data-lc="close-pane" aria-label="Close this pane" title="Close pane">${ico('close')}</button>` : ''}
+<button type="button" class="lc-icon${S.rightOpen ? ' on' : ''}" data-lc="right" aria-label="${S.rightOpen ? 'Hide' : 'Show'} the details panel" aria-expanded="${S.rightOpen}" title="Details">${ico('panel')}</button>`);
+    renderTools(i);
+  }
+  const popOpen = (i, name) => !!S.pop && S.pop.i === i && (!name || S.pop.name === name);
+  function renderTools(i) {
+    const el = part(i, 'tools');
+    if (!el) return;
+    const p = pane(i);
     const s = p.session || S.defaults;
-    const model = (p.session && p.session.model) || S.defaults.model || (S.catalog && S.catalog.default_model) || '';
-    const row = modelRow(model);
-    const runs = row ? `<span class="lc-chip">${E(RUNS_ON[row.runs_on] || row.runs_on)}</span>` : '';
-    const sp = row && row.speed && row.speed.tokens_per_s ? `<span class="lc-chip">${E(fmtTps(row.speed.tokens_per_s))}</span>` : '';
-    el.innerHTML = `<button type="button" class="lc-model" data-lc="picker" aria-haspopup="dialog" aria-label="Choose the model" title="${E(model)}">
-  <span class="lc-model-name">${E(model ? shortModel(model) : (S.catalogErr ? 'ModelMistress is not answering' : 'Pick a model'))}</span>${runs}${sp}<span aria-hidden="true">▾</span></button>
-<div class="lc-seg" role="radiogroup" aria-label="Agent type">${MODES.map(([id, label, tip]) =>
-    `<button type="button" role="radio" aria-checked="${s.mode === id}" class="${s.mode === id ? 'on' : ''}" data-lc="mode" data-v="${id}" title="${E(tip)}">${E(label)}</button>`).join('')}</div>
-<select class="lc-sel" data-lc="autonomy" aria-label="Autonomy" title="How much the agent may do before it asks. Destructive actions always ask. On a Grok model: Locked to Supervised = manual approval (Grok explains, changes nothing), Trusted and up = auto-build (edits run); the Plan agent type = Grok plan mode.">${AUTONOMY.map((label, n) =>
-    `<option value="${n}"${Number(s.autonomy) === n ? ' selected' : ''}>${E(label)}</option>`).join('')}</select>
-<select class="lc-sel" data-lc="cloud" aria-label="Cloud assist" title="Off: local only. Ask: one click per message to ask a cloud model. Auto: the capacity governor decides.">${CLOUD.map(([v, label]) =>
-    `<option value="${v}"${s.cloud_assist === v ? ' selected' : ''}>${E(label)}</option>`).join('')}</select>
-${S.grok ? `<select class="lc-sel" data-lc="grok" aria-label="Grok in Factory runs" title="How Grok joins Factory runs (all sessions). Advisor: Grok plans, a confined local model works. Confined: Grok works in its own AppContainer (needs network approval). Auto: confined when approved, else advisor.${S.grok.effective !== S.grok.mode ? E(' Now: ' + S.grok.effective + (S.grok.why ? ' (' + S.grok.why + ')' : '')) : ''}">${S.grok.modes.map((v) =>
-    `<option value="${E(v)}"${S.grok.mode === v ? ' selected' : ''}>${E(GROK[v] || 'Grok: ' + v)}</option>`).join('')}</select>
-<label class="lc-chip" title="Lets a confined Grok worker reach the internet (never loopback or the LAN). Off: confined cannot run; auto falls back to advisor."><input type="checkbox" data-lc="grok-net"${S.grok.network_approved ? ' checked' : ''}> Grok internet</label>
-<select class="lc-sel" data-lc="grok-box" aria-label="Where confined Grok runs" title="Linux VM: a throw-away WSL2 VM with only the worktree and internet (edits work). Windows AppContainer: cannot edit existing files headless.">${(S.grok.confine_backends || []).map((v) =>
-    `<option value="${E(v)}"${S.grok.confine_backend === v ? ' selected' : ''}>${E(GROK_BOX[v] || v)}</option>`).join('')}</select>${S.grok.vm && S.grok.vm.building ? `<span class="lc-chip" title="${E((S.grok.vm.log || []).join(' / '))}">Rebuilding Grok VM…</span>`
-    : S.grok.vm && S.grok.vm.stale ? `<button type="button" class="lc-chip" data-lc="grok-vm-rebuild" title="The confined-Grok VM has Grok ${E(S.grok.vm.version || 'unknown')}, Windows has ${E(S.grok.vm.host_version)}. Rebuild fetches the official Linux package for that version and checks it against the npm registry.">Rebuild Grok VM (${E(S.grok.vm.version || '?')} → ${E(S.grok.vm.host_version)})</button>` : ''}` : ''}
-<input type="text" class="lc-ws" data-lc="workspace" aria-label="Workspace folder" placeholder="Workspace folder (optional)" value="${E(s.workspace || '')}">
-<span class="lc-top-gap"></span>
-${p.sid ? `<select class="lc-sel" data-lc="chapter-jump" aria-label="Jump to a chapter"><option value="">Chapters</option>${p.messages.filter((m) => m.meta && m.meta.chapter).map((m) =>
-    `<option value="${E(m.id)}">${E(m.meta.chapter)}</option>`).join('')}<option value="+">+ Add a chapter here…</option></select>
-<button type="button" class="lc-icon" data-lc="export" aria-label="Download this session as Markdown" title="Export as Markdown">⤓</button>
-<button type="button" class="lc-icon" data-lc="export-json" aria-label="Download this session as JSON" title="Export as JSON">{}</button>` : ''}
-${S.panes.length > 1 ? `<button type="button" class="lc-icon" data-lc="close-pane" aria-label="Close this pane" title="Close pane">✕</button>` : ''}
-<button type="button" class="lc-icon" data-lc="right" aria-label="${S.rightOpen ? 'Hide' : 'Show'} the details panel" aria-expanded="${S.rightOpen}" title="Details">☰</button>`;
+    const model = currentModel(p);
+    const mode = MODES.find((m) => m[0] === s.mode) || MODES[1];
+    const level = AUTONOMY[Number(s.autonomy)] || AUTONOMY[2];
+    const tool = (name, icon, text, label, cls) => `<button type="button" class="lc-tool-btn${popOpen(i, name) ? ' on' : ''}${cls ? ' ' + cls : ''}" data-lc="pop" data-v="${name}" data-key="${name}" aria-haspopup="dialog" aria-expanded="${popOpen(i, name)}" aria-label="${E(label)}: ${E(text)}" title="${E(label)}">${ico(icon)}<span>${E(text)}</span></button>`;
+    paint(el, tool('mode', mode[0], mode[1], 'Agent type', 'lc-tool-main')
+      + `<button type="button" class="lc-tool-btn" data-lc="picker" data-key="model" aria-haspopup="dialog" aria-label="Choose the model" title="${E(model || 'Choose the model')}">${ico('model')}<span>${E(model ? shortModel(model) : (S.catalogErr ? 'No models' : 'Pick a model'))}</span></button>`
+      + tool('folder', 'folder', folderName(s.workspace) || 'No folder', 'Project folder')
+      + tool('access', 'shield', level[0], 'Permissions')
+      + (s.mode === 'factory' && ABP.agentAccess ? tool('factory', 'people', ABP.agentAccess.label(), 'Helper agent and sandbox') : ''));
+    renderPop(i);
+  }
+
+  // ---- the small panels over the message box: each choice with what it means -------------------------------------------
+  const opt = (i, act, v, on, title, desc, icon) => `<button type="button" class="opt${on ? ' on' : ''}" role="radio" aria-checked="${!!on}" data-lc="${act}" data-v="${E(v)}">${icon ? ico(icon) : ''}<span><b>${E(title)}</b><small>${E(desc)}</small></span></button>`;
+  const POPS = {
+    mode: (i, p, s) => ['How should the agent work?', `<div role="radiogroup" aria-label="Agent type">${MODES.map(([id, label, tip]) => opt(i, 'mode', id, s.mode === id, label, tip, id)).join('')}</div>`],
+    access: (i, p, s) => ['Permissions', `<div class="opt-group"><h4>What it may do without asking</h4><div role="radiogroup" aria-label="What it may do without asking">${AUTONOMY.map(([label, tip], n) =>
+        opt(i, 'autonomy', n, Number(s.autonomy) === n, label, tip)).join('')}</div><p class="lc-note">Destructive commands always ask. Pushing code only happens after your approval.</p></div>
+<div class="opt-group"><h4>Cloud help</h4><div role="radiogroup" aria-label="Cloud help">${CLOUD.map(([v, label, tip]) => opt(i, 'cloud', v, s.cloud_assist === v, label, tip)).join('')}</div></div>`],
+    folder: (i, p, s) => {
+      const known = [...new Set(S.sessions.map((x) => x.workspace).filter(Boolean))].slice(0, 6);
+      return ['Project folder', `<p class="lc-note">The agent reads and edits files here. Leave it empty for a plain conversation.</p>
+<input type="text" class="lc-ws" data-lc="workspace" aria-label="Project folder" placeholder="Full path to a folder" value="${E(s.workspace || '')}">
+${known.length ? `<div class="opt-group"><h4>Used before</h4>${known.map((w) => opt(i, 'folder-pick', w, w === s.workspace, folderName(w), w, 'folder')).join('')}</div>` : ''}
+${s.workspace ? '<button type="button" class="btn" data-lc="folder-pick" data-v="">Use no folder</button>' : ''}`];
+    },
+    factory: () => ['Helper agent and sandbox', `<p class="lc-note">For every Factory run, whichever agent it uses.</p>${ABP.agentAccess.html()}`],
+    chapters: (i, p) => {
+      const ch = p.messages.filter((m) => m.meta && m.meta.chapter);
+      return ['Chapters', `${ch.length ? ch.map((m) => `<button type="button" class="opt" data-lc="chapter-jump" data-v="${E(m.id)}"><span><b>${E(m.meta.chapter)}</b><small>${E(when(m.created))}</small></span></button>`).join('') : '<p class="lc-note">Mark a place in a long session to jump back to it.</p>'}
+<button type="button" class="btn" data-lc="chapter-jump" data-v="+">Add a chapter here</button>`];
+    },
+  };
+  function renderPop(i) {
+    const el = part(i, 'pop');
+    if (!el) return;
+    const on = popOpen(i);
+    el.classList.toggle('hidden', !on);
+    if (!on) { el.textContent = ''; return; }
+    const p = pane(i);
+    const [title, body] = POPS[S.pop.name](i, p, p.session || S.defaults);
+    el.setAttribute('aria-label', title);
+    el.dataset.pop = S.pop.name;
+    paint(el, `<div class="lc-pop-head"><b>${E(title)}</b><button type="button" class="lc-icon" data-lc="pop-close" aria-label="Close">${ico('close')}</button></div><div class="lc-pop-body">${body}</div>`);
+  }
+  function openPop(i, name) {
+    const was = S.pop;
+    S.pop = popOpen(i, name) ? null : { i, name };
+    if (was && was.i !== i) renderTools(was.i);
+    if (S.pop && name === 'factory') ABP.agentAccess.load();
+    renderTools(i);
+    const el = part(i, 'pop');
+    if (S.pop && el) { const f = el.querySelector('.opt.on, input') || el; f.focus({ preventScroll: true }); if (f !== el) f.scrollIntoView({ block: 'nearest' }); }
+  }
+  function closePop(back) {
+    if (!S.pop) return;
+    const { i, name } = S.pop;
+    S.pop = null;
+    renderTools(i);
+    const b = back && pane(i) && pane(i).el && pane(i).el.querySelector(`[data-lc="pop"][data-v="${name}"]`);
+    if (b) b.focus();
   }
 
   // ---- messages ------------------------------------------------------------------------------------------------------
@@ -648,29 +683,34 @@ ${(mm.next.options || []).map((o) => `<button type="button" class="btn" data-lc=
     const model = S.catalog && S.catalog.default_model;
     const hub = (S.status && S.status.hub) || null;
     const down = hub && !hub.up ? `<p class="lc-warn">ModelMistress (the local model hub) is not running. Start it from <a href="#modules">Modules</a>; with autostart on, ABP restarts it by itself.</p>` : '';
-    return `<div class="lc-empty"><h3>Agentic Workspace</h3>${down}<p>Chat and code with local models on ModelMistress. Nothing here needs a cloud backend or the network.</p>
-${S.catalogErr && !down ? `<p class="lc-warn">${E(S.catalogErr)}</p>` : model ? `<p class="lc-note">New sessions start on <b>${E(shortModel(model))}</b>. Pick another in the top bar.</p>` : down ? '' : '<p class="lc-note">Load or download a model on ModelMistress to start.</p>'}
-<p class="lc-note">Chat: every tool on hand, conversational (edits ask first). Build: the agent works in the session's worktree (edits ask first). Plan: it proposes a plan for your approval. Review: it only reads.</p></div>`;
+    const starts = [['build', 'Build something', 'Edit code and run commands in a project folder'], ['chat', 'Ask or research', 'Talk it through with every tool on hand'],
+      ['plan', 'Plan first', 'Get a plan to approve before anything changes'], ['factory', 'Run a Factory', 'Turn a goal into tasks for several agents']];
+    return `<div class="lc-empty"><h3>What should we work on?</h3>${down}
+${S.catalogErr && !down ? `<p class="lc-warn">${E(S.catalogErr)}</p>` : model || down ? '' : '<p class="lc-note">Load or download a model on ModelMistress to start.</p>'}
+<div class="lc-starts">${starts.map(([m, t, d]) => `<button type="button" class="lc-start${S.defaults.mode === m ? ' on' : ''}" data-lc="start" data-v="${m}">${ico(m)}<b>${t}</b><small>${d}</small></button>`).join('')}</div>
+<p class="lc-note">Runs on your own models. Nothing here needs the internet.</p></div>`;
   }
   function renderMsgs(i) {
     const el = part(i, 'msgs');
     if (!el) return;
     const p = pane(i);
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-    if (!p.sid && !p.messages.length) { el.innerHTML = emptyHtml(); return; }
+    if (!p.sid && !p.messages.length) { paint(el, emptyHtml()); return; }
     const lastUser = p.messages.map((m) => m.role).lastIndexOf('user');
-    el.innerHTML = p.messages.map((m, n) => msgHtml(m, i, n === lastUser && !p.running)).join('')
+    paint(el, p.messages.map((m, n) => msgHtml(m, i, n === lastUser && !p.running)).join('')
       + (p.approvals || []).map(approvalHtml).join('')
       + `<div data-part="draft">${draftHtml(p)}</div>`
-      + (p.err ? `<div class="lc-msg lc-error"><div class="lc-msg-body"><p>${E(p.err)}</p></div></div>` : '');
-    if (atBottom || p.running) el.scrollTop = el.scrollHeight;
+      + (p.err ? `<div class="lc-msg lc-error"><div class="lc-msg-body"><p>${E(p.err)}</p></div></div>` : ''));
+    if (atBottom || p.fresh) el.scrollTop = el.scrollHeight;
+    if (p.session) p.fresh = false;
   }
   function renderDraft(i) {
     const el = part(i, 'draft');
     if (!el) { renderMsgs(i); return; }
-    el.innerHTML = draftHtml(pane(i));
     const box = part(i, 'msgs');
-    if (box) box.scrollTop = box.scrollHeight;
+    const follow = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 80;      // scrolled up to read: stay there
+    paint(el, draftHtml(pane(i)));
+    if (box && follow) box.scrollTop = box.scrollHeight;
     renderComposerState(i);
   }
   function renderComposerState(i) {
@@ -685,12 +725,12 @@ ${S.catalogErr && !down ? `<p class="lc-warn">${E(S.catalogErr)}</p>` : model ? 
     const mode = (p.session || S.defaults).mode;
     p.el.querySelector('[data-lc="cloud-send"]').classList.toggle('hidden', p.running || ro || assist === 'off' || mode === 'factory');
     const sendBtn = p.el.querySelector('[data-lc="send"]');
-    sendBtn.textContent = p.running ? 'Steer' : 'Send';
     sendBtn.setAttribute('aria-label', p.running ? 'Add this to the running turn (Ctrl+Enter)' : 'Send (Ctrl+Enter)');
+    sendBtn.title = p.running ? 'Steer: add this to the running turn (Ctrl+Enter)' : 'Send (Ctrl+Enter)';
     const note = part(i, 'cnote');
     const q = (p.queued || []).length;
     if (note) note.textContent = ro ? 'A Factory worker is read-only: talk to the session that started the run.'
-      : (p.running ? 'Answering… Steer adds to this turn, Queue waits for the next. Ctrl+C stops it.' : '') + (q ? ` ${q} queued.` : '');
+      : (p.running ? 'Answering… Send adds to this turn, Queue waits for the next.' : '') + (q ? ` ${q} queued.` : '');
   }
 
   // ---- the session header: worktree and its actions --------------------------------------------------------------------
@@ -712,9 +752,10 @@ ${S.catalogErr && !down ? `<p class="lc-warn">${E(S.catalogErr)}</p>` : model ? 
       el.innerHTML = `${st}<span class="lc-note">A Factory worker: confined, read-only here.</span>${w && w.branch ? `<span class="lc-chip">⎇ ${E(w.branch)}</span>` : ''}`;
       return;
     }
+    if (!w && !s.workspace && !up && !kids) { el.innerHTML = ''; el.classList.add('hidden'); return; }
     if (!w) {
-      el.innerHTML = `${st}${s.workspace ? `<span class="lc-note">${E(s.workspace)}</span>
-<button type="button" class="lc-mini" data-lc="wt-create" aria-label="Give this session its own git worktree">Make a worktree</button>` : '<span class="lc-note">no workspace</span>'}
+      el.innerHTML = `${st}${s.workspace ?  `<span class="lc-note" title="${E(s.workspace)}">${E(folderName(s.workspace))}</span><span class="lc-top-gap"></span>
+<button type="button" class="lc-mini" data-lc="wt-create" aria-label="Give this session its own git worktree">Make a worktree</button>` : ''}
 ${p.wtErr ? `<span class="lc-warn">${E(p.wtErr)}</span>` : ''}`;
       return;
     }
@@ -994,16 +1035,19 @@ ${(kn.failing_rules || []).length ? `<p class="lc-note">Keeps failing: ${kn.fail
     const caches = bc ? `<section class="lc-card"><h3>Factory caches</h3>${bt ? `<p class="lc-note">Test files: ${E(bt.hits || 0)} reused, ${E(bt.misses || 0)} run, about ${E(Math.round(bt.seconds_saved || 0))} s saved.</p>` : ''}
 <div class="lc-kv">${(bc.switches || []).map((k) => `<div><label title="${E(BCACHE_TIP[k] || '')}"><input type="checkbox" data-lc="bcache" data-key="${E(k)}"${bc.settings && bc.settings[k] ? ' checked' : ''}> ${E(BCACHE[k] || k)}</label></div>`).join('')}</div></section>` : '';
     const wd = sd.watchdog ? `<p class="lc-note">WatchDog: ${E(sd.watchdog.total || 0)} incident(s)${sd.watchdog.escapes ? `, <b class="lc-warn">${E(sd.watchdog.escapes)} escape(s)</b>` : ''}. Containment is only proposed, never run.</p>` : '';
-    el.innerHTML = `<section class="lc-card"><h3>Context</h3>${meter}</section>${c ? `<section class="lc-card"><h3>Agent</h3>${agent}</section>` : ''}${board}
+    const tabs = [['session', 'Session'], ['factory', 'Factory'], ['create', 'Create']].filter(([t]) => t !== 'create' || window.ABPLikeness || window.ABPVideo);
+    const tab = tabs.some(([t]) => t === S.rightTab) ? S.rightTab : 'session';
+    const bodies = {
+      session: () => `<section class="lc-card"><h3>Context</h3>${meter}</section>${c ? `<section class="lc-card"><h3>Agent</h3>${agent}</section>` : ''}
 <section class="lc-card"><h3>Model</h3>${modelDetails(modelRow(model))}</section>
-<section class="lc-card"><h3>Session</h3>${s ? `<div class="lc-kv"><div><span>Title</span><b>${E(s.title || 'untitled')}</b></div>
-<div><span>Messages</span><b>${msgs.length}</b></div><div><span>Tokens</span><b>${tokens.toLocaleString()}</b></div>
-<div><span>Workspace</span><b>${E(s.workspace || 'none')}</b></div></div>` : '<p class="lc-note">A session starts with your first message.</p>'}</section>
-${checkins || esc || dg || wd ? `<section class="lc-card"><h3>Manager &amp; WatchDog</h3>${checkins}${esc}${dg}${wd}</section>` : ''}
-${knowledge}
-${caches}
-${window.ABPLikeness ? window.ABPLikeness.card() : ''}
-${window.ABPVideo ? window.ABPVideo.card() : ''}`;
+${s ? `<section class="lc-card"><h3>Session</h3><div class="lc-kv"><div><span>Messages</span><b>${msgs.length}</b></div><div><span>Tokens</span><b>${tokens.toLocaleString()}</b></div>
+<div><span>Folder</span><b>${E(s.workspace || 'none')}</b></div></div></section>` : ''}`,
+      factory: () => `${board}${checkins || esc || dg || wd ? `<section class="lc-card"><h3>Manager &amp; WatchDog</h3>${esc}${wd}${checkins}${dg}</section>` : ''}${knowledge}${caches}
+<p class="lc-note"><a href="#settings/sandbox">Helper agent and sandbox settings</a></p>`,
+      create: () => `${window.ABPLikeness ? window.ABPLikeness.card() : ''}${window.ABPVideo ? window.ABPVideo.card() : ''}`,
+    };
+    paint(el, `<div class="page-tabs" role="tablist">${tabs.map(([t, label]) => `<button type="button" role="tab" aria-selected="${t === tab}" data-lc="right-tab" data-v="${t}">${label}</button>`).join('')}</div>
+<div data-key="${tab}">${bodies[tab]()}</div>`);
   }
 
   // ---- the sidebar ---------------------------------------------------------------------------------------------------
@@ -1025,11 +1069,11 @@ ${window.ABPVideo ? window.ABPVideo.card() : ''}`;
     const ws = s.workspace ? `<span class="lc-chip" title="${E(s.workspace)}">${E(s.workspace.split(/[\\/]/).filter(Boolean).pop() || s.workspace)}</span>` : '';
     const src = s.source ? `<span class="lc-chip" title="imported from ${E(IMPORT_LABEL[s.source] || s.source)}">⇩ ${E(IMPORT_LABEL[s.source] || s.source)}</span>` : '';
     const link = s.link ? `<span class="lc-chip" title="linked session">${E({ fork: 'fork', task: 'task', handoff: 'hand-off', worker: 'worker' }[s.link] || s.link)}</span>` : '';
-    return `<div class="lc-row${open.has(s.id) ? ' on' : ''}${s.unread ? ' lc-unread' : ''}${depth ? ' lc-child' : ''}" role="listitem" data-sid="${E(s.id)}"${depth ? ` style="margin-left:${Math.min(depth, 3) * 14}px"` : ''}>
+    return `<div class="lc-row${open.has(s.id) ? ' on' : ''}${s.unread ? ' lc-unread' : ''}${depth ? ' lc-child' : ''}" role="listitem" data-sid="${E(s.id)}" data-key="${E(s.id)}"${depth ? ` style="margin-left:${Math.min(depth, 3) * 14}px"` : ''}>
 <button type="button" class="lc-row-main" data-lc="open" data-sid="${E(s.id)}" aria-label="Open session ${E(s.title || 'untitled')}, ${E(STATUS_LABEL[s.status] || 'idle')}${s.unread ? ', unread' : ''}">
-<span class="lc-row-title"><span class="lc-dot lc-dot-${E(s.status || 'idle')}" aria-hidden="true"></span>${s.pinned ? '📌 ' : ''}${E(s.title || 'Untitled session')}</span>
-<span class="lc-row-sub">${src}${link}<span class="lc-chip">${E(shortModel(s.model) || 'no model')}</span>${ws}${wt}<span>${E(when(s.updated))}</span></span></button>
-<button type="button" class="lc-icon lc-row-menu" data-lc="menu" data-sid="${E(s.id)}" aria-label="More for ${E(s.title || 'this session')}" title="More">⋯</button></div>`;
+<span class="lc-row-title"><span class="lc-dot lc-dot-${E(s.status || 'idle')}" aria-hidden="true"></span>${E(s.title || 'Untitled session')}</span>
+<span class="lc-row-sub"><span>${E(when(s.updated))}</span>${ws}${wt}${src}${link}</span></button>
+<button type="button" class="lc-icon lc-row-menu" data-lc="menu" data-sid="${E(s.id)}" aria-label="More for ${E(s.title || 'this session')}" title="More">${ico('more')}</button></div>`;
   }
   function renderFilters() {
     const el = $('lc-filters');
@@ -1037,10 +1081,15 @@ ${window.ABPVideo ? window.ABPVideo.card() : ''}`;
     const uniq = (k) => [...new Set(S.sessions.map((s) => s[k]).filter(Boolean))].sort();
     const sel = (key, label, opts, fmt) => `<select class="lc-sel" data-lcf="${key}" aria-label="Filter by ${label}"><option value="">${E(label)}: all</option>${opts.map((o) =>
       `<option value="${E(o)}"${S.filter[key] === o ? ' selected' : ''}>${E(fmt ? fmt(o) : o)}</option>`).join('')}</select>`;
-    el.innerHTML = sel('status', 'status', Object.keys(STATUS_LABEL), (o) => STATUS_LABEL[o])
+    const on = Object.values(S.filter).some(Boolean) || S.showArchived;
+    el.classList.toggle('hidden', !S.filtersOpen && !on);
+    const btn = $('lc-filter-btn');
+    if (btn) { btn.classList.toggle('on', on); btn.setAttribute('aria-expanded', String(S.filtersOpen || on)); }
+    paint(el, sel('status', 'status', Object.keys(STATUS_LABEL), (o) => STATUS_LABEL[o])
       + sel('source', 'source', ['here', 'hermes', 'opencode'], (o) => (o === 'here' ? 'made here' : 'imported: ' + (IMPORT_LABEL[o] || o)))
       + sel('model', 'model', uniq('model'), shortModel)
-      + sel('workspace', 'workspace', uniq('workspace'), (o) => o.split(/[\\/]/).filter(Boolean).pop() || o);
+      + sel('workspace', 'folder', uniq('workspace'), (o) => folderName(o) || o)
+      + `<label class="lc-arch"><input type="checkbox" id="lc-archived"${S.showArchived ? ' checked' : ''}> Show archived</label>`);
   }
   function renderSide() {
     const el = $('lc-list');
@@ -1049,18 +1098,18 @@ ${window.ABPVideo ? window.ABPVideo.card() : ''}`;
     const open = new Set(S.panes.map((p) => p.sid));
     const f = S.filter;
     const rows = S.sessions.filter((s) => (!f.status || s.status === f.status) && (!f.model || s.model === f.model) && (!f.workspace || s.workspace === f.workspace));
-    if (!rows.length) { el.innerHTML = `<p class="lc-note lc-pad">${S.query || f.status || f.model || f.workspace || f.source ? 'Nothing matches.' : S.showArchived ? 'No archived sessions.' : 'No sessions yet.'}</p>`; return; }
+    if (!rows.length) { paint(el, `<p class="lc-note lc-pad">${S.query || f.status || f.model || f.workspace || f.source ? 'Nothing matches.' : S.showArchived ? 'No archived sessions.' : 'Your sessions show here.'}</p>`); return; }
     const sections = [['pinned', 'Pinned'], ['needs', 'Needs you'], ['working', 'Working now'],
       ...S.groups.map((g) => ['g:' + g.id, g.name, g.id]), ['today', 'Today'], ['earlier', 'Earlier'], ['archived', 'Archived']];
-    el.innerHTML = sections.map(([key, label, gid]) => {
+    paint(el, sections.map(([key, label, gid]) => {
       const inS = rows.filter((s) => sectionOf(s) === key);
       if (!inS.length && !gid) return '';
       const closed = !!S.collapsed[key];
       const unread = inS.filter((s) => s.unread).length;
-      return `<div class="lc-sec"><div class="lc-sec-head"><button type="button" class="lc-sec-btn" data-lc="collapse" data-key="${E(key)}" aria-expanded="${!closed}">${closed ? '▸' : '▾'} ${E(label)} <span class="lc-note">${inS.length}${unread ? ' · ' + unread + ' unread' : ''}</span></button>
-${gid ? `<button type="button" class="lc-icon" data-lc="group-menu" data-gid="${E(gid)}" aria-label="Rename or remove the group ${E(label)}" title="Group">⋯</button>` : ''}</div>
+      return `<div class="lc-sec" data-key="${E(key)}"><div class="lc-sec-head"><button type="button" class="lc-sec-btn" data-lc="collapse" data-key="${E(key)}" aria-expanded="${!closed}">${E(label)}${closed ? ` <span class="lc-note">${inS.length}</span>` : ''}${unread ? ` <span class="lc-note">${unread} new</span>` : ''}</button>
+${gid ? `<button type="button" class="lc-icon" data-lc="group-menu" data-gid="${E(gid)}" aria-label="Rename or remove the group ${E(label)}" title="Group">${ico('more')}</button>` : ''}</div>
 ${closed ? '' : inS.map((s) => sessionRows(s, open, 0)).join('') || '<p class="lc-note lc-pad">Empty: move a session here from its menu.</p>'}</div>`;
-    }).join('');
+    }).join(''));
   }
   function sessionMenu(sid, x, y) {
     const s = S.sessions.find((r) => r.id === sid);
@@ -1077,11 +1126,36 @@ ${closed ? '' : inS.map((s) => sessionRows(s, open, 0)).join('') || '<p class="l
     if (s.group_id) groups.push(['group:', 'Remove from its group']);
     groups.push(['group-new', 'Move to a new group…']);
     m.innerHTML = [...items.slice(0, 6), ...groups, ...items.slice(6)].map(([a, label]) => `<button type="button" role="menuitem" data-lcm="${E(a)}" data-sid="${E(sid)}">${E(label)}</button>`).join('');
-    m.style.left = Math.min(x, window.innerWidth - 220) + 'px';
-    m.style.top = Math.min(y, window.innerHeight - 260) + 'px';
+    placeMenu(m, x, y);
+  }
+  function placeMenu(m, x, y) {
     document.body.appendChild(m);
+    m.style.left = Math.max(8, Math.min(x, window.innerWidth - m.offsetWidth - 8)) + 'px';
+    m.style.top = Math.max(8, Math.min(y, window.innerHeight - m.offsetHeight - 8)) + 'px';
     const first = m.querySelector('button');
     if (first) first.focus();
+  }
+  function sideMenu(x, y) {
+    closeMenu();
+    const m = document.createElement('div');
+    m.className = 'lc-menu';
+    m.id = 'lc-menu';
+    m.setAttribute('role', 'menu');
+    m.innerHTML = [['new-group', 'New group'], ['import', 'Import from Hermes or OpenCode'], ['notify', store.get('notify') === '1' ? 'Turn notifications off' : 'Notify me when a session needs me'],
+      ['prune', 'Clean up unused worktrees']].map(([a, label]) => `<button type="button" role="menuitem" data-lcs="${a}">${E(label)}</button>`).join('');
+    placeMenu(m, x, y);
+  }
+  function sideAction(a) {
+    closeMenu();
+    if (a === 'import') openImport();
+    else if (a === 'new-group') { const name = window.prompt('Name of the new group'); if (name) post('/api/local-chat/groups', { name }).then(loadSessions, (e) => toast(errText(e), 'error')); }
+    else if (a === 'notify') {
+      if (typeof Notification === 'undefined') { toast('This browser cannot show notifications.', 'error'); return; }
+      if (store.get('notify') === '1') { store.set('notify', '0'); toast('Desktop notifications off.'); return; }
+      Notification.requestPermission().then((perm) => { store.set('notify', perm === 'granted' ? '1' : '0'); toast(perm === 'granted' ? 'You will be notified when a session needs you or finishes.' : 'Notifications were not allowed.'); });
+    } else if (a === 'prune') {
+      post('/api/local-chat/worktrees/prune', {}).then((r) => toast(`Removed ${r.removed.length} orphan worktree(s); kept ${r.kept.length}.`), (e) => toast(errText(e), 'error'));
+    }
   }
   function closeMenu() { const m = $('lc-menu'); if (m) m.remove(); }
   async function menuAction(action, sid) {
@@ -1213,12 +1287,12 @@ ${r.group !== 'other' && r.group !== 'misty' && r.runs_on !== 'none' && r.runs_o
         return inG.length ? `<div class="lc-pgroup"><h4>${E(GROUP_LABEL[g] || g)}</h4>${inG.map((r) => pickerRow(r, current)).join('')}</div>` : '';
       }).join('') || '<p class="lc-note lc-pad">No model matches.</p>';
     }
-    el.innerHTML = `<div class="lc-picker-head"><b>Models on ModelMistress</b>
+    paint(el, `<div class="lc-picker-head"><b>Choose a model</b>
 <input type="search" id="lc-picker-q" aria-label="Filter models" placeholder="Filter" value="${E(S.pickerQuery || '')}">
-<button type="button" class="btn" data-lcp="refresh">Ask the hub again</button><a class="btn" href="#modules" data-lcp="more">Get more models</a>
-<button type="button" class="lc-icon" data-lcp="close" aria-label="Close the model picker">✕</button></div>
+<button type="button" class="btn" data-lcp="refresh">Refresh</button><a class="btn" href="#localai" data-lcp="more">Get more models</a>
+<button type="button" class="lc-icon" data-lcp="close" aria-label="Close the model picker">${ico('close')}</button></div>
 ${c ? `<p class="lc-note lc-pad">Device: ${E(c.device)} · ${E(c.ram_free_gb)} GB RAM free · hub ${E((c.hub || {}).version || '?')}. Every figure says where it came from.</p>` : ''}
-<div class="lc-picker-body">${body}</div>`;
+<div class="lc-picker-body">${body}</div>`);
     el.classList.remove('hidden');
   }
   async function pickerAction(action, id) {
@@ -1248,7 +1322,7 @@ ${c ? `<p class="lc-note lc-pad">Device: ${E(c.device)} · ${E(c.ram_free_gb)} G
     el.classList.toggle('hidden', !show);
     if (show) {
       el.innerHTML = `<span>No cloud backend is connected. That is optional: Agentic Workspace runs on local models without one.</span>
-<button type="button" class="btn" data-lc="setup">Connect a cloud backend</button><button type="button" class="lc-icon" data-lc="hint-close" aria-label="Dismiss this hint">✕</button>`;
+<button type="button" class="btn" data-lc="setup">Connect a cloud backend</button><button type="button" class="lc-icon" data-lc="hint-close" aria-label="Dismiss this hint">${ico('close')}</button>`;
     }
   }
   function renderStatus() {
@@ -1261,11 +1335,8 @@ ${c ? `<p class="lc-note lc-pad">Device: ${E(c.device)} · ${E(c.ram_free_gb)} G
     const last = p && p.messages ? [...p.messages].reverse().find((m) => m.role === 'assistant' && m.tokens_per_s) : null;
     const dot = st.error ? 'bad' : !hub.up ? 'bad' : hub.degraded ? 'warn' : 'ok';
     const hubTxt = st.error ? 'ABP did not answer' : !st.hub ? 'Checking ModelMistress…' : !hub.up ? 'ModelMistress is not running' : 'ModelMistress ' + (hub.version || '') + (hub.degraded ? ' (degraded: ' + hub.degraded + ')' : '');
-    el.innerHTML = `<span class="lc-dot lc-dot-${dot}" aria-hidden="true"></span><span>${E(hubTxt)}</span>
-<span>Loaded: ${loaded.length ? loaded.map((r) => E(shortModel(r.id))).join(', ') : 'none'}</span>
-${S.catalog ? `<span>${E(S.catalog.device)}</span>` : ''}
-${last ? `<span>Last reply ${E(fmtTps(last.tokens_per_s))} ${badge('measured')}</span>` : ''}
-${(st.running || []).length ? `<span>${st.running.length} answering</span>` : ''}`;
+    paint(el, `<span class="lc-dot lc-dot-${dot}" aria-hidden="true"></span><span class="lc-hub">${E(hubTxt)}</span>
+<small>${loaded.length ? 'Loaded: ' + loaded.map((r) => E(shortModel(r.id))).join(', ') : 'No model loaded'}${last ? ` · ${E(fmtTps(last.tokens_per_s))}` : ''}${(st.running || []).length ? ` · ${st.running.length} answering` : ''}</small>`);
   }
 
   // ---- events --------------------------------------------------------------------------------------------------------
@@ -1318,8 +1389,8 @@ ${(st.running || []).length ? `<span>${st.running.length} answering</span>` : ''
       const a = t.dataset.lc;
       const p = pane(i);
       if (a === 'new') newSession(S.active);
-      else if (a === 'open') openSession(t.dataset.sid, S.active);
-      else if (a === 'menu') { const r = t.getBoundingClientRect(); sessionMenu(t.dataset.sid, r.left, r.bottom); }
+      else if (a === 'open') { root.querySelector('.lc').classList.remove('lc-showside'); openSession(t.dataset.sid, S.active); }
+      else if (a === 'menu') { const r = t.getBoundingClientRect(); ev.stopPropagation(); sessionMenu(t.dataset.sid, r.left, r.bottom); }
       else if (a === 'send') send(i);
       else if (a === 'queue') steer(i, null, 'queue');
       else if (a === 'cloud-send') send(i, null, true);
@@ -1329,19 +1400,20 @@ ${(st.running || []).length ? `<span>${st.running.length} answering</span>` : ''
       else if (a === 'rewind') rewind(i, t.dataset.turn);
       else if (a === 'collapse') { S.collapsed[t.dataset.key] = !S.collapsed[t.dataset.key]; store.set('collapsed', JSON.stringify(S.collapsed)); renderSide(); }
       else if (a === 'group-menu') groupMenu(t.dataset.gid);
-      else if (a === 'import') openImport();
-      else if (a === 'new-group') { const name = window.prompt('Name of the new group'); if (name) post('/api/local-chat/groups', { name }).then(loadSessions, (e) => toast(errText(e), 'error')); }
-      else if (a === 'notify') {
-        if (typeof Notification === 'undefined') { toast('This browser cannot show notifications.', 'error'); return; }
-        const on = store.get('notify') === '1';
-        if (on) { store.set('notify', '0'); toast('Desktop notifications off.'); return; }
-        Notification.requestPermission().then((perm) => { store.set('notify', perm === 'granted' ? '1' : '0'); toast(perm === 'granted' ? 'You will be notified when a session needs you or finishes.' : 'Notifications were not allowed.'); });
-      } else if (a === 'prune') {
-        post('/api/local-chat/worktrees/prune', {}).then((r) => toast(`Removed ${r.removed.length} orphan worktree(s); kept ${r.kept.length}.`), (e) => toast(errText(e), 'error'));
-      }
+      else if (a === 'side-more') { const r = t.getBoundingClientRect(); ev.stopPropagation(); sideMenu(r.left, r.bottom + 4); }
+      else if (a === 'filters') { S.filtersOpen = !S.filtersOpen; renderFilters(); }
+      else if (a === 'side') root.querySelector('.lc').classList.toggle('lc-showside');
+      else if (a === 'pop') openPop(i, t.dataset.v);
+      else if (a === 'pop-close') closePop(true);
+      else if (a === 'autonomy') setField(i, 'autonomy', Number(t.dataset.v));
+      else if (a === 'cloud') setField(i, 'cloud_assist', t.dataset.v);
+      else if (a === 'folder-pick') { closePop(true); setField(i, 'workspace', t.dataset.v); }
+      else if (a === 'chapter-jump') { closePop(); chapterJump(i, t.dataset.v); }
+      else if (a === 'right-tab') { S.rightTab = t.dataset.v; store.set('right-tab', S.rightTab); S.panes.forEach((_, n) => renderRight(n)); }
+      else if (a === 'start') { setField(i, 'mode', t.dataset.v).then(() => renderMsgs(i)); p.el.querySelector('.lc-input').focus(); }
       else if (a === 'cancel') cancel(i);
-      else if (a === 'picker') openPicker(i);
-      else if (a === 'mode') setField(i, 'mode', t.dataset.v);
+      else if (a === 'picker') { closePop(); openPicker(i); }
+      else if (a === 'mode') { closePop(true); setField(i, 'mode', t.dataset.v); }
       else if (a === 'right') {
         const lc = root.querySelector('.lc');
         if (window.innerWidth <= 1250) lc.classList.toggle('lc-showright');      // narrow: hidden unless asked for
@@ -1360,7 +1432,6 @@ ${(st.running || []).length ? `<span>${st.running.length} answering</span>` : ''
       else if (a === 'cap') goCapability(i, t.dataset.where);
       else if (a === 'slash') { const box = p.el.querySelector('.lc-input'); box.value = t.dataset.v + ' '; box.focus(); showSlash(i); }
       else if (a === 'hint-close') { store.set('hint-dismissed', '1'); renderHint(); }
-      else if (a === 'grok-vm-rebuild') rebuildGrokVm();
       else if (a === 'setup') { const b = $('btn-open-wizard'); if (b) b.click(); }
     });
     root.addEventListener('change', (ev) => {
@@ -1369,13 +1440,7 @@ ${(st.running || []).length ? `<span>${st.running.length} answering</span>` : ''
       if (t.id === 'lc-archived') { S.showArchived = t.checked; loadSessions(); return; }
       if (t.dataset.lcf) { S.filter[t.dataset.lcf] = t.value; if (t.dataset.lcf === 'source') loadSessions(); else renderSide(); return; }
       if (t.dataset.lc === 'wt-keep') { worktreeAction(i, 'wt-keep', t); return; }
-      if (t.dataset.lc === 'chapter-jump') { chapterJump(i, t.value); t.value = ''; return; }
-      if (t.dataset.lc === 'autonomy') setField(i, 'autonomy', Number(t.value));
-      else if (t.dataset.lc === 'cloud') setField(i, 'cloud_assist', t.value);
-      else if (t.dataset.lc === 'grok') setGrok({ mode: t.value });
-      else if (t.dataset.lc === 'grok-net') setGrok({ network_approved: t.checked });
-      else if (t.dataset.lc === 'grok-box') setGrok({ confine_backend: t.value });
-      else if (t.dataset.lc === 'mgr-checkins') setCheckins({ enabled: t.checked });
+      if (t.dataset.lc === 'mgr-checkins') setCheckins({ enabled: t.checked });
       else if (t.dataset.lc === 'know') setKnowledge({ [t.dataset.key]: t.checked });
       else if (t.dataset.lc === 'bcache') setBuildCache({ [t.dataset.key]: t.checked });
       else if (t.dataset.lc === 'mgr-interval') setCheckins({ interval_s: Number(t.value) });
@@ -1385,12 +1450,12 @@ ${(st.running || []).length ? `<span>${st.running.length} answering</span>` : ''
     root.addEventListener('input', (ev) => {
       const t = ev.target;
       if (t.id === 'lc-search') { clearTimeout(qTimer); qTimer = setTimeout(() => { S.query = t.value.trim(); loadSessions(); }, 250); return; }
-      if (t.id === 'lc-picker-q') { S.pickerQuery = t.value; const pos = t.selectionStart; renderPicker(); const n = $('lc-picker-q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } return; }
+      if (t.id === 'lc-picker-q') { S.pickerQuery = t.value; renderPicker(); return; }
       if (t.classList.contains('lc-input')) showSlash(paneOf(t));
     });
     root.addEventListener('keydown', (ev) => {
       const t = ev.target;
-      if (ev.key === 'Escape') { if (S.pickerFor >= 0) { closePicker(); ev.preventDefault(); } closeModal(); closeMenu(); return; }
+      if (ev.key === 'Escape') { if (S.pickerFor >= 0) { closePicker(); ev.preventDefault(); } if (S.pop) { closePop(true); ev.preventDefault(); } closeModal(); closeMenu(); return; }
       if (!t.classList || !t.classList.contains('lc-input')) return;
       const i = paneOf(t);
       S.active = i;
@@ -1436,6 +1501,9 @@ ${(st.running || []).length ? `<span>${st.running.length} answering</span>` : ''
     document.addEventListener('click', (ev) => {
       const m = ev.target.closest && ev.target.closest('[data-lcm]');
       if (m) { menuAction(m.dataset.lcm, m.dataset.sid); return; }
+      const sm = ev.target.closest && ev.target.closest('[data-lcs]');
+      if (sm) { sideAction(sm.dataset.lcs); return; }
+      if (S.pop && ev.target.isConnected && !ev.target.closest('.lc-pop,[data-lc="pop"]')) closePop();
       if ($('lc-menu') && !ev.target.closest('.lc-menu')) closeMenu();
     });
   }
@@ -1458,7 +1526,7 @@ ${(st.running || []).length ? `<span>${st.running.length} answering</span>` : ''
   function tick() {
     if (!S.visible) return;
     loadStatus();
-    loadGrok();
+    if (S.pop && S.pop.name === 'factory' && ABP.agentAccess) ABP.agentAccess.load();
     S.panes.forEach((p, i) => { if (p.running) refreshMessages(i); });
   }
   function setVisible(on) {
@@ -1478,6 +1546,7 @@ ${(st.running || []).length ? `<span>${st.running.length} answering</span>` : ''
     render();
     wire();
     loadSetup();
+    if (ABP.agentAccess) { ABP.agentAccess.onChange(() => S.panes.forEach((_, n) => renderTools(n))); ABP.agentAccess.load(); }
     const last = store.get('last');
     loadSessions().then(() => { if (last && S.sessions.some((s) => s.id === last)) openSession(last, 0); });
     const sec = root.closest('section') || root;

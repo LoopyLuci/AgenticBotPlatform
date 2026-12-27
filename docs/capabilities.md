@@ -8,7 +8,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 | action | 102 |
 | route | 1157 |
 | module | 10 |
-| setting | 75 |
+| setting | 72 |
 
 ## Pages
 
@@ -83,81 +83,78 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 
 | Name | What | Where | |
 |---|---|---|---|
-| Settings: Advanced | Raw configuration, its history and backups, the environment, logs. | `settings/advanced` |  |
-| Config history (Advanced) | Every config change and a way back | `settings/advanced` |  |
-| Connections & Telemetry (Advanced) | Health, latency and errors | `settings/advanced` |  |
-| Environment (Advanced) | The .env file ABP reads | `settings/advanced` |  |
-| Jobs (Advanced) | Queue, history and backends | `settings/advanced` |  |
-| Live Logs (Advanced) | Streaming tail | `settings/advanced` |  |
-| Sessions (Advanced) | Past conversations | `settings/advanced` |  |
-| Snapshots (Advanced) | Save and restore the whole configuration | `settings/advanced` |  |
-| Settings: Agent | How ABP's own agent behaves: permissions, approvals, tools, skills, MCP servers, hooks. | `settings/agent` |  |
-| ABP Agents (Agent) | Agent settings, safety, tools, skills and sub-agents | `settings/agent` |  |
-| Automation (Agent) | Hooks, agent settings and auto-manage | `settings/agent` |  |
-| MCP servers (Agent) | The MCP servers ABP runs and controlling ABP over MCP | `settings/agent` | net |
-| Meetings (Agent) | Notes from recordings and transcripts, the model that writes them and who may read them | `settings/agent` |  |
-| Memory (Agent) | What bots remember, the sources they may read, goals and tool rules | `settings/agent` |  |
-| Permissions & approvals (Agent) | Approval rules, modes, MCP pins, taint | `settings/agent` |  |
-| Routines (Agent) | Saved tasks you can run and re-time | `settings/agent` |  |
-| Skills (Agent) | Skill packs, quarantine and drafts | `settings/agent` |  |
-| User profiles (Agent) | What the agent learned about people | `settings/agent` |  |
-| Workflows (Agent) | Steps you draw that bots carry out, their schedules and runs | `settings/agent` |  |
-| Settings: Appearance & shortcuts | How ABP looks on this device and its keyboard shortcuts. | `settings/appearance` |  |
-| Appearance (Appearance & shortcuts) | Light or dark, colour themes, your own colours, accent, scale, density, icon (this device only) | `settings/appearance` |  |
-| Customize UI (Appearance & shortcuts) | Describe a change, preview, apply | `settings/appearance` |  |
-| Keyboard shortcuts (Appearance & shortcuts) | Every shortcut, and changing them | `settings/appearance` |  |
-| Studio (Appearance & shortcuts) | Change the UI, see it live | `settings/appearance` |  |
-| Settings: Backends | The cloud and local backends ABP routes work through: Claude API, Claude Code CLI, Claude Desktop, Hermes. Agentic Workspace needs none of them. | `settings/backends` |  |
-| Control Center (Backends) | Default backend per action, backend models, security and process controls | `settings/backends` |  |
-| Hermes Manager (Backends) | The Hermes agent: gateway, sessions, config, backups | `settings/backends` | net cloud |
-| Model Router (Backends) | Automatic routing between models, its learning and policy | `settings/backends` |  |
-| Models & providers (Backends) | Providers, API keys and per-model toggles | `settings/backends` | net cloud |
-| Run setup again (Backends) | The backend setup wizard: API keys, CLI paths, the Hermes gateway | `settings/backends` | cloud |
-| Settings: Cloud & capacity | When cloud models help: the capacity governor (cloud-led / hybrid / local-only), budgets and usage. | `settings/cloud` | net cloud |
-| Capacity governor (Cloud & capacity) | The current mode, pinning it by hand, probes and handoff packs | `settings/cloud` | net cloud |
-| Usage & limits (Cloud & capacity) | Model use, allowances, blocks and resets | `settings/cloud` | net cloud |
-| Settings: Devices & linked servers | Phones, other ABP installs, remote machines and networks. | `settings/devices` | net |
-| Browser (Devices & linked servers) | Link your real browser | `settings/devices` | net |
-| Linked Servers (Devices & linked servers) | Other AgenticBotPlatform installs | `settings/devices` | net |
-| Mobile (Devices & linked servers) | Pair and manage devices | `settings/devices` | net |
-| Power (Devices & linked servers) | Keep awake and wake machines | `settings/devices` | net |
-| SSH Toolkit (Devices & linked servers) | SSH connections | `settings/devices` | net |
-| Server Chat (Devices & linked servers) | Messages and files between devices | `settings/devices` | net |
-| Tailscale (Devices & linked servers) | Tailnet, Serve and Funnel | `settings/devices` | net |
-| TransferDaemon (Devices & linked servers) | Encrypted messages and files | `settings/devices` | net |
-| Settings: Factory | The conductor (planner, confined workers, reviewer, push queue), swarms and evaluation. | `settings/factory` |  |
-| Conductor & push queue (Factory) | Integration branches waiting for approval; nothing pushes without it | `settings/factory` | net |
-| Evals (Factory) | Agent eval results | `settings/factory` |  |
-| Kanban (Factory) | Per-bot task boards | `settings/factory` |  |
-| Swarms (Factory) | Multi-bot orchestration | `settings/factory` |  |
-| Traces (Factory) | What each agent run did | `settings/factory` |  |
-| Settings: Local models | ModelMistress (the local model hub), Agentic Workspace's defaults and the other local runtimes. | `settings/local-models` |  |
-| Agentic Workspace defaults (Local models) | Default model, agent type, autonomy, cloud assist and worktrees for new sessions (below) | `settings/local-models` |  |
+| Settings: Agents & access | How ABP's agent behaves, what needs your confirmation, and who may use the bots. | `settings/agents` |  |
+| ABP Agents (Agents & access) | Agent settings, safety, tools, skills and sub-agents | `settings/agents` |  |
+| Automation (Agents & access) | Hooks, agent settings and auto-manage | `settings/agents` |  |
+| Bots (Agents & access) | Bot instances, their platforms and agents | `settings/agents` |  |
+| Emergency stop (Agents & access) | Engage or release the agent emergency stop | `settings/agents` |  |
+| Memory (Agents & access) | What bots remember, the sources they may read, goals and tool rules | `settings/agents` |  |
+| Permissions & approvals (Agents & access) | Approval rules, modes, MCP pins, taint | `settings/agents` |  |
+| Platforms (Agents & access) | Single-bot setup from older versions | `settings/agents` |  |
+| Remote Bot Chat (Agents & access) | Talk to any connected bot (Chat with Bot) | `settings/agents` |  |
+| Routines (Agents & access) | Saved tasks you can run and re-time | `settings/agents` |  |
+| Skills (Agents & access) | Skill packs, quarantine and drafts | `settings/agents` |  |
+| Support Bot (Agents & access) | The local assistant for server management | `settings/agents` |  |
+| Training (Agents & access) | Support Bot phrases and bot instructions | `settings/agents` |  |
+| User profiles (Agents & access) | What the agent learned about people | `settings/agents` |  |
+| Vault (Agents & access) | Logins the browser agent may use | `settings/agents` |  |
+| Workflows (Agents & access) | Steps you draw that bots carry out, their schedules and runs | `settings/agents` |  |
+| Settings: Appearance | How ABP looks on this device, and its keyboard shortcuts. | `settings/appearance` |  |
+| Customize UI (Appearance) | Describe a change, preview, apply | `settings/appearance` |  |
+| Keyboard shortcuts (Appearance) | Every shortcut, and changing them | `settings/appearance` |  |
+| Studio (Appearance) | Change the UI, see it live | `settings/appearance` |  |
+| Theme and colours (Appearance) | Light or dark, colour themes, your own colours, accent, scale, density, icon (this device only) | `settings/appearance` |  |
+| Settings: Models & backends | Which backend answers, and the model each one uses. The Agentic Workspace needs no cloud backend. | `settings/backends` |  |
+| Capacity governor (Models & backends) | When cloud models help: the current mode, pinning it by hand, probes and handoff packs | `settings/backends` | cloud |
+| Hermes Manager (Models & backends) | The Hermes agent: gateway, sessions, config, backups | `settings/backends` | net cloud |
+| Model Router (Models & backends) | Automatic routing between models, its learning and policy | `settings/backends` |  |
+| Models & providers (Models & backends) | Providers, API keys and per-model toggles | `settings/backends` | net cloud |
+| Run setup again (Models & backends) | The backend setup wizard: API keys, CLI paths, the Hermes gateway | `settings/backends` | cloud |
+| Usage & limits (Models & backends) | Model use, allowances, blocks and resets | `settings/backends` |  |
+| Settings: Connections | MCP servers, linked devices and remote access. | `settings/connections` |  |
+| Browser (Connections) | Link your real browser | `settings/connections` | net |
+| Linked Servers (Connections) | Other AgenticBotPlatform installs | `settings/connections` | net |
+| Mobile (Connections) | Pair and manage devices | `settings/connections` | net |
+| SSH Toolkit (Connections) | SSH connections | `settings/connections` |  |
+| Server Chat (Connections) | Messages and files between devices | `settings/connections` |  |
+| Tailscale (Connections) | Tailnet, Serve and Funnel | `settings/connections` | net |
+| TransferDaemon (Connections) | Encrypted messages and files | `settings/connections` | net |
+| Settings: Data & backups | How long records are kept, and every way back to an earlier configuration. | `settings/data` |  |
+| Config history (Data & backups) | Every config change and a way back | `settings/data` |  |
+| Database (Data & backups) | Size, maintenance and queries | `settings/data` |  |
+| Files (Data & backups) | Browse the server's files | `settings/data` |  |
+| Retention (Data & backups) | How long records are kept, auto-vacuum | `settings/data` |  |
+| Snapshots (Data & backups) | Save and restore the whole configuration | `settings/data` |  |
+| Storage (Data & backups) | File server, parity, backups | `settings/data` |  |
+| Settings: Local models | The runtimes that run models on this computer. | `settings/local-models` |  |
 | Local AI (Local models) | Local models, server and fine-tuning | `settings/local-models` |  |
 | Local Models (Local models) | Pull, load and create models through a connected Ollama (opt-in) | `settings/local-models` |  |
 | Model Studio (Local models) | Local models, fine-tuning and export through a connected Unsloth (opt-in) | `settings/local-models` |  |
-| Modules (ModelMistress) (Local models) | The hub: install, update, start, its models and settings | `settings/local-models` |  |
+| Modules (ModelMistress) (Local models) | The local model hub: install, update, start, its models and settings | `settings/local-models` |  |
 | Neural Lab (Local models) | Design and train models | `settings/local-models` |  |
-| Settings: Platforms & bots | Chat platforms and the bots on them. | `settings/platforms` |  |
-| Bots (Platforms & bots) | Bot instances, their platforms and agents | `settings/platforms` |  |
-| Platforms (Platforms & bots) | Legacy single-bot config | `settings/platforms` |  |
-| Remote Bot Chat (Platforms & bots) | Talk to any connected bot (Chat with Bot) | `settings/platforms` |  |
-| Support Bot (Platforms & bots) | The local assistant for server management | `settings/platforms` |  |
-| Training (Platforms & bots) | Support Bot phrases and bot instructions | `settings/platforms` |  |
-| Settings: Safety | Confinement, what is running, the emergency stops, credentials. | `settings/safety` |  |
-| Allowlisted users (Safety) | Who may talk to the bots | `settings/safety` |  |
-| Diagnostics (Safety) | Crash reports, processes, support bundle | `settings/safety` |  |
-| Emergency stop (Safety) | Engage or release the agent emergency stop | `settings/safety` |  |
-| Sandbox (Safety) | What ABP has running, cells and limits | `settings/safety` |  |
-| Vault (Safety) | Logins the browser agent may use | `settings/safety` |  |
-| Settings: Storage | ABP's database, retention and the file server. | `settings/storage` |  |
-| Database (Storage) | Storage and maintenance | `settings/storage` |  |
-| Files (Storage) | Browse the server's files | `settings/storage` |  |
-| Retention (Storage) | How long records are kept, auto-vacuum | `settings/storage` |  |
-| Storage (Storage) | File server, parity, backups | `settings/storage` |  |
-| Settings: Updates | New versions and keeping ABP healthy. | `settings/updates` | net |
-| Resilience (Updates) | Hot reload and health checks | `settings/updates` | net |
-| Updates (Updates) | Check for and install the latest version | `settings/updates` | net |
+| Ollama (Local models) | Turn the Ollama page, tools and models on or off | `settings/local-models` |  |
+| Settings: Sandbox & helper agent | Where agents run when they change files or run commands, and the second agent that joins Factory runs. For any agent. | `settings/sandbox` |  |
+| Conductor & push queue (Sandbox & helper agent) | Integration branches waiting for approval; nothing pushes without it | `settings/sandbox` | net |
+| Evals (Sandbox & helper agent) | Agent eval results | `settings/sandbox` |  |
+| Helper agent and sandbox (Sandbox & helper agent) | Which agent helps in Factory runs, what it does, the sandbox and its internet access | `settings/sandbox` |  |
+| Kanban (Sandbox & helper agent) | Task boards per bot | `settings/sandbox` |  |
+| Sandbox activity (Sandbox & helper agent) | What ABP has running, cells and limits | `settings/sandbox` |  |
+| Swarms (Sandbox & helper agent) | Several bots on one goal | `settings/sandbox` |  |
+| Traces (Sandbox & helper agent) | What each agent run did | `settings/sandbox` |  |
+| Settings: System | The server itself: processes, updates, the environment file and logs. | `settings/system` |  |
+| Connections & Telemetry (System) | Health, latency and errors | `settings/system` |  |
+| Diagnostics (System) | Crash reports, processes, support bundle | `settings/system` |  |
+| Environment (System) | The .env file ABP reads | `settings/system` |  |
+| Hot reload (System) | Take in changed code without a restart | `settings/system` |  |
+| Jobs (System) | Queue, history and backends | `settings/system` |  |
+| Live Logs (System) | Streaming tail | `settings/system` |  |
+| Power (System) | Keep awake and wake machines | `settings/system` |  |
+| Resilience (System) | Health checks and recovery | `settings/system` |  |
+| Updates (System) | Check for and install the latest version | `settings/system` | net |
+| Settings: Workspace | What a new Agentic Workspace session starts with. | `settings/workspace` |  |
+| Agentic Workspace defaults (Workspace) | Default model, agent type, autonomy, cloud assist, worktrees, compaction, auto-archive | `settings/workspace` |  |
+| Meetings (Workspace) | Notes from recordings and transcripts, the model that writes them and who may read them | `settings/workspace` |  |
+| Sessions (Workspace) | Past conversations | `settings/workspace` |  |
 
 ## Actions (command palette, shortcuts)
 

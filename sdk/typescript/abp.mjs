@@ -2765,6 +2765,13 @@ export const operations = {
   "path_params": [],
   "query_params": []
  },
+ "GET /api/local-chat/helper": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/local-chat/helper",
+  "path_params": [],
+  "query_params": []
+ },
  "GET /api/local-chat/import": {
   "body": false,
   "method": "GET",
@@ -9287,6 +9294,13 @@ export const operations = {
   "path_params": [],
   "query_params": []
  },
+ "PUT /api/local-chat/helper": {
+  "body": true,
+  "method": "PUT",
+  "path": "/api/local-chat/helper",
+  "path_params": [],
+  "query_params": []
+ },
  "PUT /api/local-chat/import": {
   "body": true,
   "method": "PUT",
@@ -15489,6 +15503,13 @@ export const operations = {
   ],
   "query_params": []
  },
+ "local_chat_helper_api_local_chat_helper_get": {
+  "body": false,
+  "method": "GET",
+  "path": "/api/local-chat/helper",
+  "path_params": [],
+  "query_params": []
+ },
  "local_chat_import_cancel_api_local_chat_import_cancel_post": {
   "body": false,
   "method": "POST",
@@ -15606,6 +15627,13 @@ export const operations = {
   "body": true,
   "method": "PUT",
   "path": "/api/local-chat/grok-mode",
+  "path_params": [],
+  "query_params": []
+ },
+ "local_chat_set_helper_api_local_chat_helper_put": {
+  "body": true,
+  "method": "PUT",
+  "path": "/api/local-chat/helper",
   "path_params": [],
   "query_params": []
  },

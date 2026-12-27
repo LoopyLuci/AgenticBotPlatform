@@ -1323,7 +1323,8 @@ async function refreshEnvBackups() {
     return;
   }
   const backups = await api('/api/env/backups');
-  tbody.innerHTML = backups.length ? backups.map(b => `
+  const shown = refreshEnvBackups.all ? backups : backups.slice(0, 20);      // a long-lived install has hundreds
+  tbody.innerHTML = backups.length ? shown.map(b => `
     <tr>
       <td class="mono">${esc(b.name)}</td>
       <td class="mono">${fmtTime(b.mtime)}</td>
@@ -1331,6 +1332,10 @@ async function refreshEnvBackups() {
       <td><button class="btn" data-restore-env="${esc(b.name)}" style="padding:3px 8px; font-size:11px;">Restore</button></td>
     </tr>`).join('') : '<tr class="emptyrow"><td colspan="4">No backups yet — they appear after your first save.</td></tr>';
 
+  if (shown.length < backups.length) {
+    tbody.insertAdjacentHTML('beforeend', `<tr><td colspan="4"><button class="btn" id="env-backups-all">Show all ${backups.length}</button></td></tr>`);
+    document.getElementById('env-backups-all').onclick = () => { refreshEnvBackups.all = true; refreshEnvBackups(); };
+  }
   document.querySelectorAll('[data-restore-env]').forEach(btn => btn.onclick = async () => {
     const name = btn.dataset.restoreEnv;
     if (!confirm(`Restore ${name}? The current .env is backed up first, then overwritten with this version. Restart the server afterward for it to take effect.`)) return;
@@ -1486,7 +1491,7 @@ function pollWhenVisible(fn, ms, ...sections) {
   sections.forEach((s) => { if (!_sectionPollers.has(s)) _sectionPollers.set(s, []); _sectionPollers.get(s).push(fn); });
   let running = false;
   return setInterval(async () => {
-    if (document.hidden || running || Date.now() < _net.until) return;
+    if (document.hidden || running || Date.now() < _net.until || window.ABP.menuOpen()) return;      // an open list stays open
     if (sections.length && _sectionObserver && !sections.some((s) => _onScreen.has(s))) return;
     running = true;
     try { await fn(); } catch (_e) { /* each refresh reports its own errors */ } finally { running = false; }
@@ -1512,10 +1517,10 @@ function startDashboardPolling() {
   pollWhenVisible(refreshTelemetry, 5000);
   pollWhenVisible(refreshDatabase, 5000, 'database');
   pollWhenVisible(refreshConfig, 5000);
-  pollWhenVisible(refreshMcp, 5000, 'control');
-  pollWhenVisible(refreshAllowedUsers, 5000, 'control');
+  pollWhenVisible(refreshMcp, 5000, 'settings');
+  pollWhenVisible(refreshAllowedUsers, 5000, 'settings');
   pollWhenVisible(refreshLogs, 5000, 'logs');
-  pollWhenVisible(refreshEnv, 5000, 'control');
+  pollWhenVisible(refreshEnv, 5000, 'settings');
   refreshEnvEditor();
   refreshEnvBackups();
   startChatPolling();
@@ -1542,7 +1547,7 @@ function startDashboardPolling() {
   pollWhenVisible(refreshConfigBackups, 30000);
   refreshCustomizeHistory();
   refreshHotReload();
-  pollWhenVisible(refreshHotReload, 15000, 'control');
+  pollWhenVisible(refreshHotReload, 15000, 'settings');
   refreshKanban();
   pollWhenVisible(refreshKanban, 15000, 'kanban');
   refreshSchedules();
@@ -2940,7 +2945,7 @@ async function refreshSwarms() {
         <button class="btn" data-swarm-toggle="${s.id}" style="padding:3px 8px; font-size:11px;">${s.enabled ? 'Disable' : 'Enable'}</button>
         <button class="btn" data-swarm-delete="${s.id}" style="padding:3px 8px; font-size:11px;">Delete</button>
       </td>
-    </tr>`).join('') : '<tr class="emptyrow"><td colspan="4">No swarms yet — add one above.</td></tr>';
+    </tr>`).join('') : '<tr class="emptyrow"><td colspan="4">No swarms yet. Add one on the next tab.</td></tr>';
 
   runSelect.innerHTML = swarms.length
     ? swarms.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.strategy)})</option>`).join('')
@@ -4429,7 +4434,7 @@ async function openSession(sessionId) {
   timeline.forEach(t => win.appendChild(renderSessionItem(t.kind, t.item)));
   items.appendChild(win);
   card.classList.remove('hidden');
-  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  window.ABP.goTo(card);
   document.getElementById('btn-session-export').onclick = () => downloadUrl(`/api/sessions/${encodeURIComponent(sessionId)}/export`);
   document.getElementById('btn-session-copy').onclick = () => copyText(transcriptFromWindow(win), 'Conversation');
   document.getElementById('btn-session-delete').onclick = async () => {
@@ -4447,7 +4452,7 @@ async function openSession(sessionId) {
     if (lastMsg) {
       setTimeout(() => {
         const target = document.querySelector(`#chat-panels .chat-window[data-instance-id="${instanceId}"] [data-msg-id="${lastMsg.id}"]`);
-        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (target) window.ABP.goTo(target);
       }, 400);
     }
   };
@@ -4769,7 +4774,7 @@ async function openPeerBots(peerId) {
   const statusEl = document.getElementById('peer-bots-status');
   document.getElementById('peer-bots-server-name').textContent = peer.name;
   card.classList.remove('hidden');
-  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  window.ABP.goTo(card);
   tbody.innerHTML = '<tr class="emptyrow"><td colspan="5">Loading…</td></tr>';
   statusEl.textContent = '';
 
@@ -5995,22 +6000,9 @@ function initAndroidPanel() {
     };
   }
 
-  const sections = links
-    .map(a => document.querySelector(a.getAttribute('href')))
-    .filter(Boolean);
-  const setActive = (id) => {
-    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + id));
-  };
-  let observer = null;
-  if ('IntersectionObserver' in window) {
-    observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => { if (entry.isIntersecting) setActive(entry.target.id); });
-    }, { rootMargin: '-35% 0px -55% 0px', threshold: 0 });
-    sections.forEach(s => observer.observe(s));
-  }
-  // module-host.js: nav links and sections created at runtime join the highlight and the search.
-  window.__abpNavAdd = (a, sec) => { if (!links.includes(a)) links.push(a); if (observer && sec) observer.observe(sec); };
-  window.__abpNavRemove = (a, sec) => { const i = links.indexOf(a); if (i >= 0) links.splice(i, 1); if (observer && sec) observer.unobserve(sec); };
+  // module-host.js: nav links created at runtime join the search. (ui-shell.js marks the page on screen.)
+  window.__abpNavAdd = (a) => { if (!links.includes(a)) links.push(a); };
+  window.__abpNavRemove = (a) => { const i = links.indexOf(a); if (i >= 0) links.splice(i, 1); };
 })();
 
 // ------------------------------------------------ sidebar collapse/drawer
@@ -6058,8 +6050,7 @@ function initAndroidPanel() {
       const target = document.getElementById(a.getAttribute('href').slice(1));
       if (!target) return; // no matching section — let the default (no-op) happen
       e.preventDefault();
-      window.ABP.goTo(target);
-      history.replaceState(null, '', a.getAttribute('href'));
+      window.ABP.showPage(target.id);
     });
   }
   side.querySelectorAll('nav.sidenav a[href^="#"]').forEach(wireNavLink);

@@ -376,9 +376,9 @@
     if (id === 'overview' || id === 'safety') refreshOverview();
   }
   function goTo(target) {
-    if (target.startsWith('agents:')) { setTab(target.slice(7)); document.getElementById('agents').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (target.startsWith('agents:')) { setTab(target.slice(7)); window.ABP.goTo(document.getElementById('agents')); return; }
     const link = document.querySelector(`#sidenav a[href="#${target}"]`);
-    if (link) link.click(); else { const el = document.getElementById(target); if (el) el.scrollIntoView({ behavior: 'smooth' }); }
+    if (link) link.click(); else { const el = document.getElementById(target); window.ABP.goTo(el); }
   }
   function openBot(id) {
     setTab('subagents');
@@ -388,7 +388,7 @@
       if ([...sel.options].some((o) => o.value === String(id))) { sel.value = String(id); sel.dispatchEvent(new Event('change')); }
       else sel.dataset.want = String(id);
     }
-    document.getElementById('agents').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.ABP.goTo(document.getElementById('agents'));
   }
 
   async function load() {

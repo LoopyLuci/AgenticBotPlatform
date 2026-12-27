@@ -5,7 +5,7 @@
   "module": 10,
   "page": 64,
   "route": 1157,
-  "setting": 75
+  "setting": 72
  },
  "entries": [
   {
@@ -13340,211 +13340,171 @@
   },
   {
    "cloud": false,
-   "desc": "Raw configuration, its history and backups, the environment, logs.",
-   "id": "setting:advanced",
+   "desc": "How ABP's agent behaves, what needs your confirmation, and who may use the bots.",
+   "id": "setting:agents",
    "keywords": "settings preferences",
    "kind": "setting",
-   "label": "Settings: Advanced",
+   "label": "Settings: Agents & access",
    "network": false,
-   "where": "settings/advanced"
-  },
-  {
-   "cloud": false,
-   "desc": "Every config change and a way back",
-   "id": "setting:advanced/Config history",
-   "keywords": "control",
-   "kind": "setting",
-   "label": "Config history (Advanced)",
-   "network": false,
-   "where": "settings/advanced"
-  },
-  {
-   "cloud": false,
-   "desc": "Health, latency and errors",
-   "id": "setting:advanced/Connections & Telemetry",
-   "keywords": "telemetry",
-   "kind": "setting",
-   "label": "Connections & Telemetry (Advanced)",
-   "network": false,
-   "where": "settings/advanced"
-  },
-  {
-   "cloud": false,
-   "desc": "The .env file ABP reads",
-   "id": "setting:advanced/Environment",
-   "keywords": "card:env-editor",
-   "kind": "setting",
-   "label": "Environment (Advanced)",
-   "network": false,
-   "where": "settings/advanced"
-  },
-  {
-   "cloud": false,
-   "desc": "Queue, history and backends",
-   "id": "setting:advanced/Jobs",
-   "keywords": "jobs",
-   "kind": "setting",
-   "label": "Jobs (Advanced)",
-   "network": false,
-   "where": "settings/advanced"
-  },
-  {
-   "cloud": false,
-   "desc": "Streaming tail",
-   "id": "setting:advanced/Live Logs",
-   "keywords": "logs",
-   "kind": "setting",
-   "label": "Live Logs (Advanced)",
-   "network": false,
-   "where": "settings/advanced"
-  },
-  {
-   "cloud": false,
-   "desc": "Past conversations",
-   "id": "setting:advanced/Sessions",
-   "keywords": "sessions",
-   "kind": "setting",
-   "label": "Sessions (Advanced)",
-   "network": false,
-   "where": "settings/advanced"
-  },
-  {
-   "cloud": false,
-   "desc": "Save and restore the whole configuration",
-   "id": "setting:advanced/Snapshots",
-   "keywords": "card:snapshots-card",
-   "kind": "setting",
-   "label": "Snapshots (Advanced)",
-   "network": false,
-   "where": "settings/advanced"
-  },
-  {
-   "cloud": false,
-   "desc": "How ABP's own agent behaves: permissions, approvals, tools, skills, MCP servers, hooks.",
-   "id": "setting:agent",
-   "keywords": "settings preferences",
-   "kind": "setting",
-   "label": "Settings: Agent",
-   "network": false,
-   "where": "settings/agent"
+   "where": "settings/agents"
   },
   {
    "cloud": false,
    "desc": "Agent settings, safety, tools, skills and sub-agents",
-   "id": "setting:agent/ABP Agents",
+   "id": "setting:agents/ABP Agents",
    "keywords": "agents",
    "kind": "setting",
-   "label": "ABP Agents (Agent)",
+   "label": "ABP Agents (Agents & access)",
    "network": false,
-   "where": "settings/agent"
+   "where": "settings/agents"
   },
   {
    "cloud": false,
    "desc": "Hooks, agent settings and auto-manage",
-   "id": "setting:agent/Automation",
+   "id": "setting:agents/Automation",
    "keywords": "automation",
    "kind": "setting",
-   "label": "Automation (Agent)",
+   "label": "Automation (Agents & access)",
    "network": false,
-   "where": "settings/agent"
+   "where": "settings/agents"
   },
   {
    "cloud": false,
-   "desc": "The MCP servers ABP runs and controlling ABP over MCP",
-   "id": "setting:agent/MCP servers",
-   "keywords": "control",
+   "desc": "Bot instances, their platforms and agents",
+   "id": "setting:agents/Bots",
+   "keywords": "bots",
    "kind": "setting",
-   "label": "MCP servers (Agent)",
-   "network": true,
-   "where": "settings/agent"
+   "label": "Bots (Agents & access)",
+   "network": false,
+   "where": "settings/agents"
   },
   {
    "cloud": false,
-   "desc": "Notes from recordings and transcripts, the model that writes them and who may read them",
-   "id": "setting:agent/Meetings",
-   "keywords": "meetings",
+   "desc": "Engage or release the agent emergency stop",
+   "id": "setting:agents/Emergency stop",
+   "keywords": "do:estop",
    "kind": "setting",
-   "label": "Meetings (Agent)",
+   "label": "Emergency stop (Agents & access)",
    "network": false,
-   "where": "settings/agent"
+   "where": "settings/agents"
   },
   {
    "cloud": false,
    "desc": "What bots remember, the sources they may read, goals and tool rules",
-   "id": "setting:agent/Memory",
+   "id": "setting:agents/Memory",
    "keywords": "memory",
    "kind": "setting",
-   "label": "Memory (Agent)",
+   "label": "Memory (Agents & access)",
    "network": false,
-   "where": "settings/agent"
+   "where": "settings/agents"
   },
   {
    "cloud": false,
    "desc": "Approval rules, modes, MCP pins, taint",
-   "id": "setting:agent/Permissions & approvals",
+   "id": "setting:agents/Permissions & approvals",
    "keywords": "permissions",
    "kind": "setting",
-   "label": "Permissions & approvals (Agent)",
+   "label": "Permissions & approvals (Agents & access)",
    "network": false,
-   "where": "settings/agent"
+   "where": "settings/agents"
+  },
+  {
+   "cloud": false,
+   "desc": "Single-bot setup from older versions",
+   "id": "setting:agents/Platforms",
+   "keywords": "platforms",
+   "kind": "setting",
+   "label": "Platforms (Agents & access)",
+   "network": false,
+   "where": "settings/agents"
+  },
+  {
+   "cloud": false,
+   "desc": "Talk to any connected bot (Chat with Bot)",
+   "id": "setting:agents/Remote Bot Chat",
+   "keywords": "chat",
+   "kind": "setting",
+   "label": "Remote Bot Chat (Agents & access)",
+   "network": false,
+   "where": "settings/agents"
   },
   {
    "cloud": false,
    "desc": "Saved tasks you can run and re-time",
-   "id": "setting:agent/Routines",
+   "id": "setting:agents/Routines",
    "keywords": "routines",
    "kind": "setting",
-   "label": "Routines (Agent)",
+   "label": "Routines (Agents & access)",
    "network": false,
-   "where": "settings/agent"
+   "where": "settings/agents"
   },
   {
    "cloud": false,
    "desc": "Skill packs, quarantine and drafts",
-   "id": "setting:agent/Skills",
+   "id": "setting:agents/Skills",
    "keywords": "skills",
    "kind": "setting",
-   "label": "Skills (Agent)",
+   "label": "Skills (Agents & access)",
    "network": false,
-   "where": "settings/agent"
+   "where": "settings/agents"
+  },
+  {
+   "cloud": false,
+   "desc": "The local assistant for server management",
+   "id": "setting:agents/Support Bot",
+   "keywords": "support-bot",
+   "kind": "setting",
+   "label": "Support Bot (Agents & access)",
+   "network": false,
+   "where": "settings/agents"
+  },
+  {
+   "cloud": false,
+   "desc": "Support Bot phrases and bot instructions",
+   "id": "setting:agents/Training",
+   "keywords": "training",
+   "kind": "setting",
+   "label": "Training (Agents & access)",
+   "network": false,
+   "where": "settings/agents"
   },
   {
    "cloud": false,
    "desc": "What the agent learned about people",
-   "id": "setting:agent/User profiles",
+   "id": "setting:agents/User profiles",
    "keywords": "profiles",
    "kind": "setting",
-   "label": "User profiles (Agent)",
+   "label": "User profiles (Agents & access)",
    "network": false,
-   "where": "settings/agent"
+   "where": "settings/agents"
+  },
+  {
+   "cloud": false,
+   "desc": "Logins the browser agent may use",
+   "id": "setting:agents/Vault",
+   "keywords": "vault",
+   "kind": "setting",
+   "label": "Vault (Agents & access)",
+   "network": false,
+   "where": "settings/agents"
   },
   {
    "cloud": false,
    "desc": "Steps you draw that bots carry out, their schedules and runs",
-   "id": "setting:agent/Workflows",
+   "id": "setting:agents/Workflows",
    "keywords": "workflows",
    "kind": "setting",
-   "label": "Workflows (Agent)",
+   "label": "Workflows (Agents & access)",
    "network": false,
-   "where": "settings/agent"
+   "where": "settings/agents"
   },
   {
    "cloud": false,
-   "desc": "How ABP looks on this device and its keyboard shortcuts.",
+   "desc": "How ABP looks on this device, and its keyboard shortcuts.",
    "id": "setting:appearance",
    "keywords": "settings preferences",
    "kind": "setting",
-   "label": "Settings: Appearance & shortcuts",
-   "network": false,
-   "where": "settings/appearance"
-  },
-  {
-   "cloud": false,
-   "desc": "Light or dark, colour themes, your own colours, accent, scale, density, icon (this device only)",
-   "id": "setting:appearance/Appearance",
-   "keywords": "card:appearance-theme-seg",
-   "kind": "setting",
-   "label": "Appearance (Appearance & shortcuts)",
+   "label": "Settings: Appearance",
    "network": false,
    "where": "settings/appearance"
   },
@@ -13554,7 +13514,7 @@
    "id": "setting:appearance/Customize UI",
    "keywords": "customize",
    "kind": "setting",
-   "label": "Customize UI (Appearance & shortcuts)",
+   "label": "Customize UI (Appearance)",
    "network": false,
    "where": "settings/appearance"
   },
@@ -13564,7 +13524,7 @@
    "id": "setting:appearance/Keyboard shortcuts",
    "keywords": "do:shortcuts",
    "kind": "setting",
-   "label": "Keyboard shortcuts (Appearance & shortcuts)",
+   "label": "Keyboard shortcuts (Appearance)",
    "network": false,
    "where": "settings/appearance"
   },
@@ -13574,27 +13534,37 @@
    "id": "setting:appearance/Studio",
    "keywords": "studio",
    "kind": "setting",
-   "label": "Studio (Appearance & shortcuts)",
+   "label": "Studio (Appearance)",
    "network": false,
    "where": "settings/appearance"
   },
   {
    "cloud": false,
-   "desc": "The cloud and local backends ABP routes work through: Claude API, Claude Code CLI, Claude Desktop, Hermes. Agentic Workspace needs none of them.",
+   "desc": "Light or dark, colour themes, your own colours, accent, scale, density, icon (this device only)",
+   "id": "setting:appearance/Theme and colours",
+   "keywords": "card:appearance-theme-seg",
+   "kind": "setting",
+   "label": "Theme and colours (Appearance)",
+   "network": false,
+   "where": "settings/appearance"
+  },
+  {
+   "cloud": false,
+   "desc": "Which backend answers, and the model each one uses. The Agentic Workspace needs no cloud backend.",
    "id": "setting:backends",
    "keywords": "settings preferences",
    "kind": "setting",
-   "label": "Settings: Backends",
+   "label": "Settings: Models & backends",
    "network": false,
    "where": "settings/backends"
   },
   {
-   "cloud": false,
-   "desc": "Default backend per action, backend models, security and process controls",
-   "id": "setting:backends/Control Center",
-   "keywords": "control",
+   "cloud": true,
+   "desc": "When cloud models help: the current mode, pinning it by hand, probes and handoff packs",
+   "id": "setting:backends/Capacity governor",
+   "keywords": "coordination",
    "kind": "setting",
-   "label": "Control Center (Backends)",
+   "label": "Capacity governor (Models & backends)",
    "network": false,
    "where": "settings/backends"
   },
@@ -13604,7 +13574,7 @@
    "id": "setting:backends/Hermes Manager",
    "keywords": "hermes-manager",
    "kind": "setting",
-   "label": "Hermes Manager (Backends)",
+   "label": "Hermes Manager (Models & backends)",
    "network": true,
    "where": "settings/backends"
   },
@@ -13614,7 +13584,7 @@
    "id": "setting:backends/Model Router",
    "keywords": "router",
    "kind": "setting",
-   "label": "Model Router (Backends)",
+   "label": "Model Router (Models & backends)",
    "network": false,
    "where": "settings/backends"
   },
@@ -13624,7 +13594,7 @@
    "id": "setting:backends/Models & providers",
    "keywords": "models",
    "kind": "setting",
-   "label": "Models & providers (Backends)",
+   "label": "Models & providers (Models & backends)",
    "network": true,
    "where": "settings/backends"
   },
@@ -13634,207 +13604,177 @@
    "id": "setting:backends/Run setup again",
    "keywords": "do:wizard",
    "kind": "setting",
-   "label": "Run setup again (Backends)",
+   "label": "Run setup again (Models & backends)",
    "network": false,
    "where": "settings/backends"
   },
   {
-   "cloud": true,
-   "desc": "When cloud models help: the capacity governor (cloud-led / hybrid / local-only), budgets and usage.",
-   "id": "setting:cloud",
-   "keywords": "settings preferences",
-   "kind": "setting",
-   "label": "Settings: Cloud & capacity",
-   "network": true,
-   "where": "settings/cloud"
-  },
-  {
-   "cloud": true,
-   "desc": "The current mode, pinning it by hand, probes and handoff packs",
-   "id": "setting:cloud/Capacity governor",
-   "keywords": "coordination",
-   "kind": "setting",
-   "label": "Capacity governor (Cloud & capacity)",
-   "network": true,
-   "where": "settings/cloud"
-  },
-  {
-   "cloud": true,
+   "cloud": false,
    "desc": "Model use, allowances, blocks and resets",
-   "id": "setting:cloud/Usage & limits",
+   "id": "setting:backends/Usage & limits",
    "keywords": "usage",
    "kind": "setting",
-   "label": "Usage & limits (Cloud & capacity)",
-   "network": true,
-   "where": "settings/cloud"
+   "label": "Usage & limits (Models & backends)",
+   "network": false,
+   "where": "settings/backends"
   },
   {
    "cloud": false,
-   "desc": "Phones, other ABP installs, remote machines and networks.",
-   "id": "setting:devices",
+   "desc": "MCP servers, linked devices and remote access.",
+   "id": "setting:connections",
    "keywords": "settings preferences",
    "kind": "setting",
-   "label": "Settings: Devices & linked servers",
-   "network": true,
-   "where": "settings/devices"
+   "label": "Settings: Connections",
+   "network": false,
+   "where": "settings/connections"
   },
   {
    "cloud": false,
    "desc": "Link your real browser",
-   "id": "setting:devices/Browser",
+   "id": "setting:connections/Browser",
    "keywords": "browser",
    "kind": "setting",
-   "label": "Browser (Devices & linked servers)",
+   "label": "Browser (Connections)",
    "network": true,
-   "where": "settings/devices"
+   "where": "settings/connections"
   },
   {
    "cloud": false,
    "desc": "Other AgenticBotPlatform installs",
-   "id": "setting:devices/Linked Servers",
+   "id": "setting:connections/Linked Servers",
    "keywords": "servers",
    "kind": "setting",
-   "label": "Linked Servers (Devices & linked servers)",
+   "label": "Linked Servers (Connections)",
    "network": true,
-   "where": "settings/devices"
+   "where": "settings/connections"
   },
   {
    "cloud": false,
    "desc": "Pair and manage devices",
-   "id": "setting:devices/Mobile",
+   "id": "setting:connections/Mobile",
    "keywords": "mobile",
    "kind": "setting",
-   "label": "Mobile (Devices & linked servers)",
+   "label": "Mobile (Connections)",
    "network": true,
-   "where": "settings/devices"
-  },
-  {
-   "cloud": false,
-   "desc": "Keep awake and wake machines",
-   "id": "setting:devices/Power",
-   "keywords": "power",
-   "kind": "setting",
-   "label": "Power (Devices & linked servers)",
-   "network": true,
-   "where": "settings/devices"
+   "where": "settings/connections"
   },
   {
    "cloud": false,
    "desc": "SSH connections",
-   "id": "setting:devices/SSH Toolkit",
+   "id": "setting:connections/SSH Toolkit",
    "keywords": "ssh-toolkit",
    "kind": "setting",
-   "label": "SSH Toolkit (Devices & linked servers)",
-   "network": true,
-   "where": "settings/devices"
+   "label": "SSH Toolkit (Connections)",
+   "network": false,
+   "where": "settings/connections"
   },
   {
    "cloud": false,
    "desc": "Messages and files between devices",
-   "id": "setting:devices/Server Chat",
+   "id": "setting:connections/Server Chat",
    "keywords": "server-chat",
    "kind": "setting",
-   "label": "Server Chat (Devices & linked servers)",
-   "network": true,
-   "where": "settings/devices"
+   "label": "Server Chat (Connections)",
+   "network": false,
+   "where": "settings/connections"
   },
   {
    "cloud": false,
    "desc": "Tailnet, Serve and Funnel",
-   "id": "setting:devices/Tailscale",
+   "id": "setting:connections/Tailscale",
    "keywords": "tailscale",
    "kind": "setting",
-   "label": "Tailscale (Devices & linked servers)",
+   "label": "Tailscale (Connections)",
    "network": true,
-   "where": "settings/devices"
+   "where": "settings/connections"
   },
   {
    "cloud": false,
    "desc": "Encrypted messages and files",
-   "id": "setting:devices/TransferDaemon",
+   "id": "setting:connections/TransferDaemon",
    "keywords": "transferdaemon",
    "kind": "setting",
-   "label": "TransferDaemon (Devices & linked servers)",
+   "label": "TransferDaemon (Connections)",
    "network": true,
-   "where": "settings/devices"
+   "where": "settings/connections"
   },
   {
    "cloud": false,
-   "desc": "The conductor (planner, confined workers, reviewer, push queue), swarms and evaluation.",
-   "id": "setting:factory",
+   "desc": "How long records are kept, and every way back to an earlier configuration.",
+   "id": "setting:data",
    "keywords": "settings preferences",
    "kind": "setting",
-   "label": "Settings: Factory",
+   "label": "Settings: Data & backups",
    "network": false,
-   "where": "settings/factory"
+   "where": "settings/data"
   },
   {
    "cloud": false,
-   "desc": "Integration branches waiting for approval; nothing pushes without it",
-   "id": "setting:factory/Conductor & push queue",
-   "keywords": "coordination",
+   "desc": "Every config change and a way back",
+   "id": "setting:data/Config history",
+   "keywords": "card:config-backups-card",
    "kind": "setting",
-   "label": "Conductor & push queue (Factory)",
-   "network": true,
-   "where": "settings/factory"
-  },
-  {
-   "cloud": false,
-   "desc": "Agent eval results",
-   "id": "setting:factory/Evals",
-   "keywords": "evals",
-   "kind": "setting",
-   "label": "Evals (Factory)",
+   "label": "Config history (Data & backups)",
    "network": false,
-   "where": "settings/factory"
+   "where": "settings/data"
   },
   {
    "cloud": false,
-   "desc": "Per-bot task boards",
-   "id": "setting:factory/Kanban",
-   "keywords": "kanban",
+   "desc": "Size, maintenance and queries",
+   "id": "setting:data/Database",
+   "keywords": "database",
    "kind": "setting",
-   "label": "Kanban (Factory)",
+   "label": "Database (Data & backups)",
    "network": false,
-   "where": "settings/factory"
+   "where": "settings/data"
   },
   {
    "cloud": false,
-   "desc": "Multi-bot orchestration",
-   "id": "setting:factory/Swarms",
-   "keywords": "swarms",
+   "desc": "Browse the server's files",
+   "id": "setting:data/Files",
+   "keywords": "files",
    "kind": "setting",
-   "label": "Swarms (Factory)",
+   "label": "Files (Data & backups)",
    "network": false,
-   "where": "settings/factory"
+   "where": "settings/data"
   },
   {
    "cloud": false,
-   "desc": "What each agent run did",
-   "id": "setting:factory/Traces",
-   "keywords": "traces",
+   "desc": "How long records are kept, auto-vacuum",
+   "id": "setting:data/Retention",
+   "keywords": "card:retention-vacuum-days",
    "kind": "setting",
-   "label": "Traces (Factory)",
+   "label": "Retention (Data & backups)",
    "network": false,
-   "where": "settings/factory"
+   "where": "settings/data"
   },
   {
    "cloud": false,
-   "desc": "ModelMistress (the local model hub), Agentic Workspace's defaults and the other local runtimes.",
+   "desc": "Save and restore the whole configuration",
+   "id": "setting:data/Snapshots",
+   "keywords": "card:snapshots-card",
+   "kind": "setting",
+   "label": "Snapshots (Data & backups)",
+   "network": false,
+   "where": "settings/data"
+  },
+  {
+   "cloud": false,
+   "desc": "File server, parity, backups",
+   "id": "setting:data/Storage",
+   "keywords": "storage",
+   "kind": "setting",
+   "label": "Storage (Data & backups)",
+   "network": false,
+   "where": "settings/data"
+  },
+  {
+   "cloud": false,
+   "desc": "The runtimes that run models on this computer.",
    "id": "setting:local-models",
    "keywords": "settings preferences",
    "kind": "setting",
    "label": "Settings: Local models",
-   "network": false,
-   "where": "settings/local-models"
-  },
-  {
-   "cloud": false,
-   "desc": "Default model, agent type, autonomy, cloud assist and worktrees for new sessions (below)",
-   "id": "setting:local-models/Agentic Workspace defaults",
-   "keywords": "card:sh-localchat",
-   "kind": "setting",
-   "label": "Agentic Workspace defaults (Local models)",
    "network": false,
    "where": "settings/local-models"
   },
@@ -13870,7 +13810,7 @@
   },
   {
    "cloud": false,
-   "desc": "The hub: install, update, start, its models and settings",
+   "desc": "The local model hub: install, update, start, its models and settings",
    "id": "setting:local-models/Modules (ModelMistress)",
    "keywords": "modules",
    "kind": "setting",
@@ -13890,203 +13830,233 @@
   },
   {
    "cloud": false,
-   "desc": "Chat platforms and the bots on them.",
-   "id": "setting:platforms",
+   "desc": "Turn the Ollama page, tools and models on or off",
+   "id": "setting:local-models/Ollama",
+   "keywords": "card:sh-ollama",
+   "kind": "setting",
+   "label": "Ollama (Local models)",
+   "network": false,
+   "where": "settings/local-models"
+  },
+  {
+   "cloud": false,
+   "desc": "Where agents run when they change files or run commands, and the second agent that joins Factory runs. For any agent.",
+   "id": "setting:sandbox",
    "keywords": "settings preferences",
    "kind": "setting",
-   "label": "Settings: Platforms & bots",
+   "label": "Settings: Sandbox & helper agent",
    "network": false,
-   "where": "settings/platforms"
+   "where": "settings/sandbox"
   },
   {
    "cloud": false,
-   "desc": "Bot instances, their platforms and agents",
-   "id": "setting:platforms/Bots",
-   "keywords": "bots",
+   "desc": "Integration branches waiting for approval; nothing pushes without it",
+   "id": "setting:sandbox/Conductor & push queue",
+   "keywords": "coordination",
    "kind": "setting",
-   "label": "Bots (Platforms & bots)",
-   "network": false,
-   "where": "settings/platforms"
+   "label": "Conductor & push queue (Sandbox & helper agent)",
+   "network": true,
+   "where": "settings/sandbox"
   },
   {
    "cloud": false,
-   "desc": "Legacy single-bot config",
-   "id": "setting:platforms/Platforms",
-   "keywords": "platforms",
+   "desc": "Agent eval results",
+   "id": "setting:sandbox/Evals",
+   "keywords": "evals",
    "kind": "setting",
-   "label": "Platforms (Platforms & bots)",
+   "label": "Evals (Sandbox & helper agent)",
    "network": false,
-   "where": "settings/platforms"
+   "where": "settings/sandbox"
   },
   {
    "cloud": false,
-   "desc": "Talk to any connected bot (Chat with Bot)",
-   "id": "setting:platforms/Remote Bot Chat",
-   "keywords": "chat",
+   "desc": "Which agent helps in Factory runs, what it does, the sandbox and its internet access",
+   "id": "setting:sandbox/Helper agent and sandbox",
+   "keywords": "card:sh-sandbox",
    "kind": "setting",
-   "label": "Remote Bot Chat (Platforms & bots)",
+   "label": "Helper agent and sandbox (Sandbox & helper agent)",
    "network": false,
-   "where": "settings/platforms"
+   "where": "settings/sandbox"
   },
   {
    "cloud": false,
-   "desc": "The local assistant for server management",
-   "id": "setting:platforms/Support Bot",
-   "keywords": "support-bot",
+   "desc": "Task boards per bot",
+   "id": "setting:sandbox/Kanban",
+   "keywords": "kanban",
    "kind": "setting",
-   "label": "Support Bot (Platforms & bots)",
+   "label": "Kanban (Sandbox & helper agent)",
    "network": false,
-   "where": "settings/platforms"
-  },
-  {
-   "cloud": false,
-   "desc": "Support Bot phrases and bot instructions",
-   "id": "setting:platforms/Training",
-   "keywords": "training",
-   "kind": "setting",
-   "label": "Training (Platforms & bots)",
-   "network": false,
-   "where": "settings/platforms"
-  },
-  {
-   "cloud": false,
-   "desc": "Confinement, what is running, the emergency stops, credentials.",
-   "id": "setting:safety",
-   "keywords": "settings preferences",
-   "kind": "setting",
-   "label": "Settings: Safety",
-   "network": false,
-   "where": "settings/safety"
-  },
-  {
-   "cloud": false,
-   "desc": "Who may talk to the bots",
-   "id": "setting:safety/Allowlisted users",
-   "keywords": "control",
-   "kind": "setting",
-   "label": "Allowlisted users (Safety)",
-   "network": false,
-   "where": "settings/safety"
-  },
-  {
-   "cloud": false,
-   "desc": "Crash reports, processes, support bundle",
-   "id": "setting:safety/Diagnostics",
-   "keywords": "diagnostics",
-   "kind": "setting",
-   "label": "Diagnostics (Safety)",
-   "network": false,
-   "where": "settings/safety"
-  },
-  {
-   "cloud": false,
-   "desc": "Engage or release the agent emergency stop",
-   "id": "setting:safety/Emergency stop",
-   "keywords": "do:estop",
-   "kind": "setting",
-   "label": "Emergency stop (Safety)",
-   "network": false,
-   "where": "settings/safety"
+   "where": "settings/sandbox"
   },
   {
    "cloud": false,
    "desc": "What ABP has running, cells and limits",
-   "id": "setting:safety/Sandbox",
+   "id": "setting:sandbox/Sandbox activity",
    "keywords": "sns",
    "kind": "setting",
-   "label": "Sandbox (Safety)",
+   "label": "Sandbox activity (Sandbox & helper agent)",
    "network": false,
-   "where": "settings/safety"
+   "where": "settings/sandbox"
   },
   {
    "cloud": false,
-   "desc": "Logins the browser agent may use",
-   "id": "setting:safety/Vault",
-   "keywords": "vault",
+   "desc": "Several bots on one goal",
+   "id": "setting:sandbox/Swarms",
+   "keywords": "swarms",
    "kind": "setting",
-   "label": "Vault (Safety)",
+   "label": "Swarms (Sandbox & helper agent)",
    "network": false,
-   "where": "settings/safety"
+   "where": "settings/sandbox"
   },
   {
    "cloud": false,
-   "desc": "ABP's database, retention and the file server.",
-   "id": "setting:storage",
+   "desc": "What each agent run did",
+   "id": "setting:sandbox/Traces",
+   "keywords": "traces",
+   "kind": "setting",
+   "label": "Traces (Sandbox & helper agent)",
+   "network": false,
+   "where": "settings/sandbox"
+  },
+  {
+   "cloud": false,
+   "desc": "The server itself: processes, updates, the environment file and logs.",
+   "id": "setting:system",
    "keywords": "settings preferences",
    "kind": "setting",
-   "label": "Settings: Storage",
+   "label": "Settings: System",
    "network": false,
-   "where": "settings/storage"
+   "where": "settings/system"
   },
   {
    "cloud": false,
-   "desc": "Storage and maintenance",
-   "id": "setting:storage/Database",
-   "keywords": "database",
+   "desc": "Health, latency and errors",
+   "id": "setting:system/Connections & Telemetry",
+   "keywords": "telemetry",
    "kind": "setting",
-   "label": "Database (Storage)",
+   "label": "Connections & Telemetry (System)",
    "network": false,
-   "where": "settings/storage"
+   "where": "settings/system"
   },
   {
    "cloud": false,
-   "desc": "Browse the server's files",
-   "id": "setting:storage/Files",
-   "keywords": "files",
+   "desc": "Crash reports, processes, support bundle",
+   "id": "setting:system/Diagnostics",
+   "keywords": "diagnostics",
    "kind": "setting",
-   "label": "Files (Storage)",
+   "label": "Diagnostics (System)",
    "network": false,
-   "where": "settings/storage"
+   "where": "settings/system"
   },
   {
    "cloud": false,
-   "desc": "How long records are kept, auto-vacuum",
-   "id": "setting:storage/Retention",
-   "keywords": "card:retention-vacuum-days",
+   "desc": "The .env file ABP reads",
+   "id": "setting:system/Environment",
+   "keywords": "card:env-editor",
    "kind": "setting",
-   "label": "Retention (Storage)",
+   "label": "Environment (System)",
    "network": false,
-   "where": "settings/storage"
+   "where": "settings/system"
   },
   {
    "cloud": false,
-   "desc": "File server, parity, backups",
-   "id": "setting:storage/Storage",
-   "keywords": "storage",
+   "desc": "Take in changed code without a restart",
+   "id": "setting:system/Hot reload",
+   "keywords": "card:hotreload-card",
    "kind": "setting",
-   "label": "Storage (Storage)",
+   "label": "Hot reload (System)",
    "network": false,
-   "where": "settings/storage"
+   "where": "settings/system"
   },
   {
    "cloud": false,
-   "desc": "New versions and keeping ABP healthy.",
-   "id": "setting:updates",
-   "keywords": "settings preferences",
+   "desc": "Queue, history and backends",
+   "id": "setting:system/Jobs",
+   "keywords": "jobs",
    "kind": "setting",
-   "label": "Settings: Updates",
-   "network": true,
-   "where": "settings/updates"
+   "label": "Jobs (System)",
+   "network": false,
+   "where": "settings/system"
   },
   {
    "cloud": false,
-   "desc": "Hot reload and health checks",
-   "id": "setting:updates/Resilience",
+   "desc": "Streaming tail",
+   "id": "setting:system/Live Logs",
+   "keywords": "logs",
+   "kind": "setting",
+   "label": "Live Logs (System)",
+   "network": false,
+   "where": "settings/system"
+  },
+  {
+   "cloud": false,
+   "desc": "Keep awake and wake machines",
+   "id": "setting:system/Power",
+   "keywords": "power",
+   "kind": "setting",
+   "label": "Power (System)",
+   "network": false,
+   "where": "settings/system"
+  },
+  {
+   "cloud": false,
+   "desc": "Health checks and recovery",
+   "id": "setting:system/Resilience",
    "keywords": "resilience",
    "kind": "setting",
-   "label": "Resilience (Updates)",
-   "network": true,
-   "where": "settings/updates"
+   "label": "Resilience (System)",
+   "network": false,
+   "where": "settings/system"
   },
   {
    "cloud": false,
    "desc": "Check for and install the latest version",
-   "id": "setting:updates/Updates",
+   "id": "setting:system/Updates",
    "keywords": "updates",
    "kind": "setting",
-   "label": "Updates (Updates)",
+   "label": "Updates (System)",
    "network": true,
-   "where": "settings/updates"
+   "where": "settings/system"
+  },
+  {
+   "cloud": false,
+   "desc": "What a new Agentic Workspace session starts with.",
+   "id": "setting:workspace",
+   "keywords": "settings preferences",
+   "kind": "setting",
+   "label": "Settings: Workspace",
+   "network": false,
+   "where": "settings/workspace"
+  },
+  {
+   "cloud": false,
+   "desc": "Default model, agent type, autonomy, cloud assist, worktrees, compaction, auto-archive",
+   "id": "setting:workspace/Agentic Workspace defaults",
+   "keywords": "card:sh-localchat",
+   "kind": "setting",
+   "label": "Agentic Workspace defaults (Workspace)",
+   "network": false,
+   "where": "settings/workspace"
+  },
+  {
+   "cloud": false,
+   "desc": "Notes from recordings and transcripts, the model that writes them and who may read them",
+   "id": "setting:workspace/Meetings",
+   "keywords": "meetings",
+   "kind": "setting",
+   "label": "Meetings (Workspace)",
+   "network": false,
+   "where": "settings/workspace"
+  },
+  {
+   "cloud": false,
+   "desc": "Past conversations",
+   "id": "setting:workspace/Sessions",
+   "keywords": "sessions",
+   "kind": "setting",
+   "label": "Sessions (Workspace)",
+   "network": false,
+   "where": "settings/workspace"
   }
  ]
 }
