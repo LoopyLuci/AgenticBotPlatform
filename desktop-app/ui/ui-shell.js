@@ -157,8 +157,8 @@
   }
 
   // ---- a long page's own tabs --------------------------------------------------------------------------------------------
-  // <section data-tabs="First|Second"> with data-tab="First" on its blocks: one tab's blocks show at a time. A block without
-  // data-tab shows on every tab. #page/second opens one directly.
+  // <section data-tabs="First|Second"> with data-page-tab="First" on its blocks: one tab's blocks show at a time. A block without
+  // data-page-tab shows on every tab. #page/second opens one directly.
   var slug = function (t) { return t.toLowerCase().replace(/[^a-z0-9]+/g, '-'); };
   function tabs(sec) {
     var names = sec.dataset.tabs.split('|');
@@ -184,7 +184,7 @@
         b.setAttribute('aria-selected', String(on));
         b.tabIndex = on ? 0 : -1;
       });
-      sec.querySelectorAll('[data-tab]').forEach(function (x) { x.classList.toggle('tab-off', slug(x.dataset.tab) !== id); });
+      sec.querySelectorAll('[data-page-tab]').forEach(function (x) { x.classList.toggle('tab-off', slug(x.dataset.pageTab) !== id); });
     }
     bar.addEventListener('click', function (ev) { var b = ev.target.closest('button'); if (b) ABP.showPage(sec.id + '/' + b.dataset.go); });
     bar.addEventListener('keydown', function (ev) {
@@ -197,7 +197,7 @@
     ABP.subPage = ABP.subPage || {};
     ABP.reveal = ABP.reveal || {};
     ABP.subPage[sec.id] = function (sub) { show(sub || sec.dataset.tabOn || slug(names[0])); };
-    ABP.reveal[sec.id] = function (el) { var x = el.closest('[data-tab]'); if (x) show(slug(x.dataset.tab)); };
+    ABP.reveal[sec.id] = function (el) { var x = el.closest('[data-page-tab]'); if (x) show(slug(x.dataset.pageTab)); };
     show(slug(names[0]));
   }
 

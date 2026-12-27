@@ -6,9 +6,9 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 |---|---|
 | page | 64 |
 | action | 102 |
-| route | 1157 |
+| route | 1159 |
 | module | 10 |
-| setting | 72 |
+| setting | 73 |
 
 ## Pages
 
@@ -101,6 +101,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 | Workflows (Agents & access) | Steps you draw that bots carry out, their schedules and runs | `settings/agents` |  |
 | Settings: Appearance | How ABP looks on this device, and its keyboard shortcuts. | `settings/appearance` |  |
 | Customize UI (Appearance) | Describe a change, preview, apply | `settings/appearance` |  |
+| Install as an app (Appearance) | ABP in its own window on this device, or on a phone, through the browser | `settings/appearance` |  |
 | Keyboard shortcuts (Appearance) | Every shortcut, and changing them | `settings/appearance` |  |
 | Studio (Appearance) | Change the UI, see it live | `settings/appearance` |  |
 | Theme and colours (Appearance) | Light or dark, colour themes, your own colours, accent, scale, density, icon (this device only) | `settings/appearance` |  |
@@ -919,7 +920,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 - `POST /api/likeness/uploads` Likeness Upload
 - `PUT /api/likeness/settings` Likeness Settings
 
-### local-chat (50)
+### local-chat (52)
 
 - `DELETE /api/local-chat/groups/{gid}` Local Chat Group Delete
 - `DELETE /api/local-chat/sessions/{sid}` Local Chat Delete
@@ -927,6 +928,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 - `GET /api/local-chat/events` Local Chat Events
 - `GET /api/local-chat/grok-mode` Local Chat Grok Mode
 - `GET /api/local-chat/groups` Local Chat Groups
+- `GET /api/local-chat/helper` Local Chat Helper
 - `GET /api/local-chat/import` Local Chat Import Status
 - `GET /api/local-chat/import/library` Local Chat Import Library
 - `GET /api/local-chat/models` Local Chat Models
@@ -970,6 +972,7 @@ Everything ABP can do, generated from the sources by `python scripts/gen_capabil
 - `POST /api/local-chat/sessions/{sid}/worktree/sync` Local Chat Worktree Sync
 - `POST /api/local-chat/worktrees/prune` Local Chat Worktrees Prune
 - `PUT /api/local-chat/grok-mode` Local Chat Set Grok Mode
+- `PUT /api/local-chat/helper` Local Chat Set Helper
 - `PUT /api/local-chat/import` Local Chat Import Settings
 
 ### localai (26)

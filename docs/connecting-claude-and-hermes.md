@@ -36,9 +36,9 @@ token conflict described below.
 2. Sign in once, normally, so it's a working, logged-in install.
 3. Agentic Bot Platform auto-detects the install path. If detection fails, set
    `CLAUDE_DESKTOP_EXE` in `.env` to the full path of the executable
-   (Control Center → Environment → **Edit .env contents**, or the setup
+   (Settings → Environment → **Edit .env contents**, or the setup
    wizard).
-4. Verify: Control Center's **Connections & Telemetry** card shows
+4. Verify: Settings' **Connections & Telemetry** card shows
    `backend · ui` readiness, or ask the Support Bot `"check claude
    desktop setup"` / run `/status` — either way you want to see `ui:
    ready`, not `ui: not set up (...)`.
@@ -63,7 +63,7 @@ token conflict described below.
    entry under **API Keys** or **Auth Providers** for whatever provider
    you configured. `hermes doctor` gives a deeper diagnostic pass if
    something looks wrong.
-4. Verify Agentic Bot Platform sees it: Control Center's **Connections & Telemetry**
+4. Verify Agentic Bot Platform sees it: Settings' **Connections & Telemetry**
    card should show `backend · hermes_cli` and `backend · hermes_gateway`
    as ready (this just checks that `hermes` resolves on `PATH` — it does
    **not** independently verify auth, so step 3 above is still worth
@@ -259,7 +259,7 @@ abp bots list          # the "served_by" column on any bot a Hermes gateway serv
 
 - [ ] `hermes status` (or `hermes doctor`) shows a real model/provider and
       valid auth, independent of Agentic Bot Platform.
-- [ ] Control Center's Connections & Telemetry card (or Support Bot
+- [ ] Settings' Connections & Telemetry card (or Support Bot
       `"status"`) shows `ready` for every backend you actually use.
 - [ ] No platform token is polled by two programs: either no token appears in
       both a Agentic Bot Platform bot instance's credentials *and* Hermes's own

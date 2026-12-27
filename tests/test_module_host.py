@@ -44,7 +44,7 @@ def test_module_host_is_identical_in_both_front_ends():
 
 def test_every_shared_panel_file_is_identical_in_both_front_ends():
     for f in sorted(WEB.glob("*.js")):
-        if f.name == "dashboard.js":
+        if f.name in ("dashboard.js", "pwa.js", "sw.js"):      # the last two install the web page; the desktop app is one already
             continue
         other = DESKTOP / f.name
         assert other.exists(), f.name

@@ -4,8 +4,8 @@
   "action": 102,
   "module": 10,
   "page": 64,
-  "route": 1157,
-  "setting": 72
+  "route": 1159,
+  "setting": 73
  },
  "entries": [
   {
@@ -4817,6 +4817,16 @@
    "label": "Local Chat Groups",
    "network": false,
    "where": "GET /api/local-chat/groups"
+  },
+  {
+   "cloud": false,
+   "desc": "API (local-chat)",
+   "id": "route:GET /api/local-chat/helper",
+   "keywords": "local-chat",
+   "kind": "route",
+   "label": "Local Chat Helper",
+   "network": false,
+   "where": "GET /api/local-chat/helper"
   },
   {
    "cloud": false,
@@ -12981,6 +12991,16 @@
   {
    "cloud": false,
    "desc": "API (local-chat)",
+   "id": "route:PUT /api/local-chat/helper",
+   "keywords": "local-chat",
+   "kind": "route",
+   "label": "Local Chat Set Helper",
+   "network": false,
+   "where": "PUT /api/local-chat/helper"
+  },
+  {
+   "cloud": false,
+   "desc": "API (local-chat)",
    "id": "route:PUT /api/local-chat/import",
    "keywords": "local-chat",
    "kind": "route",
@@ -13515,6 +13535,16 @@
    "keywords": "customize",
    "kind": "setting",
    "label": "Customize UI (Appearance)",
+   "network": false,
+   "where": "settings/appearance"
+  },
+  {
+   "cloud": false,
+   "desc": "ABP in its own window on this device, or on a phone, through the browser",
+   "id": "setting:appearance/Install as an app",
+   "keywords": "card:pwa-card",
+   "kind": "setting",
+   "label": "Install as an app (Appearance)",
    "network": false,
    "where": "settings/appearance"
   },

@@ -62,7 +62,19 @@ def _open(browser, app, which: str, errors: list):
 
 
 def _shown(page, unit: str) -> bool:
-    return page.locator(NAV.format(unit)).is_visible()
+    """The menu offers the page once its area is open: the entry is not hidden, and neither is the area that holds it."""
+    return page.evaluate(
+        "(sel) => { const e = document.querySelector(sel), a = e && e.closest('.nav-area'); "
+        "return !!e && getComputedStyle(e).display !== 'none' && (!a || getComputedStyle(a).display !== 'none'); }",
+        NAV.format(unit))
+
+
+def _follow(page, selector: str) -> None:
+    """Click a menu entry as a person does: open its area first when that is closed."""
+    link = page.locator(selector)
+    if not link.is_visible():
+        link.locator("xpath=ancestor::div[@data-area]").locator(".nav-area-btn").click()
+    link.click()
 
 
 def _wait_shown(page, unit: str, shown: bool, timeout: int = 4000) -> None:
@@ -111,9 +123,7 @@ def test_with_no_units_no_area_is_shown_and_the_core_pages_work(real_app, browse
         assert not _shown(page, unit), unit
         assert not page.locator(f'section[data-unit="{unit}"]').is_visible(), unit
     for core in ("overview", "chat", "models", "logs"):
-        link = page.locator(f'#sidenav a[href="#{core}"]')
-        assert link.is_visible(), core
-        link.click()
+        _follow(page, f'#sidenav a[href="#{core}"]')
         page.wait_for_function(f"location.hash === '#{core}'", timeout=5_000)
         assert page.locator(f"section#{core}").count() == 1
     _quiet(page)
@@ -170,7 +180,7 @@ def test_an_open_area_page_whose_unit_is_unloaded_says_so(real_app, browser, whi
     errors: list = []
     page = _open(browser, app, which, errors)
     _wait_socket(page)
-    page.locator(NAV.format("hosting")).click()
+    _follow(page, NAV.format("hosting"))
     page.wait_for_function("location.hash === '#hosting'", timeout=5_000)
     filled = "document.getElementById('hsp-root').querySelector('.hsp-tabs, .hsp-card, button') !== null"
     page.wait_for_function(filled, timeout=20_000)      # a sidebar click loads the page, and only then is it open
@@ -178,7 +188,7 @@ def test_an_open_area_page_whose_unit_is_unloaded_says_so(real_app, browser, whi
     assert app.unload("hosting").json()["ok"]
     page.wait_for_function(
         "document.body.textContent.indexOf('This module was unloaded') >= 0", timeout=3_000)
-    assert not page.locator(NAV.format("hosting")).is_visible()
+    assert not _shown(page, "hosting")
     assert app.load("hosting").json()["ok"]
     _wait_shown(page, "hosting", True)
     page.wait_for_function("document.querySelector('[data-module-unloaded-note]') === null", timeout=3_000)
@@ -195,7 +205,7 @@ def test_a_reader_who_moved_on_is_not_pulled_back_to_a_reloaded_page(real_app, b
     app = real_app("all")
     page = _open(browser, app, "dashboard", [])
     _wait_socket(page)
-    page.locator(NAV.format("hosting")).click()
+    _follow(page, NAV.format("hosting"))
     page.wait_for_function("ABP.isShown('hosting')", timeout=20_000)
     assert app.unload("hosting").json()["ok"]
     page.wait_for_function("document.querySelector('[data-module-unloaded-note]') !== null", timeout=5_000)
@@ -211,7 +221,7 @@ def test_a_reader_who_moved_on_is_not_pulled_back_to_a_reloaded_page(real_app, b
 def test_a_page_whose_unit_was_gone_for_less_than_a_frame_loads_afresh(real_app, browser):
     app = real_app("all")
     page = _open(browser, app, "dashboard", [])
-    page.locator(NAV.format("hosting")).click()
+    _follow(page, NAV.format("hosting"))
     page.wait_for_function("ABP.isShown('hosting')", timeout=20_000)
     page.wait_for_function("document.querySelector('#hsp-root .hsp-tabs') !== null", timeout=20_000)
     page.evaluate("""() => { document.getElementById('hsp-root').textContent = 'stale';

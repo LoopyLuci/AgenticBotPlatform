@@ -47,6 +47,8 @@ def test_no_two_panels_share_a_stylesheet_id(folder):
 def test_a_panel_never_waits_for_the_address_to_change(folder):
     waiting = []
     for p in _panels(folder):
+        if p.name == "ui-shell.js":
+            continue                                             # it is what turns an address into a page
         text = p.read_text(encoding="utf-8")
         if "'hashchange'" in text and "IntersectionObserver" not in text and "ABP.whenShown(" not in text:
             waiting.append(p.name)

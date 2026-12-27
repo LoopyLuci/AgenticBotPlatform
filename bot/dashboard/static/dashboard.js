@@ -2,9 +2,12 @@
 // it is a file so the page's Content-Security-Policy can forbid inline script.
 const state = { jobFilter: 'all', logLevel: 'all', configCache: null };
 
-// Never typed in: the server places the auto-generated token in this page when it is loaded from this machine
-// (bot/dashboard/server.py, _page_with_token).
-function getToken() { return window.__ABP_TOKEN__ || ''; }
+// The dashboard token is never typed in: the server places it in this page when it is loaded from this machine
+// (bot/dashboard/server.py, _page_with_token). On another device the page uses that device's own pairing key (pwa.js).
+function getToken() {
+  if (window.__ABP_TOKEN__) return window.__ABP_TOKEN__;
+  try { return localStorage.getItem('abp-device-key') || ''; } catch (_e) { return ''; }
+}
 
 // ---- network guard ---------------------------------------------------------
 // Every api() request times out (a wedged server must not pile up hanging
@@ -29,6 +32,7 @@ async function _timedFetch(url, opts) {
     return res;
   } catch (e) {
     _netFailed();
+    if (ctl.signal.aborted) throw new Error('ABP did not answer within ' + API_TIMEOUT_MS / 1000 + ' seconds. It may be busy; try again.');
     throw e;
   } finally {
     clearTimeout(timer);
@@ -44,7 +48,8 @@ async function api(path, opts = {}) {
   }
   const res = await _timedFetch(path, Object.assign({}, opts, { headers }));
   if (res.status === 401 || res.status === 503) {
-    showAuthNotice();
+    if (!(res.status === 401 && window.ABP.signIn && window.ABP.signIn(path))) showAuthNotice();
+    else if (token) throw new Error('Only the ABP computer itself can show or change this.');
     throw new Error('unauthorized');
   }
   if (!res.ok) throw new Error(await res.text());
@@ -645,8 +650,10 @@ async function refreshConfig() {
       : '(not set) — leave blank to keep unchanged';
   }
 
-  document.getElementById('config-history').innerHTML = cfg.history.map(h => `
-    <div class="tlitem"><div class="v">v${h.version}</div><div class="d">${esc(h.summary)}</div><div class="m">${fmtTime(h.ts)} · ${esc(h.actor)}</div></div>`).join('')
+  const change = (t) => (t.length > 180 ? `<details class="tl-long"><summary>${esc(t.slice(0, 160))}…</summary>${esc(t)}</details>` : esc(t));
+  const historyEl = document.getElementById('config-history');
+  if (!historyEl.querySelector('details[open]')) historyEl.innerHTML = cfg.history.map(h => `
+    <div class="tlitem"><div class="v">v${h.version}</div><div class="d">${change(h.summary || '')}</div><div class="m">${fmtTime(h.ts)} · ${esc(h.actor)}</div></div>`).join('')
     || '<p class="cardnote">No reloads recorded yet.</p>';
 
   refreshModels();
@@ -1341,10 +1348,11 @@ document.querySelectorAll('#log-filter button').forEach(btn => btn.onclick = () 
 
 
 // ---- section-aware polling -------------------------------------------------
-// The page is one long scroll of sections, and most pollers only feed one of
+// One section shows at a time, and most pollers only feed one of
 // them. A poller registered with section ids runs only while one of those
-// sections is on (or near) screen, and refreshes the moment it scrolls into
-// view, so the data is never stale when looked at. Pollers without sections
+// sections is on (or near) screen, and refreshes the moment it comes into
+// view, so the data is never stale when looked at and starting ABP asks only
+// for the page that is open. Pollers without sections
 // (the top-bar status pills) always run. Without IntersectionObserver
 // everything polls, as before.
 const _onScreen = new Set();
@@ -1375,6 +1383,20 @@ window.__abpObserveSection = function (s, on) {
 };
 
 // ------------------------------------------------------------------- boot
+// Runs fn each time one of the sections comes on screen, and now if one already is.
+function _whenOnScreen(fn, sections) {
+  sections.forEach((s) => { if (!_sectionPollers.has(s)) _sectionPollers.set(s, []); _sectionPollers.get(s).push(fn); });
+  if (sections.length && (!_sectionObserver || sections.some((s) => _onScreen.has(s)))) Promise.resolve().then(fn).catch(() => {});
+}
+// For what a page needs once and must not load again over somebody's typing: a form's values, a list to pick from.
+function loadOnce(fn, ...sections) {
+  let asked = false;
+  _whenOnScreen(async () => {
+    if (asked) return;
+    asked = true;
+    try { await fn(); } catch (_e) { asked = false; }      // not answered: ask again the next time the page is opened
+  }, sections);
+}
 // Skips a poll tick while the tab/window isn't visible (backgrounded or
 // minimized) instead of hitting the server every few seconds for no one
 // to see — the interval itself keeps running (so it fires immediately on
@@ -1382,8 +1404,9 @@ window.__abpObserveSection = function (s, on) {
 function pollWhenVisible(fn, ms, ...sections) {
   // Single-flight: a tick still running (slow server) is not stacked on; and
   // while the server is unreachable, ticks wait out the backoff (see _net).
-  // With `sections`, it only ticks while one of them is on screen (see above).
-  sections.forEach((s) => { if (!_sectionPollers.has(s)) _sectionPollers.set(s, []); _sectionPollers.get(s).push(fn); });
+  // With `sections`, it first runs when one of them comes on screen, and then
+  // only ticks while one of them is (see above).
+  _whenOnScreen(fn, sections);
   let running = false;
   return setInterval(async () => {
     if (document.hidden || running || Date.now() < _net.until || window.ABP.menuOpen()) return;      // an open list stays open
@@ -1393,9 +1416,10 @@ function pollWhenVisible(fn, ms, ...sections) {
   }, ms);
 }
 
+// What every page shows (the counts and warnings along the top), and whatever the open page itself shows.
 async function refreshAll() {
-  const tasks = [refreshOverview(), refreshJobsTable(), refreshJobsCharts(), refreshTelemetry(), refreshDatabase(), refreshConfig(), refreshMcp(), refreshAllowedUsers(), refreshLogs(), refreshEnv()];
-  await Promise.allSettled(tasks);
+  const open = [..._onScreen].flatMap((id) => _sectionPollers.get(id) || []);
+  await Promise.allSettled([refreshOverview, refreshTelemetry, ...new Set(open)].map((fn) => fn()));
 }
 // Boot ends in Local Chat, the first screen (and the first section of the page); a deep link (#jobs, ...) still wins.
 function landOnLocalChat() {
@@ -1408,84 +1432,60 @@ function startDashboard() {
   pollWhenVisible(refreshOverview, 5000);
   pollWhenVisible(refreshJobsTable, 5000, 'jobs');
   pollWhenVisible(refreshJobsCharts, 5000, 'jobs', 'overview');
-  pollWhenVisible(refreshTelemetry, 5000);
+  pollWhenVisible(refreshTelemetry, 30000);
+  pollWhenVisible(refreshTelemetry, 5000, 'telemetry', 'resilience');
   pollWhenVisible(refreshDatabase, 5000, 'database');
-  pollWhenVisible(refreshConfig, 5000);
+  pollWhenVisible(refreshConfig, 5000, 'settings', 'resilience');
   pollWhenVisible(refreshMcp, 5000, 'settings');
   pollWhenVisible(refreshAllowedUsers, 5000, 'settings');
   pollWhenVisible(refreshLogs, 5000, 'logs');
   pollWhenVisible(refreshEnv, 5000, 'settings');
-  refreshEnvEditor();
-  refreshEnvBackups();
+  loadOnce(refreshEnvEditor, 'settings');
+  loadOnce(refreshEnvBackups, 'settings');
   startChatPolling();
   startSessionsPolling();
-  refreshPlatforms();
   pollWhenVisible(refreshPlatforms, 15000, 'chat', 'platforms');
-  refreshPersonas();
-  refreshPlatformGuides();
-  refreshBots();
-  refreshBotsBackups();
+  loadOnce(refreshPersonas, 'bots');
+  loadOnce(refreshPlatformGuides, 'bots');
+  loadOnce(refreshBotsBackups, 'bots');
   pollWhenVisible(refreshBots, 15000, 'bots');
-  refreshPairing();
   pollWhenVisible(refreshPairing, 15000, 'bots');
-  refreshProviders();
-  pollWhenVisible(refreshProviders, 15000);
-  refreshProviderCatalog();
-  refreshModelsPage();
-  pollWhenVisible(refreshModelsPage, 30000);
-  refreshPlugins();
+  pollWhenVisible(refreshProviders, 15000, 'models');
+  loadOnce(refreshProviderCatalog, 'models');
+  pollWhenVisible(refreshModelsPage, 30000, 'models');
   pollWhenVisible(refreshPlugins, 15000, 'bots');
-  refreshSnapshots();
-  pollWhenVisible(refreshSnapshots, 15000);
-  refreshConfigBackups();
-  pollWhenVisible(refreshConfigBackups, 30000);
-  refreshCustomizeHistory();
-  refreshHotReload();
+  pollWhenVisible(refreshSnapshots, 15000, 'settings');
+  pollWhenVisible(refreshConfigBackups, 30000, 'settings');
+  loadOnce(refreshCustomizeHistory, 'customize');
   pollWhenVisible(refreshHotReload, 15000, 'settings');
-  refreshKanban();
   pollWhenVisible(refreshKanban, 15000, 'kanban');
-  refreshSchedules();
   pollWhenVisible(refreshSchedules, 15000, 'bots');
-  refreshSwarmInstanceLegend();
-  refreshSwarms();
-  refreshSwarmRuns();
+  loadOnce(refreshSwarmInstanceLegend, 'swarms');
+  loadOnce(refreshSwarmRuns, 'swarms');
   pollWhenVisible(refreshSwarms, 15000, 'swarms');
-  refreshSwarmToolsPanel();
   pollWhenVisible(refreshSwarmToolsPanel, 15000, 'swarms');
-  refreshContextDocs();
   pollWhenVisible(refreshContextDocs, 15000, 'swarms');
-  refreshDelegationActivity();
   pollWhenVisible(refreshDelegationActivity, 15000, 'swarms');
-  refreshSwarmBudget();
   pollWhenVisible(refreshSwarmBudget, 15000, 'swarms');
-  refreshSshToolkit();
   pollWhenVisible(refreshSshToolkit, 20000, 'ssh-toolkit');
-  refreshSshRecordings();
-  refreshDiagnostics();
+  loadOnce(refreshSshRecordings, 'ssh-toolkit');
   pollWhenVisible(refreshDiagnostics, 15000, 'diagnostics');
   connectLiveEventsSocket();
-  refreshMobileKeys();
   pollWhenVisible(refreshMobileKeys, 15000, 'mobile');
-  refreshNetworkInfoHint();
-  refreshFileRoots();
-  refreshPeers();
+  loadOnce(refreshNetworkInfoHint, 'mobile');
+  loadOnce(refreshFileRoots, 'files');
   pollWhenVisible(refreshPeers, 15000, 'servers');
-  refreshTrainingPhrases();
-  refreshTrainingHealth();
-  refreshTrainingPending();
-  refreshTrainingMisses();
-  refreshTrainingApproved();
-  refreshKnowledgeModules();
+  loadOnce(refreshTrainingApproved, 'training');
+  loadOnce(refreshKnowledgeModules, 'training');
   pollWhenVisible(refreshTrainingPhrases, 20000, 'training');
   pollWhenVisible(refreshTrainingHealth, 10000, 'training');
   pollWhenVisible(refreshTrainingPending, 20000, 'training');
   pollWhenVisible(refreshTrainingMisses, 20000, 'training');
   startServerChatPolling();
-  refreshAutomationInstances();
-  refreshHooks();
+  loadOnce(refreshAutomationInstances, 'agents', 'automation');
   pollWhenVisible(refreshHooks, 20000, 'automation');
-  refreshAgentSettings();
-  refreshAutoManagePanel();
+  loadOnce(refreshAgentSettings, 'agents');
+  loadOnce(refreshAutoManagePanel, 'automation');
 }
 
 // ---------------------------------------------------------- automation ---
@@ -2288,8 +2288,8 @@ function renderCanTargetCheckboxes(excludeId, checkedIds) {
 function refreshBotsCanTargetVisibility(mode) {
   lastAgentMode = mode;
   document.getElementById('bot-new-cantarget-help').textContent = mode === 'allowlist'
-    ? 'Bots this one manages as assistants. Control Center is in "Allowlist" agent-control mode, so this also restricts which instances it may command.'
-    : 'Bots this one manages as assistants, shown as an org chart on its card. (Control Center\'s agent-control mode isn\'t "Allowlist", so this list doesn\'t additionally restrict commanding.)';
+    ? 'Bots this one manages as assistants. Agent control (in Settings) is set to "Allowlist", so this also restricts which instances it may command.'
+    : 'Bots this one manages as assistants, shown as an org chart on its card. This list restricts nobody until Settings > Agents & access > Agent control is set to Allowlist.';
 }
 
 function _resetBotForm() {
@@ -3155,7 +3155,7 @@ async function refreshSwarmInstanceLegend() {
   document.dispatchEvent(new CustomEvent('abp:swarm-bots', { detail: swarmInstancesCache }));
   document.getElementById('swarm-instance-legend').textContent = swarmInstancesCache.length
     ? swarmInstancesCache.map(b => `${b.id}=${b.name}`).join(', ')
-    : 'none yet — add one in the Bots tab first';
+    : 'none yet — add one in the Bots page first';
 }
 
 async function refreshSwarms() {
@@ -3226,7 +3226,7 @@ async function refreshSwarmToolsPanel() {
       <td style="white-space:nowrap;">
         <button class="btn" data-swarm-tools-toggle="${r.id}" data-enabled="${r.swarm_tools_enabled}" style="padding:3px 8px; font-size:11px;">${r.swarm_tools_enabled ? 'Disable' : 'Enable'}</button>
       </td>
-    </tr>`).join('') : '<tr class="emptyrow"><td colspan="5">No Hermes-backed instances yet — add one in the Bots tab.</td></tr>';
+    </tr>`).join('') : '<tr class="emptyrow"><td colspan="5">No Hermes-backed instances yet — add one in the Bots page.</td></tr>';
 
   document.querySelectorAll('[data-swarm-tools-toggle]').forEach(btn => btn.onclick = async () => {
     const id = Number(btn.dataset.swarmToolsToggle);
@@ -4302,7 +4302,7 @@ function renderChatRecipients() {
   const ids = (inst.allowed_ids || []).map(String);
   if (!ids.length) {
     recipientSelect.innerHTML = '<option value="">no allowed users</option>';
-    note.textContent = `${inst.name} has no allowed user IDs — edit it in the Bots tab.`;
+    note.textContent = `${inst.name} has no allowed user IDs — edit it in the Bots page.`;
     return;
   }
   recipientSelect.innerHTML = ids.map(id => `<option value="${esc(id)}">${esc(id)}</option>`).join('');
@@ -4310,7 +4310,7 @@ function renderChatRecipients() {
     panel.recipient = ids[0];
   }
   recipientSelect.value = String(panel.recipient);
-  note.textContent = inst.connected ? '' : `${inst.name} is configured but not running right now — start it from the Bots tab.`;
+  note.textContent = inst.connected ? '' : `${inst.name} is configured but not running right now — start it from the Bots page.`;
 }
 
 async function refreshChatRecipients() {
@@ -4322,7 +4322,7 @@ async function refreshChatRecipients() {
     if (!instances.length) {
       instanceSelect.innerHTML = '<option value="">no bots configured</option>';
       document.getElementById('chat-recipient').innerHTML = '';
-      document.getElementById('chat-recipient-note').textContent = 'Add a bot in the Bots tab first.';
+      document.getElementById('chat-recipient-note').textContent = 'Add a bot in the Bots page first.';
       document.getElementById('chat-tabs').innerHTML = '';
       return;
     }
@@ -4358,7 +4358,6 @@ async function refreshChat(instanceId) {
 }
 
 function startChatPolling() {
-  refreshChatRecipients();
   pollWhenVisible(() => refreshChat(chatState.activeInstanceId), 2000, 'chat');
   pollWhenVisible(refreshChatRecipients, 15000, 'chat');
 }
@@ -4893,7 +4892,6 @@ document.getElementById('btn-serverchat-attach-clear').onclick = () => {
 };
 
 function startServerChatPolling() {
-  refreshServerChatList();
   pollWhenVisible(refreshServerChatMessages, 2000, 'server-chat');
   pollWhenVisible(refreshServerChatList, 15000, 'server-chat');
 }
@@ -5070,9 +5068,8 @@ document.getElementById('sessions-search').oninput = () => {
   sessionsSearchTimer = setTimeout(refreshSessions, 300);
 };
 
-async function startSessionsPolling() {
-  await refreshSessionsInstanceFilter();
-  refreshSessions();
+function startSessionsPolling() {
+  loadOnce(refreshSessionsInstanceFilter, 'sessions');
   pollWhenVisible(refreshSessions, 15000, 'sessions');
 }
 

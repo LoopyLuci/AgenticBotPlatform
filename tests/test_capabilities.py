@@ -51,14 +51,14 @@ def test_every_action_module_and_settings_section_is_in_the_index():
     assert {f"module:{d['id'] if 'id' in d else d['module']['id']}" for d in registry.BUILTIN} <= IDS
     hub = (ROOT / "desktop-app/ui/settings-hub.js").read_text(encoding="utf-8")
     sections = re.findall(r"\{ id: '([\w-]+)', title:", hub)
-    assert len(sections) == 12 and not {f"setting:{s}" for s in sections} - IDS
+    assert len(sections) == 9 and not {f"setting:{s}" for s in sections} - IDS
 
 
 @pytest.mark.parametrize("question,where", [
     ("how do I add a bot", "#bots"),
     ("pair my phone with ABP", "#mobile"),
     ("change the theme", "settings/appearance"),
-    ("approve the push queue", "settings/factory"),
+    ("approve the push queue", "settings/sandbox"),
     ("chat with a local model", "#local-chat"),
     ("run the backend setup wizard again", "settings/backends"),
 ])

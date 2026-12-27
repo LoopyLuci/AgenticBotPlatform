@@ -110,22 +110,21 @@ def hub_processes(home: Path) -> list[int]:
     """Pids of running `model-mistress ... serve` processes whose --home is `home` (another process's hub included)."""
     try:
         import psutil
+
+        from bot import procnames
     except ImportError:
         return []
     out: list[int] = []
     # names first, a command line only for a model-mistress process: reading every process's command line took ~4.5 s
     # on Windows, on every hub lookup that found no hub
-    for p in psutil.process_iter(["pid", "name"]):
+    for pid in procnames.pids(lambda n: n.startswith("model-mistress")):
         try:
-            name = (p.info.get("name") or "").lower()
-            if not name.startswith("model-mistress"):
-                continue
-            cmd = p.info.get("cmdline") or p.cmdline() or []
+            cmd = psutil.Process(pid).cmdline() or []
             if "serve" not in cmd or "--home" not in cmd:
                 continue
             i = cmd.index("--home")
             if i + 1 < len(cmd) and _same_path(cmd[i + 1], home):
-                out.append(int(p.info["pid"]))
+                out.append(pid)
         except (psutil.Error, ValueError, TypeError):
             continue
     return out

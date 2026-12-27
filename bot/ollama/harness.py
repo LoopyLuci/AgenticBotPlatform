@@ -49,15 +49,17 @@ def server_settings() -> dict:
     try:
         import psutil
 
-        for p in psutil.process_iter(["name", "cmdline"]):
-            name = (p.info.get("name") or "").lower()
-            cmd = " ".join(p.info.get("cmdline") or []).lower()
-            if name.startswith("ollama") and "serve" in cmd:
-                try:
-                    out = {k: v for k, v in p.environ().items() if k.startswith("OLLAMA_")}
-                except (psutil.AccessDenied, psutil.NoSuchProcess):
-                    out = {}
-                break
+        from bot import procnames
+
+        for pid in procnames.pids(lambda n: n.startswith("ollama")):
+            try:
+                p = psutil.Process(pid)
+                if "serve" not in " ".join(p.cmdline()).lower():
+                    continue
+                out = {k: v for k, v in p.environ().items() if k.startswith("OLLAMA_")}
+            except (psutil.AccessDenied, psutil.NoSuchProcess):
+                continue
+            break
     except ImportError:
         pass
     if not out:

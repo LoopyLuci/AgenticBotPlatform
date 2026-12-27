@@ -69,3 +69,7 @@ def test_pollers_only_run_for_sections_on_screen():
         assert len(gated) >= 25, f"{js.name}: only {len(gated)} section-gated pollers"
         # the top-bar status pills keep polling from anywhere on the page
         assert "pollWhenVisible(refreshOverview, 5000);" in text
+        # and starting up asks for nothing that only a page out of sight shows
+        start = _re.search(r"^function startDashboard(?:Polling)?\(\) \{(.*?)^\}", text.replace("\r\n", "\n"), _re.S | _re.M).group(1)
+        assert _re.findall(r"^  (refresh\w+)\(", start, _re.M) == ["refreshAll"]
+        assert _re.findall(r"pollWhenVisible\((\w+), \d+\)", start) == ["refreshOverview", "refreshTelemetry"]

@@ -60,14 +60,23 @@ The session's own switches set Grok's permission mode for each turn:
 `default` and `acceptEdits` both cancel the turn at the first tool call that would ask. Manual approval therefore means
 Grok explains what it would do and changes nothing; switch to Trusted or higher to let it build.
 
-### Grok in Factory runs
+### The helper agent in Factory runs
 
-`conductor.grok.mode` is **auto** by default: confined Grok when network is approved and it can run, otherwise Grok as
-advisor; on a machine without Grok it is skipped and the local worker runs alone. The top bar switches it on the fly:
-the **Grok** dropdown (off, advisor, confined, auto) and the **Grok internet** switch (`conductor.grok.network_approved`,
-off by default). Both are audited and both turn back off the same way.
+A second agent can join a Factory run. Its settings belong to every agent and sit in one place: the **Helper** button beside the
+message box, and Settings > **Sandbox & helper agent**.
 
-**Where confined Grok runs** (`conductor.grok.confine_backend`, the **Grok box** selector in the top bar):
+| Setting | What it decides |
+|---|---|
+| Helper agent | Which agent or model helps, or Automatic |
+| What it does | Automatic, plans only, works in the sandbox, or no helper |
+| Sandbox | Where a helper that makes changes runs: a Linux virtual machine or a Windows AppContainer |
+| Internet in the sandbox | Off by default. Never this computer or the home network |
+
+Any agent or model can plan. Today only Grok Build can also *work* in the sandbox; the menu says so. Without a usable helper the
+local worker runs alone. Every change is audited. The API is `GET`/`PUT /api/local-chat/helper`; the older
+`/api/local-chat/grok-mode` still works.
+
+**Where a confined helper runs** (`conductor.grok.confine_backend`, the **Sandbox** setting):
 
 - **Linux VM** (`wsl_vm`, the default): a throw-away WSL2 VM per task, imported from a clean Debian base image that
   contains only Git, Python, pytest, nftables and the official Linux Grok binary. The VM gets:

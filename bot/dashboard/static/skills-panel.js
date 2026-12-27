@@ -30,7 +30,11 @@
 .sk-chip.warn{color:var(--warning-ink)}
 .sk-pre{white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,monospace;font-size:12px;background:var(--surface-2);border-radius:8px;padding:8px;max-height:320px;overflow:auto}
 .sk-list{margin:4px 0 4px 18px;padding:0;font-size:12.5px}
-.sk-empty{color:var(--muted);padding:8px 0}`;
+.sk-empty{color:var(--muted);padding:8px 0}
+.sk-packs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+.sk-packs .sk-card{margin:0;display:flex;flex-direction:column;gap:4px}
+.sk-packs .sk-bar{margin-top:auto}
+.sk-desc{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;color:var(--ink-soft)}`;
     document.head.appendChild(s);
   }
 
@@ -45,8 +49,8 @@
     const more = hits.length - shown.length;
     return `<div class="sk-bar"><input id="sk-pack-q" type="search" placeholder="Filter ${packs.length} installed skills" aria-label="Filter installed skills" value="${E(packQuery)}"> <span class="sk-note">${hits.length} match${hits.length === 1 ? '' : 'es'}</span></div>` +
       (hits.length ? '' : '<p class="sk-empty">No installed skill matches.</p>') +
-      shown.map((p) => `<div class="sk-card"><b>${E(p.name)}</b> <span class="sk-note">${E(p.source)} · ${E(p.files)} bundled file(s)</span>
-      <div>${E(p.description)}</div>${(p.problems || []).length ? `<div class="sk-note">${p.problems.map(E).join('; ')}</div>` : ''}${p.source === 'user' ? `<div class="sk-bar"><button class="btn" data-sk="remove-pack" data-name="${E(p.name)}">Remove…</button></div>` : ''}</div>`).join('') +
+      '<div class="sk-packs">' + shown.map((p) => `<div class="sk-card"><b>${E(p.name)}</b> <span class="sk-note">${E(p.source)} · ${E(p.files)} file${p.files === 1 ? '' : 's'}</span>
+      <div class="sk-desc" title="${E(p.description)}">${E(p.description)}</div>${(p.problems || []).length ? `<div class="sk-note">${p.problems.map(E).join('; ')}</div>` : ''}${p.source === 'user' ? `<div class="sk-bar"><button class="btn" data-sk="remove-pack" data-name="${E(p.name)}">Remove…</button></div>` : ''}</div>`).join('') + '</div>' +
       (more > 0 ? `<div class="sk-bar"><button class="btn" data-sk="more-packs">Show ${Math.min(50, more)} more (${more} not shown)</button></div>` : '');
   }
 

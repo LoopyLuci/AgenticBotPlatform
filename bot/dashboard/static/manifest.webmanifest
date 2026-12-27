@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "Agentic Bot Platform",
+  "short_name": "ABP",
+  "description": "Your bots, agents and local models, run from this computer.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#10141a",
+  "theme_color": "#10141a",
+  "categories": ["productivity", "developer"],
+  "icons": [
+    { "src": "/static/icons/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Agentic Workspace", "url": "/#local-chat", "icons": [{ "src": "/static/icons/app-192.png", "sizes": "192x192" }] },
+    { "name": "Remote Bot Chat", "url": "/#chat", "icons": [{ "src": "/static/icons/app-192.png", "sizes": "192x192" }] },
+    { "name": "Settings", "url": "/#settings", "icons": [{ "src": "/static/icons/app-192.png", "sizes": "192x192" }] }
+  ]
+}

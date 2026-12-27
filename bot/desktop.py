@@ -61,18 +61,25 @@ def _mcp_log_dir() -> Path:
     return _claude_dir() / "logs"
 
 
+_msix_exe: list = [None, 0.0]                                         # the path found last, and when
+
+
 def _find_msix_claude_exe() -> Optional[str]:
     """Claude Desktop can also be installed as an MSIX/Store package rather
     than the legacy Squirrel installer the AnthropicClaude glob below
     covers — its install folder is versioned
     (...\\WindowsApps\\Claude_<version>_x64_...) and moves on every update,
-    so this re-resolves fresh on every call rather than ever being cached
-    or saved into .env's CLAUDE_DESKTOP_EXE, which is exactly why that
+    so the answer is kept only for ten minutes, and only while that file
+    exists (asking PowerShell takes 0.7 s, and both UIs ask at every start),
+    never saved into .env's CLAUDE_DESKTOP_EXE, which is exactly why that
     field stays optional: a static path would go stale the next time
     Claude Desktop auto-updates, while this keeps working across updates
     with zero maintenance."""
     if platform.system() != "Windows":
         return None
+    found, at = _msix_exe
+    if found and time.monotonic() - at < 600 and Path(found).exists():
+        return found
     try:
         result = subprocess.run(
             [
@@ -90,7 +97,10 @@ def _find_msix_claude_exe() -> Optional[str]:
     if not install_dir or not Path(install_dir).exists():
         return None
     matches = glob.glob(str(Path(install_dir) / "**" / "claude.exe"), recursive=True)
-    return matches[0] if matches else None
+    if not matches:
+        return None
+    _msix_exe[:] = [matches[0], time.monotonic()]
+    return matches[0]
 
 
 def find_cli_path(binary: str = "claude") -> Optional[str]:
@@ -168,24 +178,19 @@ _last_pid: dict[str, Optional[int]] = {"pid": None}
 def get_process() -> Optional["psutil.Process"]:  # noqa: F821
     import psutil
 
-    # The pid found last time, checked first: a full scan reads every process on the machine (about 3 s the first
-    # time on a busy Windows host) and /api/overview and /api/telemetry ask every 5 s.
-    pid = _last_pid["pid"]
-    if pid is not None:
+    from bot import procnames
+
+    # The pid found last time, checked first: /api/overview and /api/telemetry ask every 5 s.
+    known = [_last_pid["pid"]] if _last_pid["pid"] is not None else []
+    for pid in (*known, *procnames.pids(lambda n: n == PROCESS_NAME.lower())):
         try:
             proc = psutil.Process(pid)
             if proc.name().lower() == PROCESS_NAME.lower():
-                return proc
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
-            pass
-        _last_pid["pid"] = None
-    for proc in psutil.process_iter(["pid", "name"]):
-        try:
-            if proc.info["name"] and proc.info["name"].lower() == PROCESS_NAME.lower():
-                _last_pid["pid"] = proc.pid
+                _last_pid["pid"] = pid
                 return proc
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue
+    _last_pid["pid"] = None
     return None
 
 

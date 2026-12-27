@@ -861,6 +861,16 @@ def build_app() -> FastAPI:
         # Browsers ask for /favicon.ico whatever the page links; answer with the icon the pages already ship.
         return FileResponse(STATIC_DIR / "icons" / "vaporwave.png", media_type="image/png")
 
+    # The dashboard as an installable web app. Both files sit at the root: a service worker covers only the addresses
+    # below its own. Neither holds anything private, so neither asks for a token (a browser fetches them without one).
+    @app.get("/manifest.webmanifest", include_in_schema=False)
+    async def web_manifest():
+        return FileResponse(STATIC_DIR / "manifest.webmanifest", media_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/sw.js", include_in_schema=False)
+    async def service_worker():
+        return FileResponse(STATIC_DIR / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
     @app.get("/")
     async def index(request: Request):
         return _page_with_token(STATIC_DIR / "dashboard.html", request)

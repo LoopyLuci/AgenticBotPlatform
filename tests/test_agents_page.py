@@ -35,8 +35,8 @@ def test_each_ui_has_the_page_its_nav_item_and_its_script(name):
 @pytest.mark.parametrize("name", ["dashboard", "desktop"])
 def test_the_per_bot_agent_settings_card_lives_on_the_agents_page_not_in_automation(name):
     text = PAGES[name]
-    start = text.index('<section id="agents">')
-    end = text.index('<section id="swarms">')
+    start = text.index('<section id="agents"')
+    end = text.index('<section id="swarms"')
     agents = text[start:end]
     assert 'id="btn-agent-settings-save"' in agents and 'id="agent-settings-instance"' in agents
     assert text.count('id="btn-agent-settings-save"') == 1  # moved, not duplicated

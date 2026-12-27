@@ -79,9 +79,9 @@ def test_jump_to_section_scrolls_main_not_the_window(path):
     source = (CODE_ROOT / path).read_text(encoding="utf-8")
     assert "window.scrollTo" not in source and "window.scrollY" not in source
     assert "window.ABP.goTo(target)" in source
-    prelude = (CODE_ROOT / path).with_name("ui-prelude.js").read_text(encoding="utf-8")
-    assert "querySelector('main')" in prelude and "scroller.scrollTo" in prelude
-    assert "ResizeObserver(align)" in prelude, "the target must stay in place while the panels above it load"
+    shell = (CODE_ROOT / path).with_name("ui-shell.js").read_text(encoding="utf-8")
+    assert "querySelector('main')" in shell and "window.scrollTo" not in shell
+    assert "ResizeObserver(" in shell, "the target must stay in place while the panels above it load"
 
 
 @pytest.mark.parametrize("path", ["bot/dashboard/static/dashboard.js", "desktop-app/ui/main.js"])

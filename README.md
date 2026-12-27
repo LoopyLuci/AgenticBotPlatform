@@ -37,8 +37,8 @@ this is just the map:
 | **Overview** | KPIs at a glance: job counts, desktop process state, DB size, config version, default backend. |
 | **Jobs** | Every `/ask` attempt, filterable by status, with a completed/failed timeseries and per-backend breakdown charts. |
 | **Connections & Telemetry** | Live desktop/backend/MCP status, per-backend latency, recent errors, connection event log. |
-| **Database** | Storage size and per-table row counts, plus a **Vacuum** button (`POST /api/database/vacuum`) for reclaiming space. Control Center's **Data retention** card controls automatic daily pruning of old jobs/telemetry/connection-log/classification rows — see below. |
-| **Control Center** | The router config editor (backends, action overrides, models, timeouts), agent-control mode, feature toggles, security settings, desktop process controls, the **Environment** card (`.env` editor + backups + setup wizard + MCP self-register), and the **MCP servers** card. |
+| **Database** | Storage size and per-table row counts, plus a **Vacuum** button (`POST /api/database/vacuum`) for reclaiming space. The **Data retention** setting card controls automatic daily pruning of old jobs/telemetry/connection-log/classification rows — see below. |
+| **Settings** | The router config editor (backends, action overrides, models, timeouts), agent-control mode, feature toggles, security settings, desktop process controls, the **Environment** card (`.env` editor + backups + setup wizard + MCP self-register), and the **MCP servers** card. |
 | **Resilience** | Health checks, hot-reload status, and the full `config_history` change timeline with diffs. |
 | **Live Logs** | Streaming tail of `logs/bot.log`, filterable by level. |
 | **Chat** | A Telegram-style conversation view across every connected bot instance — send text, send files, see attachments/thumbnails inline. A native-agent reply appears as it is written, with the tool it is running; Telegram, Discord and Slack get the same live reply by editing one message (`streaming:` in `config/backends.yaml`). A mode toggle switches between Chat with Bot (the default: a real message to the bot, replied to for real) and Send from Server (real outbound, as the bot) — see "Send from Server vs. Chat with Bot" below. |
@@ -390,7 +390,7 @@ so is a file that parses fine but has the wrong shape (e.g. a list where
 a mapping belongs) — either way the edit is rejected and logged rather
 than silently swapped in to crash the first thing that reads it later.
 Every reload is recorded to the audit log/config history, visible in the
-dashboard's Control Center tab.
+dashboard's Settings page.
 
 **Snapshots** (`bot/snapshots.py`) cover what config hot-reload
 deliberately doesn't: bad *data*, not bad config — a migration that
@@ -402,7 +402,7 @@ for more than the final commit. `restore_snapshot(name)` puts config and
 data back exactly as they were at that point — it briefly closes and
 reopens the shared database connection to swap the file safely, which is
 a few-millisecond in-process pause, not a process restart. Manage
-snapshots from the dashboard's Control Center tab, or directly:
+snapshots from the dashboard's Settings page, or directly:
 
 ```bash
 curl -X POST -H "X-Dashboard-Token: $DASHBOARD_TOKEN" \
@@ -540,7 +540,7 @@ trust, exactly as you would before approving a shell command.
 
    **Where `.env` lives:** `bot/envfile.py` auto-detects it, checked in
    order: an explicit override in `config/backends.yaml`'s `env_file` key
-   (editable from Control Center -> Environment), then a hardcoded
+   (editable from Settings -> Environment), then a hardcoded
    canonical install path (this maintainer's own machine — a Windows-only
    pin that has no effect anywhere else; on any other checkout, Windows or
    Linux, it's simply absent and this step is skipped), then this
@@ -782,7 +782,7 @@ equivalent of the dashboard.
 ## The setup wizard
 
 Both the terminal (`scripts\setup.py`) and the GUI (shown automatically by
-the desktop app, or reopen it any time from Control Center -> Environment
+the desktop app, or reopen it any time from Settings -> Environment
 -> "Open setup wizard") walk the same core fields — Anthropic API key,
 plus the optional Claude Desktop path (the dashboard token is never asked for) — and share one
 validator (`bot/setup_wizard.py`) so a field that passes in one passes in
@@ -818,7 +818,7 @@ saved.
 
 ## Editing .env from the dashboard
 
-Control Center -> Environment has, below the path picker:
+Settings -> Environment has, below the path picker:
 
 - **A textarea with the live contents of the resolved `.env` file.** Loads
   once the ABP server is reachable (the token is supplied automatically); "Reload from
@@ -1203,7 +1203,7 @@ call is just an HTTP request to the already-running dashboard API using
 the same `DASHBOARD_TOKEN`, so there's exactly one place
 (`bot/dashboard/server.py`) that actually implements any of this.
 
-Fastest way to wire it up: Control Center -> Environment ->
+Fastest way to wire it up: Settings -> Environment ->
 **Register with Claude Desktop**, or `POST /api/mcp/self-register`. That
 writes a `agentic-bot-platform` entry into `claude_desktop_config.json`
 pointing at this project's own venv python, so it shows up (and can be
@@ -1425,7 +1425,7 @@ retried twice.
 
 The file is watched and hot-reloaded (`watchfiles`) — edit and save, and
 the change is live within about a second, recorded in `config_history`
-with a diff summary, no restart. The dashboard's Control Center writes to
+with a diff summary, no restart. The dashboard's Settings writes to
 the same file atomically (temp file + rename) rather than editing it
 in place.
 
@@ -1490,7 +1490,7 @@ than guessing.
 Left alone, `data/bot.db` only ever grows: every request appends a job
 row, telemetry samples, connection-health events, and (if you use the
 Support Bot) a classification log entry, and nothing ever removes one.
-Control Center's **Data retention** card runs an automatic daily pass
+The **Data retention** setting card runs an automatic daily pass
 that prunes rows older than a configurable window (`retention.days` in
 `config/backends.yaml`, default 90) from exactly those four tables —
 `jobs` (only finished ones; a queued/running/retrying job is never

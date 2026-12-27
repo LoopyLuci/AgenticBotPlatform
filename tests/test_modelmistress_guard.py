@@ -73,7 +73,7 @@ def test_a_packaged_process_never_starts_the_shared_hub(monkeypatch):
 # ---- one hub per home ----------------------------------------------------------------------------------------------------------
 class _Proc:
     def __init__(self, pid, name, cmdline):
-        self.info = {"pid": pid, "name": name}       # what process_iter(["pid", "name"]) gives
+        self.info = {"pid": pid, "name": name}       # what procnames.running() gives
         self._cmd = cmdline
 
     def cmdline(self):
@@ -85,12 +85,15 @@ class _Proc:
 def test_hub_processes_finds_a_hub_for_this_home_only(monkeypatch, tmp_path):
     import psutil
 
+    from bot import procnames
+
     home = tmp_path / "MM"
     procs = [_Proc(11, "model-mistress.exe", ["x/model-mistress.exe", "--home", str(home).upper() if guard.os.name == "nt" else str(home), "serve"]),
              _Proc(12, "model-mistress.exe", ["x/model-mistress.exe", "--home", str(tmp_path / "other"), "serve"]),
              _Proc(13, "model-mistress.exe", ["x/model-mistress.exe", "--home", str(home), "mcp"]),
              _Proc(14, "python.exe", ["python", "--home", str(home), "serve"])]
-    monkeypatch.setattr(psutil, "process_iter", lambda attrs=None: iter(procs))
+    monkeypatch.setattr(procnames, "running", lambda: [(p.info["pid"], p.info["name"]) for p in procs])
+    monkeypatch.setattr(psutil, "Process", lambda pid: next(p for p in procs if p.info["pid"] == pid))
     assert guard.hub_processes(home) == [11]
 
 

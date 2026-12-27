@@ -89,7 +89,8 @@ could not start at all.
 ### Grok as a worker
 
 `conductor.grok.mode` selects how Grok Build takes part (`bot/conductor/grok_worker.py`). The default is `off`. The Agentic
-Workspace's Factory uses the setting through `localchat.factory.make_worker`.
+Workspace's Factory uses the setting through `localchat.factory.make_worker`. In the interface
+this is the helper agent (Settings > Sandbox & helper agent), which any agent or model can be; see `docs/local-chat.md`.
 
 | mode | What Grok does | Confinement |
 |---|---|---|

@@ -102,3 +102,19 @@ server depends on it.
   the encrypted transport, so plain HTTP between AgenticBotPlatform and the app is
   fine over a tailnet connection (it would not be fine over the open
   internet, which is exactly what this setup avoids ever doing).
+
+## The web dashboard as an app
+
+Any phone, tablet or computer with a current browser can use the dashboard itself, and install it: its own icon and
+window, without the browser around it. **Settings > Appearance > Install as an app** shows the button, or says what is
+missing.
+
+- **Address.** Browsers install only from `https`, or on the ABP computer itself (`http://127.0.0.1:8787`). Tailscale
+  gives the computer an `https` address: Serve for your own devices, Funnel for anywhere (Tailscale page).
+- **Signing in.** On the ABP computer there is nothing to type. Any other device asks for a pairing code: Mobile page,
+  **Generate key**, copy the code. It is kept in that browser until **Sign out** or until the key is revoked.
+- **What a paired device cannot see.** Some reads are for the ABP computer alone (secrets, snapshots, configuration
+  history). Those pages say so.
+- **iPhone and iPad.** In Safari: Share, then Add to Home Screen.
+- **Without a connection** the app shows a page that says ABP is not reachable. Only that page and the icon are stored on
+  the device; bots, chats and settings always come from the server.

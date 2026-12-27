@@ -70,9 +70,8 @@ process.stdout.write(JSON.stringify(window.ABP.settingsIndex));
 
 def test_the_sections_are_the_planned_ones_and_every_link_resolves():
     idx = _index()
-    assert [s["title"] for s in idx] == ["Backends", "Local models", "Cloud & capacity", "Agent", "Factory", "Safety",
-                                         "Platforms & bots", "Devices & linked servers", "Storage", "Appearance & shortcuts",
-                                         "Updates", "Advanced"]
+    assert [s["title"] for s in idx] == ["Workspace", "Sandbox & helper agent", "Agents & access", "Models & backends",
+                                         "Local models", "Connections", "Data & backups", "Appearance", "System"]
     ids = {p: set(re.findall(r'\bid="([\w-]+)"', _html(p))) for p in PAGES}
     for sec in idx:
         for item in sec["items"]:
@@ -99,7 +98,7 @@ def test_every_page_that_existed_before_is_reachable_from_settings_or_the_naviga
         for sec in INVENTORY[page]["sections"]:
             assert sec in links or sec in targets, (page, sec)
     # the settings-like pages are all indexed
-    for must in ("control", "models", "permissions", "agents", "updates", "platforms", "mobile", "servers", "database",
+    for must in ("models", "permissions", "agents", "updates", "platforms", "mobile", "servers", "database",
                  "customize", "coordination", "modules"):
         assert must in targets, must
 
@@ -107,9 +106,13 @@ def test_every_page_that_existed_before_is_reachable_from_settings_or_the_naviga
 def test_the_wizard_is_run_setup_again_and_old_links_redirect():
     assert "'Run setup again'" in JS and "do:wizard" in JS and "$('btn-open-wizard')" in JS
     redirects = re.search(r"const REDIRECTS = \{([^}]*)\}", JS).group(1)
-    for old in ("setup", "wizard", "backends", "preferences", "config"):
+    for old in ("setup", "wizard", "backends", "preferences", "config", "control"):
         assert re.search(rf"\b'?{old}'?:", redirects), old
-    assert "history.replaceState(null, '', '#settings/'" in JS and "h.startsWith('settings/')" in JS
+    renamed = re.search(r"const RENAMED = \{([^}]*)\}", JS).group(1)       # the categories Settings had before
+    for old in ("cloud", "agent", "factory", "safety", "platforms", "devices", "storage", "updates", "advanced"):
+        assert re.search(rf"\b{old}:", renamed), old
+    shell = (DESK / "ui-shell.js").read_text(encoding="utf-8")
+    assert "window.ABP.pageRedirect = " in JS and "ABP.pageRedirect(id)" in shell and "history.replaceState(null, '', hash)" in shell
     for page in PAGES:                                                     # the wizard markup and its opener are still there
         assert 'id="wizard"' in _html(page) and 'id="btn-open-wizard"' in _html(page)
 

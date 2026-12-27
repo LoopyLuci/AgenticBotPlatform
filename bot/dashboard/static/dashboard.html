@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bot Control — Agentic Bot Platform Dashboard</title>
 <link rel="icon" type="image/png" href="/static/icons/vaporwave.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-180.png">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#10141a" media="(prefers-color-scheme: dark)">
 <script src="/static/ui-prelude.js"></script>
 <script src="/static/ui-shell.js"></script>
 <link rel="stylesheet" href="/static/local-chat.css">
@@ -809,7 +813,7 @@
     </section>
 
     <section id="database">
-      <div class="sec-head"><h2>Database</h2><span class="desc">SQLite, WAL mode — every job and event logged locally</span></div>
+      <div class="sec-head"><h2>Database</h2><span class="desc">Where every job and event is recorded, on this computer</span></div>
       <div class="grid g3">
         <div class="card">
           <h3>Storage</h3>
@@ -868,7 +872,7 @@
               <button data-m="trust_all">Trust all</button><button data-m="allowlist">Allowlist</button>
             </div>
           </div>
-          <p class="cardnote">Under "Allowlist," set which instances each bot may target from its edit form in the Bots tab.</p>
+          <p class="cardnote">Under "Allowlist," set which instances each bot may target from its edit form in the Bots page.</p>
         </div>
 
         <div data-set="agents" class="card">
@@ -903,6 +907,12 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <div data-set="appearance" class="card" id="pwa-card">
+        <h3>Install as an app</h3>
+        <p class="cardnote">ABP in its own window, on this computer or on a phone, through the browser.</p>
+        <div id="pwa-body"></div>
       </div>
 
       <div data-set="data" class="card" style="margin-top:14px;" id="snapshots-card">
@@ -1098,9 +1108,9 @@
     </section>
 
     <section id="diagnostics" data-tabs="System|Events|Crash reports|Processes">
-      <div class="sec-head"><h2>Diagnostics</h2><span class="desc">System info, error telemetry, and crash reports — all local, nothing sent anywhere automatically</span></div>
+      <div class="sec-head"><h2>Diagnostics</h2><span class="desc">What ABP is doing and what went wrong. It stays on this computer</span></div>
 
-      <div data-tab="System" class="grid g3">
+      <div data-page-tab="System" class="grid g3">
         <div class="card">
           <h3>System</h3>
           <table style="margin-top:6px;"><tbody id="diag-system-info"></tbody></table>
@@ -1117,17 +1127,17 @@
         </div>
       </div>
 
-      <div data-tab="Events" class="card" style="margin-top:14px;">
+      <div data-page-tab="Events" class="card" style="margin-top:14px;">
         <h3>Recent self-healing events</h3>
         <div class="timeline" id="diag-events"></div>
       </div>
 
-      <div data-tab="Crash reports" class="card" style="margin-top:14px;">
+      <div data-page-tab="Crash reports" class="card" style="margin-top:14px;">
         <h3>Crash reports <span class="cardnote" id="diag-crash-count"></span></h3>
         <div class="timeline" id="diag-crash-list"></div>
       </div>
 
-      <div data-tab="Processes" class="card" style="margin-top:14px;">
+      <div data-page-tab="Processes" class="card" style="margin-top:14px;">
         <h3>Processes <span class="cardnote" id="diag-processes-note"></span></h3>
         <div class="segmented" style="margin-bottom:10px;">
           <button class="active" data-tab="cells">Cells</button>
@@ -1160,7 +1170,7 @@
     </section>
 
     <section id="chat">
-      <div class="sec-head"><h2>Remote Bot Chat</h2><span class="desc">The real conversation across every connected platform — read it live, and operate either side of it</span></div>
+      <div class="sec-head"><h2>Remote Bot Chat</h2><span class="desc">The live conversation with a bot, across every connected platform</span></div>
       <div class="card chat-card mode-bot" id="chat-card">
         <div class="chat-tabs" id="chat-tabs"></div>
         <div class="chat-toolbar">
@@ -1198,7 +1208,7 @@
     </section>
 
     <section id="server-chat">
-      <div class="sec-head"><h2>Server Chat</h2><span class="desc">A permanent channel between this server's own devices — the desktop app and every paired phone — for sending messages and files directly between them, no bot involved</span></div>
+      <div class="sec-head"><h2>Server Chat</h2><span class="desc">Messages and files between this server's own devices, with no bot involved</span></div>
       <div class="card chat-card">
         <div class="chat-toolbar">
           <label for="serverchat-conversation" class="chat-toolbar-label">Conversation</label>
@@ -1231,7 +1241,7 @@
     </section>
 
     <section id="support">
-      <div class="sec-head"><h2>Support Bot</h2><span class="desc">A local, dependency-free assistant for managing this server — plain English or slash commands, same engine the Android app's Support tab uses</span></div>
+      <div class="sec-head"><h2>Support Bot</h2><span class="desc">A local assistant for running this server, in plain English or slash commands</span></div>
       <div class="card chat-card">
         <div class="chat-toolbar">
           <button class="btn" id="btn-support-copy" title="Copy this conversation as plain text">⧉ Copy</button>
@@ -1249,7 +1259,7 @@
     </section>
 
     <section id="sessions">
-      <div class="sec-head"><h2>Sessions</h2><span class="desc">Every past conversation, grouped and browsable — pick one up where you left off</span></div>
+      <div class="sec-head"><h2>Sessions</h2><span class="desc">Every past conversation. Pick one up where you left off</span></div>
       <div class="card">
         <div class="sessions-toolbar">
           <label for="sessions-instance" class="chat-toolbar-label">Bot</label>
@@ -1280,9 +1290,9 @@
     </section>
 
     <section id="bots" data-tabs="Bots|Add a bot|Schedules|Plugins|Backups">
-      <div class="sec-head"><h2>Bots</h2><span class="desc">Run any number of independent bots at once — a Claude bot and a Hermes bot on the same platform, or several platforms each, all with fully separate chats and jobs. Changes here take effect on the next server restart.</span></div>
+      <div class="sec-head"><h2>Bots</h2><span class="desc">Each bot has its own platform, backend, chats and jobs. Changes take effect on the next restart</span></div>
 
-      <div data-tab="Add a bot" class="card">
+      <div data-page-tab="Add a bot" class="card">
         <h3>Add a bot</h3>
         <div class="wizard-field">
           <label>Name</label>
@@ -1404,7 +1414,7 @@
         </div>
         <div class="wizard-field" id="bot-new-cantarget-field">
           <label id="bot-new-cantarget-label">Manages / can target</label>
-          <div class="help" id="bot-new-cantarget-help">Bots this one manages as assistants. Under Control Center's "Allowlist" agent-control mode, this also restricts which instances it may command.</div>
+          <div class="help" id="bot-new-cantarget-help">Bots this one manages as assistants. When agent control (in Settings) is set to "Allowlist", this also restricts which instances it may command.</div>
           <div class="row" id="bot-new-cantarget-list"></div>
         </div>
         <div class="wizard-field">
@@ -1427,7 +1437,7 @@
         <details id="bot-new-advanced" style="margin-top:4px;">
           <summary style="cursor:pointer; font-size:13px; font-weight:700;">Advanced: per-bot backend overrides</summary>
           <div class="wizard-field" style="margin-top:10px;">
-            <div class="help">Route specific actions from this one bot to a different backend (with optional fallback chain) than its default — the same shape as the global overrides in Control Center, scoped to just this instance. Raw JSON, e.g. <code>{"web_search": {"backend": "custom_model", "backup": ["api"]}}</code>. Leave as <code>{}</code> for none.</div>
+            <div class="help">Route specific actions from this one bot to a different backend (with optional fallback chain) than its default — the same shape as the global overrides in Settings, scoped to just this instance. Raw JSON, e.g. <code>{"web_search": {"backend": "custom_model", "backup": ["api"]}}</code>. Leave as <code>{}</code> for none.</div>
             <div class="row"><textarea id="bot-new-overrides" aria-label="Action overrides (JSON)" rows="3" style="width:100%; font-family:var(--font-mono); font-size:11.5px; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink);" placeholder="{}">{}</textarea></div>
             <div class="msg" id="bot-new-overrides-msg"></div>
           </div>
@@ -1438,7 +1448,7 @@
         </div>
       </div>
 
-      <div data-tab="Plugins" class="card" style="margin-top:14px;" id="plugins-card">
+      <div data-page-tab="Plugins" class="card" style="margin-top:14px;" id="plugins-card">
         <h3>Plugins</h3>
         <p class="cardnote">Local Python files that register extra agent tools and/or slash commands — trusted local code with the same privileges the app already has (not sandboxed, not fetched from a network). Enter the path to a <code>plugin.py</code> already on this machine's disk.</p>
         <div class="tablewrap" style="margin-top:6px;">
@@ -1458,12 +1468,12 @@
 
       
 
-      <div data-tab="Bots" class="card" style="margin-top:14px;">
+      <div data-page-tab="Bots" class="card" style="margin-top:14px;">
         <h3>Configured bots</h3>
         <div class="botgrid" id="bots-grid"></div>
       </div>
 
-      <div data-tab="Bots" class="card" style="margin-top:14px;" id="pairing-card">
+      <div data-page-tab="Bots" class="card" style="margin-top:14px;" id="pairing-card">
         <h3>Pending pairings</h3>
         <p class="cardnote">Someone messaged a bot from an unrecognized chat ID and got a one-time code — approve here to add them to that bot's allowed users.</p>
         <div class="tablewrap" style="margin-top:6px;">
@@ -1474,7 +1484,7 @@
         </div>
       </div>
 
-      <div data-tab="Schedules" class="card" style="margin-top:14px;">
+      <div data-page-tab="Schedules" class="card" style="margin-top:14px;">
         <h3>Schedules</h3>
         <p class="cardnote">Recurring prompts a bot runs on its own — the same store <code>/cron</code>, <code>/loop</code>, and <code>/heartbeat</code> already write to in chat, now visible and manageable here too.</p>
         <div class="row" style="gap:10px; align-items:center; margin-top:8px;">
@@ -1504,7 +1514,7 @@
         </div>
       </div>
 
-      <div data-tab="Backups" class="card" style="margin-top:14px;">
+      <div data-page-tab="Backups" class="card" style="margin-top:14px;">
         <h3>Backups</h3>
         <p class="cardnote">Every create/update/delete snapshots the full bot list first — kept indefinitely, nothing here is auto-deleted.</p>
         <div class="tablewrap" style="margin-top:6px;">
@@ -1517,7 +1527,7 @@
     </section>
 
     <section id="models">
-      <div class="sec-head"><h2>Models</h2><span class="desc">Add a provider's API key, then switch individual models on or off below — free models sorted first per provider. Wherever a model gets picked (this dashboard's Add-a-bot form, Telegram's /model, dispatch_native_swarm_goal's auto-pick-free logic), a disabled model is simply never offered.</span></div>
+      <div class="sec-head"><h2>Models</h2><span class="desc">Add a provider, then switch its models on or off. A model that is off is never offered anywhere</span></div>
 
       <div class="card" id="providers-card">
         <h3>Providers</h3>
@@ -1561,148 +1571,148 @@
     </section>
 
     <section id="permissions">
-      <div class="sec-head"><h2>Permissions &amp; approvals</h2><span class="desc">What the agents are waiting to do and your say on it, the rules and mode that decide what they may do alone, MCP tools you have approved, and sessions that read untrusted content.</span></div>
+      <div class="sec-head"><h2>Permissions &amp; approvals</h2><span class="desc">What is waiting for your approval, and the rules for what agents may do alone</span></div>
       <div id="pm-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="memory">
-      <div class="sec-head"><h2>Memory</h2><span class="desc">What every bot and model remembers, the folders, pages and feeds they can look things up in and which bots may read each one, your goals, and the rules agents are held to.</span></div>
+      <div class="sec-head"><h2>Memory</h2><span class="desc">What every bot and model remembers, what they can look things up in, and your goals</span></div>
       <div id="me-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="meetings">
-      <div class="sec-head"><h2>Meetings</h2><span class="desc">Add a recording or a transcript and get a summary, the decisions, who has to do what, and what is still open. Notes are written by a local model unless you choose another.</span></div>
+      <div class="sec-head"><h2>Meetings</h2><span class="desc">Turn a recording or transcript into a summary, decisions and to-dos. Notes come from a local model unless you choose another</span></div>
       <div id="mt-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="workflows">
-      <div class="sec-head"><h2>Workflows</h2><span class="desc">Draw a task as steps: ask a bot, check its answer, ask you first, wait, send a message. ABP carries them out, on a schedule if you like, and goes on after a restart. Bots keep their ordinary tools, permissions and approvals.</span></div>
+      <div class="sec-head"><h2>Workflows</h2><span class="desc">Draw a task as steps and let ABP carry them out, now or on a schedule. Bots keep their usual permissions</span></div>
       <div id="wf-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="skills">
-      <div class="sec-head"><h2>Skills</h2><span class="desc">Skill packs the agent can read. Packs fetched from git wait in quarantine and drafts the agent wrote wait for review; only you can approve them. The automatic check next to a draft is advice, never a decision.</span></div>
+      <div class="sec-head"><h2>Skills</h2><span class="desc">Skill packs the agent can read. Only you can approve a new pack or a draft</span></div>
       <div id="sk-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="profiles">
-      <div class="sec-head"><h2>User profiles</h2><span class="desc">What the agent has learned about each person it talks to, if the user model is switched on. Nothing it proposes is used until it is approved; approved notes are that person's preferences, never permissions. Each person can be exported or forgotten.</span></div>
+      <div class="sec-head"><h2>User profiles</h2><span class="desc">What the agent has learned about each person. Nothing is used until it is approved</span></div>
       <div id="up-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="traces">
-      <div class="sec-head"><h2>Traces</h2><span class="desc">What the native agents did, run by run: each model call, tool call, approval and error with how long it took and how many tokens it used. Traces record the shape of a run, never prompts, replies or tool output.</span></div>
+      <div class="sec-head"><h2>Traces</h2><span class="desc">What the agents did, run by run, with times and tokens. Prompts and replies are never recorded</span></div>
       <div id="tr-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="evals">
-      <div class="sec-head"><h2>Evals</h2><span class="desc">Results of the agent eval harness: each run with its model, pass rate, model calls, tokens and time, the tasks that failed, and prompt comparisons. Read from the report files; nothing here runs a model.</span></div>
+      <div class="sec-head"><h2>Evals</h2><span class="desc">Test results for the agent, run by run. Nothing here starts a model</span></div>
       <div id="ev-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="sns">
-      <div class="sec-head"><h2>Sandbox</h2><span class="desc">What ABP has running right now and which part of ABP started it: each cell and process with its preset, age, CPU and memory, the limits it hit lately, and what this system can enforce. Programs are shown by name only, never with their arguments.</span></div>
+      <div class="sec-head"><h2>Sandbox</h2><span class="desc">What ABP is running right now, who started it, and the limits on it</span></div>
       <div id="sns-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="vault">
-      <div class="sec-head"><h2>Vault</h2><span class="desc">The logins the browser agent can fill in without ever seeing them. This screen lists names, sites and usernames only; a password or code you add is sent once and never shown again.</span></div>
+      <div class="sec-head"><h2>Vault</h2><span class="desc">Logins the browser agent can fill in without seeing them. A saved password is never shown again</span></div>
       <div id="vt-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="coordination">
-      <div class="sec-head"><h2>Coordination</h2><span class="desc">How the agents share work: every sub-agent and swarm step is a task on one board, files being edited are locked for the agent editing them, and a repeated request finds the work already under way. Shows who holds what, what is waiting and why.</span></div>
+      <div class="sec-head"><h2>Coordination</h2><span class="desc">Who is working on what, which files are locked, and what is waiting</span></div>
       <div id="co-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="usage">
-      <div class="sec-head"><h2>Usage &amp; limits</h2><span class="desc">What each model has used, how much of its free or paid allowance is left and when it frees up, and any model ABP is holding back until a rate limit passes.</span></div>
+      <div class="sec-head"><h2>Usage &amp; limits</h2><span class="desc">What each model has used, and how much of its allowance is left</span></div>
       <div id="ul-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="router" data-unit="router">
-      <div class="sec-head"><h2>Model Router</h2><span class="desc">How bots on model: auto choose a model: every decision and its reasoning, what the router learned from outcomes and your feedback, training, and the policy that shapes how it thinks.</span></div>
+      <div class="sec-head"><h2>Model Router</h2><span class="desc">How bots set to “auto” choose a model, and what the router has learned</span></div>
       <div id="rt-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="unsloth" data-unit="unsloth">
-      <div class="sec-head"><h2>Model Studio</h2><span class="desc">Connect an external Unsloth Studio: load models onto the GPU and serve them to your bots, download from Hugging Face, fine-tune, export, and every other Studio feature.</span></div>
+      <div class="sec-head"><h2>Model Studio</h2><span class="desc">Connect Unsloth Studio to load, serve, download and fine-tune models</span></div>
       <div id="us-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="studio" data-unit="studio">
-      <div class="sec-head"><h2>Studio</h2><span class="desc">Change ABP's own interface and see it live: variants of the UI (each holds only the files it changes), a real-time preview that reloads as you edit, side-by-side comparison, theme tokens and the component gallery, models proposing several variants at once, and one-click apply and revert. Every step is logged and becomes training data for ABP's own models.</span></div>
+      <div class="sec-head"><h2>Studio</h2><span class="desc">Change ABP’s own interface with a live preview, compare variants, and apply or undo with one click</span></div>
       <div id="std-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="localai" data-unit="localai">
-      <div class="sec-head"><h2>Local AI</h2><span class="desc">Run, serve and fine-tune models on this machine: everything other local-model tools do, inside ABP. An Ollama-compatible server (existing Ollama apps work against it) and OpenAI's API, llama.cpp on the GPU, models pulled from Ollama's registry or Hugging Face, imported, or used in place from other programs' folders, and LoRA fine-tuning on the GPU exported straight into the store.</span></div>
+      <div class="sec-head"><h2>Local AI</h2><span class="desc">Run, serve and fine-tune models on this computer</span></div>
       <div id="aip-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="lab" data-unit="neurallab">
-      <div class="sec-head"><h2>Neural Lab</h2><span class="desc">Design, train and ship neural networks: one design format for BrainBuilder graphs, mixtures of experts, Amethyst modules and whatever an extension imports, trained on the GPU; and the system models that learn this machine (drive transfers, model runtime options, memory, CPU stability) and tune ABP's own work.</span></div>
+      <div class="sec-head"><h2>Neural Lab</h2><span class="desc">Design, train and ship neural networks, including the ones that tune this computer</span></div>
       <div id="lab-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="storage" data-unit="storage">
-      <div class="sec-head"><h2>Storage</h2><span class="desc">ABP File Server: disks of any size pooled into shares and protected by one or two parity disks (sync, scrub for bitrot, rebuild a failed disk), a cache with a mover, users and share links, a web file manager and WebDAV for every device, search by contents and meaning, duplicates, drive health with failure risk, a ransomware guard, transfers and sync jobs, encrypted deduplicated backups, and one-click apps.</span></div>
+      <div class="sec-head"><h2>Storage</h2><span class="desc">Pool disks into protected shares, with users, search, backups and drive health</span></div>
       <div id="stp-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="hosting" data-unit="hosting">
-      <div class="sec-head"><h2>Hosting</h2><span class="desc">Put websites on the internet from this machine, a VPS, your own server or a hosting provider: sites (a folder, an app on a port, a redirect), domains and DNS at any provider, Cloudflare Tunnel or Tailscale Funnel (no ports to open), router port forwards, automatic HTTPS certificates, deploys (SSH, FTP, Netlify, Vercel, Cloudflare Pages, GitHub Pages) and cloud servers. ABP's agents have the same through their hosting tools.</span></div>
+      <div class="sec-head"><h2>Hosting</h2><span class="desc">Put websites on the internet: sites, domains, certificates, tunnels and deploys</span></div>
       <div id="hsp-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="vision" data-unit="vision">
-      <div class="sec-head"><h2>Vision</h2><span class="desc">Computer vision on this machine (OpenCV and its model zoo; images never leave it): what is in an image or on the screen (objects, faces, text, QR codes, people), where a piece of text or a button is, what changed between two images, and image edits. ABP's agents have the same through their vision tools.</span></div>
+      <div class="sec-head"><h2>Vision</h2><span class="desc">Find objects, faces, text and codes in an image or on the screen. Images never leave this computer</span></div>
       <div id="vsp-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
 
     <section id="cluster" data-unit="cluster">
-      <div class="sec-head"><h2>Cluster</h2><span class="desc">This machine and every linked server as one cluster: each node's hardware and live load, what this machine shares (nothing until you turn it on), and jobs run across the nodes, one at a time, as gangs or as arrays.</span></div>
+      <div class="sec-head"><h2>Cluster</h2><span class="desc">This machine and your linked servers, working together. Nothing is shared until you turn it on</span></div>
       <div id="clp-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="modules" data-unit="modules">
-      <div class="sec-head"><h2>Modules</h2><span class="desc">Every separate program ABP installs, updates, builds and drives, here or on a linked server: its checkout and updates waiting, its hub, its toolchain, jobs with live logs, and all of its operations. Each stays its own program in its own repo.</span></div>
+      <div class="sec-head"><h2>Modules</h2><span class="desc">Install, update and run the separate programs ABP works with</span></div>
       <div id="mdp-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="transferdaemon" data-unit="transferdaemon">
-      <div class="sec-head"><h2>TransferDaemon</h2><span class="desc">TransferDaemon from ABP: end-to-end encrypted messages and files between your devices, its window and terminal UI driven remotely, its relays, and all of its operations. It stays its own program, built and updated from its own repo.</span></div>
+      <div class="sec-head"><h2>TransferDaemon</h2><span class="desc">End-to-end encrypted messages and files between your devices</span></div>
       <div id="tdp-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="netguard" data-unit="netguard">
-      <div class="sec-head"><h2>Sentinel</h2><span class="desc">Ad-blocking (blocklists and a filtering DNS forwarder, with a live query log) and firewall rules for this machine. Everything is off until you switch it on here, and every change to the host is shown as the exact commands first.</span></div>
+      <div class="sec-head"><h2>Sentinel</h2><span class="desc">Ad-blocking and firewall rules for this machine. Off until you turn it on, and every change is shown first</span></div>
       <div id="ng-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="hardware">
-      <div class="sec-head"><h2>Hardware</h2><span class="desc">This machine's health (CPU, GPU, memory, disks, WHEA hardware errors) and the load governor that caps heavy work by it: test workers, Factory runs, renders, model loads and builds never stack and wait while the machine is hot, short of memory or has just logged a hardware error.</span></div>
+      <div class="sec-head"><h2>Hardware</h2><span class="desc">This machine’s health, and the limits that keep heavy work from overloading it</span></div>
       <div id="hw-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="power" data-unit="power">
-      <div class="sec-head"><h2>Power</h2><span class="desc">Keep this machine (or a linked server) awake while it is in use, wake sleeping machines with Wake-on-LAN, and choose what linked servers may control here.</span></div>
+      <div class="sec-head"><h2>Power</h2><span class="desc">Keep machines awake while in use, wake sleeping ones, and choose what linked servers may control</span></div>
       <div id="pw-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="vm-harness" data-unit="vm-harness">
-      <div class="sec-head"><h2>VM-Harness</h2><span class="desc">VM-Harness from ABP: every virtual machine (QEMU, VirtualBox, VMware, Hyper-V, WSL, KVM) and container (Docker, Podman, Kubernetes) it reaches, its window driven remotely, and all of its operations. It stays its own program, updated from its own repo.</span></div>
+      <div class="sec-head"><h2>VM-Harness</h2><span class="desc">Every virtual machine and container on this machine, in one program</span></div>
       <div id="vh-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="hermes-manager" data-unit="hermes-manager">
-      <div class="sec-head"><h2>Hermes Manager</h2><span class="desc">Hermes Manager from ABP: Hermes's gateway, logs, sessions, config, updates, backups and tools, its window driven remotely, and all of its operations. It stays its own program, updated from its own repo.</span></div>
+      <div class="sec-head"><h2>Hermes Manager</h2><span class="desc">Hermes’s gateway, sessions, settings, updates, backups and tools</span></div>
       <div id="hmp-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="ollama" data-unit="ollama">
-      <div class="sec-head"><h2>Local Models</h2><span class="desc">Connect an external Ollama: pull and load models and serve them to your bots, cloud models, build models from a Modelfile or a GGUF file, and every route Ollama serves.</span></div>
+      <div class="sec-head"><h2>Local Models</h2><span class="desc">Connect Ollama to pull, build, load and serve models</span></div>
       <div id="ol-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
@@ -1736,7 +1746,7 @@
     </section>
 
     <section id="agents">
-      <div class="sec-head"><h2>ABP Agents</h2><span class="desc">Everything about ABP's own agent in one place: which bots use it, how careful it is, what tools it has, and how it runs sub-agents and swarms.</span></div>
+      <div class="sec-head"><h2>ABP Agents</h2><span class="desc">How careful ABP’s agent is, its tools, and how it runs sub-agents</span></div>
       <div id="agents-root">
         <div class="agents-tabs" id="agents-tabs" role="tablist"></div>
         <div id="agents-body"><p class="cardnote">Connecting to the ABP server…</p></div>
@@ -1769,9 +1779,9 @@
     </section>
 
     <section id="swarms" data-tabs="Swarms|Run|Add a swarm|Project context|Activity|Limits">
-      <div class="sec-head"><h2>Swarms</h2><span class="desc">Groups of bots working together on one prompt — fan out to several bots and merge the answers, have a leader pick the best one, relay drafts through a pipeline, decompose into subtasks, or build a fully custom step graph.</span></div>
+      <div class="sec-head"><h2>Swarms</h2><span class="desc">Groups of bots working together on one prompt</span></div>
 
-      <div data-tab="Add a swarm" class="card">
+      <div data-page-tab="Add a swarm" class="card">
         <h3>Add a swarm</h3>
         <div class="wizard-field">
           <label>Name</label>
@@ -1794,7 +1804,7 @@
           <div id="sb-root"></div>
           <details style="margin-top:10px;">
             <summary>Edit as text (JSON)</summary>
-            <div class="help" id="swarm-config-help">Bot numbers, from the Bots tab: <span id="swarm-instance-legend">—</span></div>
+            <div class="help" id="swarm-config-help">Bot numbers, from the Bots page: <span id="swarm-instance-legend">—</span></div>
             <div class="row"><textarea id="swarm-new-config" aria-label="Config (JSON)" rows="6" spellcheck="false" style="width:100%; padding:9px 11px; border-radius:7px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink); font-family:var(--font-mono); font-size:12px;"></textarea></div>
           </details>
         </div>
@@ -1805,7 +1815,7 @@
         </div>
       </div>
 
-      <div data-tab="Swarms" class="card" style="margin-top:14px;">
+      <div data-page-tab="Swarms" class="card" style="margin-top:14px;">
         <h3>Configured swarms</h3>
         <div class="tablewrap" style="margin-top:6px;">
           <table>
@@ -1815,7 +1825,7 @@
         </div>
       </div>
 
-      <div data-tab="Limits" class="card" style="margin-top:14px;">
+      <div data-page-tab="Limits" class="card" style="margin-top:14px;">
         <h3>Hermes swarm tools <span style="font-weight:400; color:var(--muted); font-size:12px;">— which Hermes agents can organize a swarm themselves</span></h3>
         <p class="cardnote">A Hermes-backed instance can always spawn its own sub-agents via its native <code>delegate_task</code> tool. Enabling swarm tools additionally registers this app's own MCP server into that instance's Hermes config, so its agent can reach OTHER bot instances too — <code>ask_instance</code>, <code>run_swarm</code>, <code>dispatch_swarm_goal</code>, and more, mid-turn. Takes effect on that instance's next message, not immediately.</p>
         <div class="tablewrap" style="margin-top:10px;">
@@ -1826,7 +1836,7 @@
         </div>
       </div>
 
-      <div data-tab="Project context" class="card" style="margin-top:14px;">
+      <div data-page-tab="Project context" class="card" style="margin-top:14px;">
         <h3>Project context <span style="font-weight:400; color:var(--muted); font-size:12px;">— shared markdown docs every agent can read/write</span></h3>
         <p class="cardnote">Small, named documents any registered instance (any backend) can read via <code>read_project_context</code> or write via <code>write_project_context</code> — the one place a swarm of workers and their manager keep something like a project-status update in sync, independent of any one instance's own conversation history. Capped at 8KB per doc, 50 docs total.</p>
         <div class="wizard-field">
@@ -1850,7 +1860,7 @@
         </div>
       </div>
 
-      <div data-tab="Run" class="card" style="margin-top:14px;">
+      <div data-page-tab="Run" class="card" style="margin-top:14px;">
         <h3>Run a swarm</h3>
         <div class="wizard-field">
           <label>Swarm</label>
@@ -1874,7 +1884,7 @@
         </div>
       </div>
 
-      <div data-tab="Activity" class="card" style="margin-top:14px;">
+      <div data-page-tab="Activity" class="card" style="margin-top:14px;">
         <h3>Run history</h3>
         <div class="tablewrap" style="margin-top:6px;">
           <table>
@@ -1884,7 +1894,7 @@
         </div>
       </div>
 
-      <div data-tab="Limits" class="card" style="margin-top:14px;">
+      <div data-page-tab="Limits" class="card" style="margin-top:14px;">
         <h3>Swarm budget <span style="font-weight:400; color:var(--muted); font-size:12px;">— pre-dispatch cost ceiling for dispatch_swarm_goal</span></h3>
         <p class="cardnote">A worst-case ESTIMATE gate (max children &times; assumed tokens/child &times; the resolved model's known price) checked before a dispatch is ever sent — not a real spend tracker. A refused dispatch is logged below as <code>swarm_dispatch_blocked</code> and never touches Hermes.</p>
         <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-top:10px;">
@@ -1897,7 +1907,7 @@
         <div style="margin-top:10px;"><button class="btn" id="budget-save-btn">Save</button> <span id="budget-save-status" class="cardnote" style="display:inline;"></span></div>
       </div>
 
-      <div data-tab="Activity" class="card" style="margin-top:14px;">
+      <div data-page-tab="Activity" class="card" style="margin-top:14px;">
         <h3>Delegation activity <span style="font-weight:400; color:var(--muted); font-size:12px;">— who asked whom to do what</span></h3>
         <p class="cardnote">Every cross-instance call — <code>ask_instance</code>, <code>dispatch_swarm_goal</code>, and an <code>api</code>-backend agent's own <code>delegate_to_instance</code> — logged here, newest first. A dispatch row can be expanded for its live tool-call status and post-hoc per-child breakdown.</p>
         <div class="tablewrap" style="margin-top:10px;">
@@ -1910,27 +1920,27 @@
     </section>
 
     <section id="tailscale">
-      <div class="sec-head"><h2>Tailscale</h2><span class="desc">Every Tailscale setting for this machine and your tailnet: connection, preferences, Serve &amp; Funnel, exit nodes, files, certificates, devices, keys and access controls.</span></div>
+      <div class="sec-head"><h2>Tailscale</h2><span class="desc">Connection, devices, sharing, exit nodes, keys and access for your tailnet</span></div>
       <div id="ts-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="containers">
-      <div class="sec-head"><h2>Containers</h2><span class="desc">Docker containers, images, volumes, networks, Compose stacks, app templates and registries - everything Portainer does, from ABP.</span></div>
+      <div class="sec-head"><h2>Containers</h2><span class="desc">Docker containers, images, volumes, networks, stacks and app templates</span></div>
       <div id="ct-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="vms">
-      <div class="sec-head"><h2>Virtual Machines</h2><span class="desc">Create and run QEMU machines, and manage Hyper-V and libvirt machines: start, stop, pause, snapshots, disk images.</span></div>
+      <div class="sec-head"><h2>Virtual Machines</h2><span class="desc">Create and run virtual machines with QEMU, Hyper-V and libvirt</span></div>
       <div id="vm-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="infra-rules">
-      <div class="sec-head"><h2>Infra Automation</h2><span class="desc">Rules for containers, VMs and Tailscale: "when a container stops, restart it", "every night, prune unused images".</span></div>
+      <div class="sec-head"><h2>Infra Automation</h2><span class="desc">Rules such as “when a container stops, restart it” or “every night, remove unused images”</span></div>
       <div id="ir-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="browser">
-      <div class="sec-head"><h2>Browser</h2><span class="desc">Link your real browser to ABP with the ABP Bridge extension: agents can navigate it for you, under your control.</span></div>
+      <div class="sec-head"><h2>Browser</h2><span class="desc">Link your own browser so agents can use it for you, under your control</span></div>
       <div id="br-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
@@ -1941,7 +1951,7 @@
         <p class="cardnote" id="ssh-toolkit-availability">Checking availability…</p>
       </div>
 
-      <div data-tab="Connections" class="card" style="margin-top:14px;">
+      <div data-page-tab="Connections" class="card" style="margin-top:14px;">
         <h3>Add a connection</h3>
         <div class="wizard-field">
           <div class="row">
@@ -1956,7 +1966,7 @@
         </div>
       </div>
 
-      <div data-tab="Connections" class="card" style="margin-top:14px;">
+      <div data-page-tab="Connections" class="card" style="margin-top:14px;">
         <h3>Configured connections</h3>
         <div class="tablewrap" style="margin-top:6px;">
           <table>
@@ -1966,7 +1976,7 @@
         </div>
       </div>
 
-      <div data-tab="Updates" class="card" style="margin-top:14px;">
+      <div data-page-tab="Updates" class="card" style="margin-top:14px;">
         <h3>Toolkit updates</h3>
         <p class="cardnote" id="ssh-toolkit-version">—</p>
         <div class="wizard-foot">
@@ -1987,7 +1997,7 @@
         </div>
       </div>
 
-      <div data-tab="Live monitor" class="card" style="margin-top:14px;">
+      <div data-page-tab="Live monitor" class="card" style="margin-top:14px;">
         <h3>Session monitor <span style="font-weight:400; color:var(--muted); font-size:12px;">— every action, live, as structured events — never video or screen-share</span></h3>
         <p class="cardnote">Run a command over a registered connection and watch it happen: each output line, a live CPU/memory read from the remote machine, and its exit code, streamed here the instant they occur. Hit Record any time to persist the exact sequence for playback later.</p>
         <div class="wizard-field">
@@ -2045,7 +2055,7 @@
         </div>
       </div>
 
-      <div data-tab="Recordings" class="card" style="margin-top:14px;">
+      <div data-page-tab="Recordings" class="card" style="margin-top:14px;">
         <h3>Recordings</h3>
         <div class="tablewrap" style="margin-top:6px;">
           <table>
@@ -2057,7 +2067,7 @@
     </section>
 
     <section id="automation">
-      <div class="sec-head"><h2>Automation</h2><span class="desc">Lifecycle hooks, per-instance agent/swarm defaults, and autonomous manager check-ins — the same three subsystems Claude can already read/write over MCP, surfaced here for direct control</span></div>
+      <div class="sec-head"><h2>Automation</h2><span class="desc">Hooks, defaults for agents and swarms, and automatic check-ins</span></div>
 
       <div class="card">
         <h3>Hooks <span style="font-weight:400; color:var(--muted); font-size:12px;">— run a local command on PreToolUse/PostToolUse/SessionStart/UserPromptSubmit</span></h3>
@@ -2113,12 +2123,12 @@
     </section>
 
     <section id="routines">
-      <div class="sec-head"><h2>Routines</h2><span class="desc">Tasks the agent did once and saved, with placeholders for whatever changes between runs — run one now, re-time it, pause it, or delete it. A routine skips nothing: each run is an ordinary agent turn with the ordinary tools, permissions and approvals.</span></div>
+      <div class="sec-head"><h2>Routines</h2><span class="desc">Tasks the agent did once and saved. Each run follows the usual permissions and approvals</span></div>
       <div id="rtn-root"><p class="cardnote">Connecting to the ABP server…</p></div>
     </section>
 
     <section id="customize">
-      <div class="sec-head"><h2>Customize UI</h2><span class="desc">Describe a UI change in plain English — the AI generates real, working code, you review a live preview and diff, and nothing touches the real file until you approve it. This cannot guarantee generated code is bug-free; it guarantees nothing is applied unreviewed, and every apply is one click to revert.</span></div>
+      <div class="sec-head"><h2>Customize UI</h2><span class="desc">Describe a change to ABP’s look in plain English. Nothing is applied until you approve the preview, and every change can be undone</span></div>
 
       <div class="card" id="customize-card">
         <h3>Describe a change</h3>
@@ -2160,9 +2170,9 @@
     </section>
 
     <section id="training" data-tabs="Health|Phrases|Generated data|Modules">
-      <div class="sec-head"><h2>Training</h2><span class="desc">Improve the Support Bot's recognition, and give any bot instance persistent custom instructions — separate from each other, and from any live conversation</span></div>
+      <div class="sec-head"><h2>Training</h2><span class="desc">Teach the Support Bot to recognise more, and give any bot lasting instructions</span></div>
 
-      <div data-tab="Health" class="card">
+      <div data-page-tab="Health" class="card">
         <h3>Model health <span style="font-weight:400; color:var(--muted); font-size:12px;">— hybrid classifier self-monitoring</span></h3>
         <p class="cardnote">Every message the Support Bot classifies runs through <b>two</b> independent models — the deterministic TF-IDF centroid model and a trained neural network (MLP) — and the hybrid trusts whichever is right more often. This is that behavior, measured live over real traffic, not a static claim.</p>
         <div class="grid kpis" id="training-health-kpis" style="margin-top:10px;">
@@ -2175,7 +2185,7 @@
         </div>
       </div>
 
-      <div data-tab="Phrases" class="card" style="margin-top:14px;">
+      <div data-page-tab="Phrases" class="card" style="margin-top:14px;">
         <h3>Support Bot phrases</h3>
         <p class="cardnote">Add example phrasings for an intent the Support Bot misrecognized or missed entirely — retrains <b>both</b> the TF-IDF model and the neural network immediately, no restart. These are layered on top of the built-in baseline (<code>training_data.py</code>), never replacing it.</p>
         <div class="row" style="gap:8px; margin-top:10px; flex-wrap:wrap;">
@@ -2192,7 +2202,7 @@
         </div>
       </div>
 
-      <div data-tab="Phrases" class="card" style="margin-top:14px;">
+      <div data-page-tab="Phrases" class="card" style="margin-top:14px;">
         <h3>Bulk import</h3>
         <p class="cardnote">One "phrase | intent" pair per line — imports and retrains once at the end, not once per line.</p>
         <textarea id="training-bulk-input" aria-label="Phrases to import, one per line" rows="4" style="width:100%; font-family:monospace; font-size:12px;" placeholder="restart the bot | bot_restart&#10;kick the bot back on | bot_restart"></textarea>
@@ -2202,7 +2212,7 @@
         <div class="cardnote" id="training-bulk-status"></div>
       </div>
 
-      <div data-tab="Phrases" class="card" style="margin-top:14px;">
+      <div data-page-tab="Phrases" class="card" style="margin-top:14px;">
         <h3>Retrain &amp; Evaluate</h3>
         <p class="cardnote">Trains a candidate model on a held-out split, measures its real accuracy, and only activates it if accuracy hasn't regressed past the tolerance below — a bad batch of examples can never silently degrade the live model.</p>
         <div class="row" style="gap:8px; align-items:center;">
@@ -2213,7 +2223,7 @@
         <div id="training-retrain-result" style="margin-top:10px;"></div>
       </div>
 
-      <div data-tab="Health" class="card" style="margin-top:14px;">
+      <div data-page-tab="Health" class="card" style="margin-top:14px;">
         <h3>Recent misses <span style="font-weight:400; color:var(--muted); font-size:12px;">— real disagreements &amp; unknowns from live traffic</span></h3>
         <p class="cardnote">Real messages the hybrid classifier got wrong or couldn't decide on. Assign the correct intent to fix the underlying gap directly — this also feeds synthetic generation's own targeting.</p>
         <div class="tablewrap" style="margin-top:10px;">
@@ -2224,7 +2234,7 @@
         </div>
       </div>
 
-      <div data-tab="Generated data" class="card" style="margin-top:14px;">
+      <div data-page-tab="Generated data" class="card" style="margin-top:14px;">
         <h3>Synthetic data generation <span style="font-weight:400; color:var(--muted); font-size:12px;">— free models only</span></h3>
         <p class="cardnote">Dispatches a swarm (one child per configured provider with a known-free model — a provider with none is skipped, never spent on) to write new example phrases for the intents with the fewest examples or the most recent misclassifications. A phrase 2+ independent free models write with near-identical wording is auto-approved straight into the live set (still shown below, with an "auto" badge); everything else lands in review.</p>
         <div class="row" style="gap:8px;">
@@ -2247,7 +2257,7 @@
         </div>
       </div>
 
-      <div data-tab="Generated data" class="card" style="margin-top:14px;">
+      <div data-page-tab="Generated data" class="card" style="margin-top:14px;">
         <h3>Approved examples <span style="font-weight:400; color:var(--muted); font-size:12px;">— human or auto-approved, revertible</span></h3>
         <p class="cardnote">Every approval — a manual click or the 2-model-agreement auto-approve rule — is reversible: reverting deletes the exact live phrase it created and retrains.</p>
         <div class="tablewrap" style="margin-top:10px;">
@@ -2258,7 +2268,7 @@
         </div>
       </div>
 
-      <div data-tab="Modules" class="card" style="margin-top:14px;">
+      <div data-page-tab="Modules" class="card" style="margin-top:14px;">
         <h3>Knowledge Modules <span style="font-weight:400; color:var(--muted); font-size:12px;">— independently trainable/toggleable intent groups</span></h3>
         <p class="cardnote">Disabling a module removes it from classification instantly, without deleting its trained model — re-enabling is free. Retraining one module never touches any other.</p>
         <div class="tablewrap" style="margin-top:10px;">
@@ -2272,25 +2282,25 @@
     </section>
 
     <section id="platforms">
-      <div class="sec-head"><h2>Platforms (legacy)</h2><span class="desc">Superseded by the Bots tab, which supports any number of bots per platform. Kept here read/write for transparency into the original single-bot .env fields this app started with — no longer read at startup, safe to ignore.</span></div>
+      <div class="sec-head"><h2>Platforms</h2><span class="desc">The first single-bot settings, kept for reference. ABP no longer reads them at startup: use Bots instead</span></div>
       <div id="platforms-list"></div>
     </section>
 
     <section id="mobile">
-      <div class="sec-head"><h2>Mobile</h2><span class="desc">Pair the Android app with this server — each key is its own revocable device credential, never the master dashboard token</span></div>
+      <div class="sec-head"><h2>Mobile</h2><span class="desc">Pair the Android app. Each phone gets its own key, which you can withdraw</span></div>
       <div class="card">
         <h3>Generate a key</h3>
         <div class="row" style="gap:8px; align-items:center;">
-          <input type="text" id="mobile-new-label" aria-label="Device label" placeholder="Device label, e.g. &quot;My Phone&quot;" style="flex:1;">
-          <input type="text" id="mobile-new-host" aria-label="Host:port the phone should reach" placeholder="Host:port the phone should reach, e.g. your-tailnet-host:8787" style="flex:1 1 240px;">
-          <input type="text" id="mobile-new-host2" aria-label="Fallback host:port (optional)" placeholder="Fallback host:port (optional), e.g. LAN IP if the above is Tailscale" style="flex:1 1 240px;">
-          <input type="text" id="mobile-new-host3" aria-label="Public URL (optional)" placeholder="Public URL (optional), e.g. https://you.ts.net via Tailscale Funnel" style="flex:1 1 240px;">
-          <select id="mobile-new-tier" title="Permission tier — controls what this device can ask Server Chat / Support Bot to do">
+          <div class="fld-row"><label class="fld">Device name<input type="text" id="mobile-new-label" aria-label="Device name" placeholder="My Phone"></label>
+          <label class="fld">Address the phone should reach<input type="text" id="mobile-new-host" aria-label="Address the phone should reach" placeholder="your-tailnet-host:8787"></label>
+          <label class="fld">Second address (optional)<input type="text" id="mobile-new-host2" aria-label="Second address (optional)" placeholder="LAN address"></label>
+          <label class="fld">Public address (optional)<input type="text" id="mobile-new-host3" aria-label="Public address (optional)" placeholder="https://you.ts.net"></label>
+          <label class="fld">Admin access<select id="mobile-new-tier" title="Permission tier — controls what this device can ask Server Chat / Support Bot to do">
             <option value="none" selected>No admin access</option>
             <option value="standard">Standard</option>
             <option value="elevated">Elevated</option>
             <option value="unrestricted">Unrestricted</option>
-          </select>
+          </select></label></div>
           <button class="btn primary" id="btn-mobile-generate">Generate key</button>
         </div>
         <p class="cardnote" id="mobile-network-info-note">Leave all three blank to auto-fill this machine's own detected LAN/Tailscale/Funnel addresses. Each is an independent path to this server — the app tries them in order and switches automatically if one stops answering, so the phone stays connected from any network without you doing anything.</p>
@@ -2324,7 +2334,7 @@
     </section>
 
     <section id="files">
-      <div class="sec-head"><h2>Files</h2><span class="desc">Grab a file that lives outside AgenticBotPlatform's own data — e.g. a freshly built Android APK — from any device, over the same Funnel/Tailscale/LAN paths and auth as everything else. Only directories you explicitly add below are ever reachable.</span></div>
+      <div class="sec-head"><h2>Files</h2><span class="desc">Reach files outside ABP’s own data from your devices. Only the folders you add here can be reached</span></div>
       <div class="card">
         <h3>Add a shared folder</h3>
         <div class="row" style="gap:8px; align-items:center;">
@@ -2353,7 +2363,7 @@
     </section>
 
     <section id="servers">
-      <div class="sec-head"><h2>Linked Servers</h2><span class="desc">Other AgenticBotPlatform installations you run — each keeps its own database and Telegram bot, linked here so you can see and manage them from one place</span></div>
+      <div class="sec-head"><h2>Linked Servers</h2><span class="desc">Other ABP installations you run, managed from one place</span></div>
 
       <div class="card">
         <h3>1. Generate a pairing token (for someone linking into THIS server)</h3>
@@ -2516,5 +2526,6 @@
 <script src="/static/shortcuts.js"></script>
 <script src="/static/module-host.js"></script>
 <script src="/static/extensions.js"></script>
+<script src="/static/pwa.js"></script>
 </body>
 </html>

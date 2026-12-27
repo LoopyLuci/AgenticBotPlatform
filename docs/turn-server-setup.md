@@ -53,7 +53,7 @@ traverse defeats the purpose.
 
 ## 4. Configure AgenticBotPlatform
 
-In the dashboard's Control Center → **TURN Server (WebRTC mesh relay)**
+In the dashboard's Settings → **TURN Server (WebRTC mesh relay)**
 card (mirrored in the desktop app):
 
 - **Shared secret**: the same value from step 2.

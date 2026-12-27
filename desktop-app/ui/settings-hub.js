@@ -79,6 +79,7 @@
         ['Files', 'Browse the server\'s files', 'files']] },
     { id: 'appearance', title: 'Appearance', desc: 'How ABP looks on this device, and its keyboard shortcuts.',
       items: [['Theme and colours', 'Light or dark, colour themes, your own colours, accent, scale, density, icon (this device only)', 'card:appearance-theme-seg'],
+        ['Install as an app', 'ABP in its own window on this device, or on a phone, through the browser', 'card:pwa-card'],
         ['Keyboard shortcuts', 'Every shortcut, and changing them', 'do:shortcuts'],
         ['Customize UI', 'Describe a change, preview, apply', 'customize'],
         ['Studio', 'Change the UI, see it live', 'studio']] },
@@ -148,8 +149,10 @@
   function localChatForm() {
     const st = (lc && lc.settings) || {};
     const hub = (lc && lc.hub) || {};
+    const hubLine = !lc ? 'Checking the model hub…' : !hub.up ? 'ModelMistress, the local model hub, is not running'
+      : 'ModelMistress ' + (hub.version || '') + ' is running' + (hub.degraded ? ' (' + hub.degraded + ')' : '');      // field() escapes it
     return `<div class="card" id="sh-localchat"><h3>New sessions</h3><p class="cardnote">Saved as you change them. Sessions that are already open keep their own.</p>
-${field('sh-lc-model', 'Default model', lc ? (hub.up ? `ModelMistress ${hub.version || ''} is running${hub.degraded ? ' (' + hub.degraded + ')' : ''}` : 'ModelMistress, the local model hub, is not running') : 'Checking the model hub…',
+${field('sh-lc-model', 'Default model', hubLine,
     `<select id="sh-lc-model" data-sh-key="default_model">${options(['', ...models.map((m) => m.id)], st.default_model || '', (v) => (v ? (models.find((m) => m.id === v) || {}).name || v : 'The loaded one, else the best coder'))}</select>`)}
 ${field('sh-lc-mode', 'Agent type', 'Chat talks, Build edits and runs, Plan asks for approval first, Review only reads', `<select id="sh-lc-mode" data-sh-key="default_mode">${options(MODES, st.default_mode || 'build', (v) => v[0].toUpperCase() + v.slice(1))}</select>`)}
 ${field('sh-lc-autonomy', 'Permissions', 'How much the agent may do before it asks. Destructive commands always ask', `<select id="sh-lc-autonomy" data-sh-key="default_autonomy" data-sh-int="1">${options([0, 1, 2, 3, 4, 5], st.default_autonomy == null ? 2 : st.default_autonomy, (v, n) => AUTONOMY[n])}</select>`)}
