@@ -115,6 +115,7 @@ def _keep_open(path: str) -> None:
 
 def _start_timer(seconds: float) -> threading.Timer:
     t = threading.Timer(seconds, _idle)
+    t.name = "localchat-db-idle"
     t.daemon = True
     t.start()
     return t

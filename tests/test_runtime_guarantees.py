@@ -44,7 +44,8 @@ def _groups(app, unit: str) -> list:
     return [g for g in app.engine().supervisor.groups() if g.startswith(f"{unit}@")]
 
 
-POOL_THREADS = ("asyncio_", "AnyIO worker", "ThreadPoolExecutor")      # lazily created, reused, bounded: not a leak
+# lazily created, reused, bounded: not a leak (the last is the chat store's one idle timer, started by its first use)
+POOL_THREADS = ("asyncio_", "AnyIO worker", "ThreadPoolExecutor", "localchat-db-idle")
 
 
 def _own_threads(names) -> list:

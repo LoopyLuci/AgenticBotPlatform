@@ -96,10 +96,19 @@ def env():
         bb.bridge.listen(lambda name, data: events.append((name, data)))
 
         pw = playwright_sync.sync_playwright().start()
-        ctx = pw.chromium.launch_persistent_context(
-            tempfile.mkdtemp(), channel=channel, headless=False,
-            args=["--headless=new", f"--disable-extensions-except={DIST}", f"--load-extension={DIST}", "--no-first-run"])
-        sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker", timeout=20000)
+        # Every test here shares this one start. On a machine full of other test workers the browser has come up without
+        # starting the extension in time, which failed all of them: a second, fresh browser gets the same 20 s.
+        for last in (False, True):
+            ctx = pw.chromium.launch_persistent_context(
+                tempfile.mkdtemp(), channel=channel, headless=False,
+                args=["--headless=new", f"--disable-extensions-except={DIST}", f"--load-extension={DIST}", "--no-first-run"])
+            try:
+                sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker", timeout=20000)
+                break
+            except playwright_sync.TimeoutError:
+                if last:
+                    raise
+                ctx.close()
         assert EXT_ID in sw.url
         time.sleep(1.5)                                     # the extension opens its own options page on first install
         opts_url = f"chrome-extension://{EXT_ID}/options.html"

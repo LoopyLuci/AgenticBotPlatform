@@ -101,7 +101,10 @@ def test_the_editors_tab_installs_the_vscode_extension(dashboard, browser):
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.goto(url + "/", wait_until="load")
     page.wait_for_function("window.abpAgents && window.abpAgents.state.loaded", timeout=30_000)
-    page.locator('#sidenav a[href="#agents"]').click()
+    link = page.locator('#sidenav a[href="#agents"]')
+    if not link.is_visible():                               # its menu area is folded: open it, as a person does
+        link.locator("xpath=ancestor::div[@data-area]").locator(".nav-area-btn").click()
+    link.click()
     page.locator('#agents-tabs [data-tab="editors"]').click(timeout=30_000)
     install = page.locator("#ag-vscode-install")
     install.wait_for(timeout=30_000)
