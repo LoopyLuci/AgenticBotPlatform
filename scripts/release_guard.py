@@ -23,6 +23,8 @@ Nothing here imports the app; it only needs the standard library and psutil
 """
 from __future__ import annotations
 
+import contextlib
+import hashlib
 import json
 import os
 import re
@@ -553,6 +555,43 @@ class Busy(RuntimeError):
     pass
 
 
+@contextlib.contextmanager
+def _alone(path: Path):
+    """True for one process at a time per `path`, without waiting. The system lets go of it when that process ends, however it ends,
+    and it leaves no file behind."""
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateMutexW.restype, k32.CreateMutexW.argtypes = wintypes.HANDLE, (wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR)
+        k32.WaitForSingleObject.restype, k32.WaitForSingleObject.argtypes = wintypes.DWORD, (wintypes.HANDLE, wintypes.DWORD)
+        k32.ReleaseMutex.argtypes = k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        name = hashlib.sha256(os.path.normcase(os.path.abspath(path)).encode("utf-8")).hexdigest()[:32]
+        handle = k32.CreateMutexW(None, False, f"Global\\abp-lock-{name}")
+        mine = bool(handle) and k32.WaitForSingleObject(handle, 0) in (0x00, 0x80)      # free, or left by a process that died
+        try:
+            yield mine
+        finally:
+            if mine:
+                k32.ReleaseMutex(handle)
+            if handle:
+                k32.CloseHandle(handle)
+        return
+    import fcntl
+
+    fd = os.open(path.parent, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            mine = True
+        except OSError:
+            mine = False
+        yield mine
+    finally:
+        os.close(fd)
+
+
 class PipelineLock:
     """`.pipeline.lock` holds {pid, started}. A live owner blocks a second
     run; a dead/recycled owner is stale and replaced. A descendant of the
@@ -580,57 +619,61 @@ class PipelineLock:
         # that start in the same instant exactly one gets it.
         tmp = self.path.with_name(f"{self.path.name}.{me.pid}-{threading.get_ident()}")
         tmp.write_text(mine, encoding="utf-8")
+        give_up = time.monotonic() + 15
         try:
-            for _ in range(20):
-                try:
-                    os.link(tmp, self.path)
+            while time.monotonic() < give_up:
+                if self._take(tmp, mine):
                     self._owned = True
                     return self
-                except FileExistsError:
-                    pass
-                except OSError:              # a disk without hard links
-                    try:
-                        with open(self.path, "x", encoding="utf-8") as f:
-                            f.write(mine)
-                        self._owned = True
-                        return self
-                    except FileExistsError:
-                        pass
                 data = self._read(self.path)
-                if data is not None and self._owner_alive(data):
+                if data and self._owner_alive(data):
                     if data["pid"] in _ancestor_pids():
                         return self  # we are running inside the owner's run
                     raise Busy(f"another {data.get('label') or 'pipeline'} run is active (pid {data['pid']})")
-                self._drop_stale(tmp.with_name(tmp.name + "-stale"))
+                if data is not None:
+                    self._drop_stale()
+                time.sleep(0.02)
             raise Busy(f"{self.path} keeps changing hands")
         finally:
             tmp.unlink(missing_ok=True)
 
+    def _take(self, tmp: Path, mine: str) -> bool:
+        try:
+            os.link(tmp, self.path)
+            return True
+        except FileExistsError:
+            return False
+        except OSError:                      # a disk without hard links: nobody may judge the file while it is half written
+            with _alone(self.path) as alone:
+                if not alone:
+                    return False
+                try:
+                    with open(self.path, "x", encoding="utf-8") as f:
+                        f.write(mine)
+                    return True
+                except OSError:
+                    return False
+
     @staticmethod
     def _read(path: Path) -> Optional[dict]:
+        """What the file says; {} when it says nothing sensible; None when it is not there or cannot be read just now."""
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
-        return data if isinstance(data, dict) else None
-
-    def _drop_stale(self, aside: Path) -> None:
-        """Take a dead run's file away. If a live run replaced it since it was read, that one is put back."""
-        try:
-            os.replace(self.path, aside)
-        except FileNotFoundError:
-            return
-        except OSError:                      # being read or replaced by another run right now (Windows)
-            time.sleep(0.05)
-            return
-        try:
-            now = self._read(aside)
-            if now is not None and self._owner_alive(now):
-                os.link(aside, self.path)
         except OSError:
-            pass
-        finally:
-            aside.unlink(missing_ok=True)
+            return None
+        except ValueError:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _drop_stale(self) -> None:
+        """Remove a dead run's file. One run at a time may, and it looks again first, so a live run's file is never touched."""
+        with _alone(self.path) as alone:
+            data = self._read(self.path) if alone else None
+            if data is not None and not self._owner_alive(data):
+                try:
+                    self.path.unlink(missing_ok=True)
+                except OSError:              # being read by another run right now (Windows): the next round tries again
+                    pass
 
     def __exit__(self, *exc) -> None:
         if not self._owned:

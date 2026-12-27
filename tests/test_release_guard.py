@@ -5,6 +5,7 @@ repositories, never the real one."""
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import textwrap
@@ -299,25 +300,66 @@ def test_a_recycled_pid_is_not_treated_as_the_owner(tmp_path):
 
 
 def test_of_many_runs_starting_at_once_only_one_gets_the_lock(tmp_path):
-    path, go = tmp_path / ".pipeline.lock", tmp_path / "go"
+    path, go, done = tmp_path / ".pipeline.lock", tmp_path / "go", tmp_path / "done"
     # a dead run's file is there too: a pid in use again, by a process that started at another time
     path.write_text(json.dumps({"pid": psutil.Process().pid, "started": 1.0}), encoding="utf-8")
     code = ("import sys, time\nfrom pathlib import Path\nsys.path.insert(0, %r)\nimport release_guard as g\n"
             "print('ready', flush=True)\n"
             "while not Path(%r).exists(): time.sleep(0.001)\n"
-            "try:\n    with g.PipelineLock(Path(%r)):\n        print('got', flush=True)\n        time.sleep(3)\n"
-            "except g.Busy:\n    print('busy', flush=True)\n") % (str(Path(g.__file__).parent), str(go), str(path))
+            "try:\n    with g.PipelineLock(Path(%r)):\n        print('got', flush=True)\n"
+            "        while not Path(%r).exists(): time.sleep(0.01)\n"
+            "except g.Busy:\n    print('busy', flush=True)\n") % (str(Path(g.__file__).parent), str(go), str(path), str(done))
     procs = [subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True) for _ in range(6)]
     try:
         for p in procs:
             assert p.stdout.readline().strip() == "ready"
         go.write_text("x")
-        said = sorted(p.communicate(timeout=60)[0].strip() for p in procs)
+        said = sorted(p.stdout.readline().strip() for p in procs)     # whoever got it keeps it until all have answered
+        done.write_text("x")
+        for p in procs:
+            p.communicate(timeout=60)
     finally:
         for p in procs:
             p.kill()
     assert said == ["busy"] * 5 + ["got"]
     assert list(tmp_path.glob(".pipeline.lock*")) == []                              # no lock and no leftovers
+
+
+def test_a_run_that_takes_over_a_stale_lock_just_now_is_never_pushed_out(tmp_path, monkeypatch):
+    path = tmp_path / ".pipeline.lock"
+    path.write_text(json.dumps({"pid": psutil.Process().pid, "started": 1.0}), encoding="utf-8")
+    other = subprocess.Popen([sys.executable, "-c", "import time;time.sleep(60)"])
+    alive = {"pid": other.pid, "started": psutil.Process(other.pid).create_time(), "label": "release"}
+    real_read, real_replace, real_unlink, touched = g.PipelineLock._read, os.replace, Path.unlink, []
+
+    def read(p):                                     # the other run gets the lock right after this one saw a dead run's file
+        seen = real_read(p)
+        if seen and seen["started"] == 1.0:
+            p.write_text(json.dumps(alive), encoding="utf-8")
+        return seen
+
+    monkeypatch.setattr(g.PipelineLock, "_read", staticmethod(read))
+    monkeypatch.setattr(os, "replace", lambda a, b: (touched.append(a) if Path(a) == path else None, real_replace(a, b)))
+    monkeypatch.setattr(Path, "unlink", lambda p, *a, **k: (touched.append(p) if p == path else None, real_unlink(p, *a, **k))[1])
+    try:
+        with pytest.raises(g.Busy, match="another release run"):
+            with g.PipelineLock(path):
+                pass
+        assert touched == [] and real_read(path) == alive          # not even gone for a moment, when a third run could get in
+    finally:
+        other.kill()
+        other.wait()
+
+
+def test_a_dead_runs_lock_is_cleared_after_a_process_died_while_clearing_it(tmp_path):
+    path = tmp_path / ".pipeline.lock"
+    path.write_text("half writ", encoding="utf-8")
+    code = ("import os, sys\nfrom pathlib import Path\nsys.path.insert(0, %r)\nimport release_guard as g\n"
+            "with g._alone(Path(%r)) as a:\n    print(a, flush=True)\n    os._exit(1)\n") % (str(Path(g.__file__).parent), str(path))
+    assert subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60).stdout.strip() == "True"
+    with g.PipelineLock(path):
+        assert json.loads(path.read_text(encoding="utf-8"))["pid"] == psutil.Process().pid
+    assert list(tmp_path.glob(".pipeline.lock*")) == []
 
 
 def test_a_descendant_of_the_owner_may_reenter(tmp_path):
