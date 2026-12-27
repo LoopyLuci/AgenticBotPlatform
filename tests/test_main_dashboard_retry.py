@@ -131,3 +131,41 @@ def test_later_giveups_from_the_supervisor_are_not_critical(monkeypatch, caplog)
 
     giveups = [r for r in caplog.records if "could not bind" in r.message]
     assert giveups and all(r.levelname == "WARNING" for r in giveups)
+
+
+def test_a_start_slower_than_five_seconds_is_waited_for_not_started_twice(monkeypatch, caplog):
+    """uvicorn runs the app's startup (units, external MCP servers) before it binds. That took over 5 s on a real cold start,
+    was taken for a bind failure, and the abandoned first start later shut down the runtime the second one was using."""
+    attempts: list[int] = []
+    clock = {"now": 0.0}
+
+    class SlowServer:
+        def __init__(self, config):
+            self.started = False
+            self.should_exit = False
+
+        async def serve(self):
+            attempts.append(1)
+            while clock["now"] < 40:                 # 40 s of startup on a stand-in clock
+                await asyncio.sleep(0)
+            self.started = True
+
+    async def tick(delay):
+        clock["now"] += delay
+        await real_sleep(0)
+
+    real_sleep = asyncio.sleep
+    _patch_uvicorn(monkeypatch, SlowServer)
+    monkeypatch.setattr(bot_main, "time", type("T", (), {"monotonic": staticmethod(lambda: clock["now"])}), raising=False)
+    monkeypatch.setattr(asyncio, "sleep", tick)
+
+    async def _run():
+        server, task = await bot_main._start_dashboard(dash_app=None, host="127.0.0.1", port=1234, max_attempts=3)
+        await task
+        return server
+
+    with caplog.at_level("INFO", logger="bot.main"):
+        server = asyncio.run(_run())
+    assert server is not None and server.started and len(attempts) == 1
+    assert not any("failed to bind" in r.message for r in caplog.records)
+    assert sum("still starting" in r.message for r in caplog.records) == 1

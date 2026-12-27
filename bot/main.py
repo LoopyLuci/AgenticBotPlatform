@@ -35,6 +35,7 @@ import os
 import signal
 import sys
 import threading
+import time
 from typing import TYPE_CHECKING, Optional
 
 from dotenv import load_dotenv
@@ -239,7 +240,7 @@ async def build_telegram_instance(row: dict, *, api_base_url: str = "", polling_
 
 async def _start_dashboard(
     dash_app, host: str, port: int, *, max_attempts: int = 8, retry_delay_s: float = 2.0,
-    giveup_is_critical: bool = True,
+    giveup_is_critical: bool = True, startup_limit_s: float = 180.0,
 ):
     """Binds and starts the dashboard's uvicorn server, retrying on a bind
     failure instead of letting it take the whole process down.
@@ -257,6 +258,12 @@ async def _start_dashboard(
     directly, by an older desktop build, or with something else briefly
     holding the port for any other reason — this needs to be safe on its
     own, not only when something else's pre-check has already run).
+
+    uvicorn runs the app's own startup (the unit runtime, external MCP
+    servers) BEFORE it binds, which can take tens of seconds. An attempt that
+    is still starting is waited for (up to startup_limit_s), never taken for a
+    bind failure: giving up on it started the app twice, and the abandoned
+    first one then shut down the runtime the second one was using.
 
     A dead uvicorn.Server can't be restarted, so this builds a brand new
     Config/Server/task each attempt. Returns (server, dashboard_task)
@@ -293,9 +300,15 @@ async def _start_dashboard(
         uv_config = uvicorn.Config(dash_app, host=host, port=port, log_level="warning", loop="asyncio")
         server = uvicorn.Server(uv_config)
         dashboard_task = asyncio.create_task(_serve(server))
-        for _ in range(100):  # 100 x 0.05s = 5s
-            if server.started or dashboard_task.done():
+        began = time.monotonic()
+        told = False
+        while not (server.started or dashboard_task.done()):
+            waited = time.monotonic() - began
+            if waited >= startup_limit_s:
                 break
+            if waited >= 10 and not told:
+                told = True
+                logger.info("the dashboard is still starting (external tools can be slow); waiting for it")
             await asyncio.sleep(0.05)
         if server.started:
             if attempt > 1:
