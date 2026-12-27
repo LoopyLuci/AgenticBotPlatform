@@ -100,27 +100,12 @@ def make_worker(repo: str, model: str) -> Any:
         local = run.AgentLoopWorker(repo, model=model, shell="sandbox", isolate=True)
     except confine.SandboxUnavailable as e:
         raise FactoryRefused(f"the confined sandbox is not available, so no Factory worker runs: {e}") from e
-    from bot.conductor import grok_worker
+    from bot.conductor import grok_worker, helpers
 
-    mode = str(grok_worker.settings().get("mode") or "off")
-    if mode == "off" or (mode == "auto" and not grok_worker.installed()):     # auto is the default: no Grok here, no Grok
-        return local
     try:
-        return grok_worker.GrokWorker(local)       # Grok as advisor or confined worker (conductor.grok)
-    except grok_worker.GrokUnavailable as e:
+        return helpers.worker(local)               # the helper agent of the run, when one is set (conductor.helper)
+    except (helpers.HelperUnavailable, grok_worker.GrokUnavailable) as e:
         raise FactoryRefused(str(e)) from e
-
-
-def _worker_kind(worker: Any) -> str:
-    """How the run's workers are confined, as the start message says it."""
-    from bot.conductor import grok_worker
-
-    if isinstance(worker, grok_worker.GrokWorker):
-        if worker.mode == "advisor":
-            return "Grok plans with no tools; the local worker edits in an AppContainer with no network"
-        return ("Grok in a throw-away Linux VM with internet only" if worker.box == "wsl_vm"
-                else "Grok in its own AppContainer with internet only")
-    return "AppContainer, no network"
 
 
 def _conductor(repo: str, base: str, worker: Any, model: str, on_event: Any = None) -> Any:
@@ -169,7 +154,7 @@ def running(sid: str) -> bool:
 async def start(sid: str, plan_id: str, broadcast: Broadcast, *, confirm: bool = False, by: str = "owner (Local Chat)",
                 integrate: bool = True) -> dict:
     """The owner's Run. Returns at once; progress arrives as linked worker sessions and messages in this session."""
-    from bot.conductor import planner
+    from bot.conductor import helpers, planner
     from bot.conductor import store as cstore
     from bot.localchat import chat, links
 
@@ -214,7 +199,7 @@ async def start(sid: str, plan_id: str, broadcast: Broadcast, *, confirm: bool =
         store.add_message(sid, "system", f"{len(waiting)} task(s) an earlier run escalated get a fresh attempt.",
                           meta={"factory_retry": [e["task_key"] for e in waiting]})
     store.add_message(sid, "system", f"Factory run of plan {plan_id} started: {len(plan.tasks)} task(s), workers confined "
-                      f"({_worker_kind(worker)}). Its workers appear as linked sessions.", meta={"factory_run": plan_id})
+                      f"({helpers.describe(worker)}). Its workers appear as linked sessions.", meta={"factory_run": plan_id})
     await chat._status(broadcast, sid, "working", factory=plan_id)
     _models[sid] = session["model"] if model else ""
     _runs[sid] = asyncio.create_task(_run(sid, cond, plan, broadcast, integrate), name=f"localchat-factory-{sid}")

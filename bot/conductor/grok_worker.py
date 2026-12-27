@@ -1,4 +1,6 @@
-"""Grok Build as a Factory worker, in one of two ways (`conductor.grok.mode`):
+"""Grok Build as a Factory worker, in one of two ways. Which one, and the sandbox, are the shared settings of
+bot/conductor/helpers.py (`conductor.helper.role`, `conductor.sandbox`); here they are read as `grok.mode`,
+`grok.confine_backend` and `grok.network_approved`:
 
 - **advisor**: Grok plans, a local model does the work. Grok gets the task and the text of its files, with no tools at all
   (`--tools ""`, no web search, plan permission mode, run in an empty folder), and answers with a plan. The confined local
@@ -82,7 +84,7 @@ def _box_missing(backend: str) -> str:
     if backend == "wsl_vm":
         from bot.agent_runtime import grok_vm
 
-        return "" if grok_vm.available() else "no WSL, or the Grok VM base is not built (scripts/build_grok_vm_base.py)"
+        return "" if grok_vm.available() else "no WSL, or the sandbox image is not built (scripts/build_grok_vm_base.py)"
     from bot.agent_runtime import appcontainer
 
     return ("" if appcontainer.is_supported() else "no Windows AppContainer here") \
@@ -93,17 +95,17 @@ def resolve_mode(gcfg: dict) -> str:
     """'advisor' or 'confined' for this run; raises GrokUnavailable when the asked-for mode cannot run."""
     mode = str(gcfg.get("mode") or "off")
     if mode not in MODES or mode == "off":
-        raise GrokUnavailable(f"conductor.grok.mode is {mode!r}")
+        raise GrokUnavailable(f"the helper is {mode!r} (conductor.helper.role)")
     if mode == "advisor":
         return "advisor"
-    why = ("" if gcfg.get("network_approved") else "the owner has not approved network for a Grok leaf (conductor.grok.network_approved)") \
+    why = ("" if gcfg.get("network_approved") else "the sandbox has no internet access, which Grok needs to reach its own model (Internet in the sandbox, conductor.sandbox.internet)") \
         or _box_missing(confine_backend(gcfg))
     if not why and mode == "auto" and _confined_broken:
         why = f"confined Grok could not act earlier in this run of ABP ({_confined_broken})"
     if not why:
         return "confined"
     if mode == "confined":
-        raise GrokUnavailable(f"confined Grok cannot run: {why}")
+        raise GrokUnavailable(f"Grok cannot work in the sandbox: {why}")
     if lognews.news("grok worker", why):
         logger.info("grok worker: advisor mode (%s)", why)
     return "advisor"
@@ -195,7 +197,7 @@ class GrokWorker:
             except Exception as exc:  # noqa: BLE001 - the local worker still does the task without the plan
                 logger.info("grok advisor failed (%s); the local worker goes on without its plan", exc)
                 plan = ""
-            out = await self.local({**spec, "advice": plan}, feedback)
+            out = await self.local({**spec, "advice": plan, "advisor": "Grok Build"}, feedback)
             return {**out, "grok": {"mode": "advisor", "advice_chars": len(plan)}}
         try:
             return await self._confined(spec, feedback)

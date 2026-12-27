@@ -57,11 +57,13 @@ DEFAULTS: dict[str, Any] = {
     # planner's context and each worker's prompt, mirrored into the memory fabric. Each switch has a Workspace toggle.
     "knowledge": {"enabled": True, "for_planner": True, "for_workers": True, "owner_rules": True, "to_memoryfabric": True,
                   "project_km": True, "km_chars": 1500, "planner_chars": 2500, "task_chars": 1500, "max_lessons": 6},
-    # Grok Build as a Factory worker (bot/conductor/grok_worker.py): mode off | advisor (Grok plans with no tools, a confined
-    # local model works) | confined (Grok works in its own AppContainer with internet; needs network_approved) | auto (the
-    # default: confined when approved, else advisor; skipped where Grok is not installed). The Workspace switches both.
-    "grok": {"mode": "auto", "model": "", "network_approved": False, "timeout_s": 900,
-             "confine_backend": "wsl_vm"},   # confined Grok runs in: wsl_vm (throw-away Linux VM) | appcontainer
+    # The helper of a run and the sandbox it works in (bot/conductor/helpers.py): one set of settings for any agent. The
+    # Workspace and Settings change them. role: off | advisor (plans) | confined (works in the sandbox) | auto.
+    "helper": {"agent": "auto", "role": "auto"},
+    "sandbox": {"kind": "wsl_vm", "internet": False},
+    # Grok Build's own options as a helper (bot/conductor/grok_worker.py). mode, network_approved and confine_backend are the
+    # older names of helper.role, sandbox.internet and sandbox.kind: read where the new ones are not set.
+    "grok": {"mode": "auto", "model": "", "network_approved": False, "timeout_s": 900, "confine_backend": "wsl_vm"},
     "pusher": {"enabled": False,       # the pusher acts only on a recorded approval, and only when this is true
                "remote": "origin", "target": ""},   # target "" = the integration's base branch
 }
@@ -79,7 +81,20 @@ def settings() -> dict[str, Any]:
     out["pusher"] = {**DEFAULTS["pusher"], **(cfg.get("pusher") if isinstance(cfg.get("pusher"), dict) else {})}
     for k in ("integrator", "cache", "buildcache", "review_scope", "grok", "knowledge"):
         out[k] = {**DEFAULTS[k], **(cfg.get(k) if isinstance(cfg.get(k), dict) else {})}
+    _one_sandbox(out, cfg)
     out["context"] = {**DEFAULTS["context"], **(cfg.get("context") if isinstance(cfg.get("context"), dict) else {})}
     if not out["suite_command"]:
         out["suite_command"] = [sys.executable, "-m", "pytest", "tests", "-n", "4", "-q", "-p", "no:cacheprovider", "-rf"]
     return out
+
+
+def _one_sandbox(out: dict[str, Any], cfg: dict[str, Any]) -> None:
+    """`helper` and `sandbox`, with the older conductor.grok keys filling what is not set, and those keys saying the same."""
+    grok = out["grok"]
+    out["helper"], out["sandbox"] = dict(DEFAULTS["helper"]), dict(DEFAULTS["sandbox"])
+    for section, key, old in (("helper", "role", "mode"), ("sandbox", "kind", "confine_backend"), ("sandbox", "internet", "network_approved")):
+        given = cfg.get(section) if isinstance(cfg.get(section), dict) else {}
+        out[section].update(given)
+        if key not in given:
+            out[section][key] = grok[old]
+        grok[old] = out[section][key]

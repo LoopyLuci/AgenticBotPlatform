@@ -67,15 +67,16 @@ def test_the_workspace_reads_and_sets_the_factory_grok_mode(temp_db, monkeypatch
 
     def set_values(changes, actor="dashboard"):
         written.append(dict(changes))
-        gcfg.update({k[-1]: v for k, v in changes.items()})
+        old = {"role": "mode", "internet": "network_approved", "kind": "confine_backend"}
+        gcfg.update({old[k[-1]]: v for k, v in changes.items()})
     monkeypatch.setattr(config, "set_values", set_values)
     c, h = TestClient(build_app()), {"X-Dashboard-Token": "test-token"}
 
     d = c.get("/api/local-chat/grok-mode", headers=h).json()
     assert d["mode"] == "off" and d["modes"] == list(grok_worker.MODES) and d["effective"] == "off"
     d = c.put("/api/local-chat/grok-mode", headers=h, json={"mode": "confined"}).json()
-    assert written[-1] == {("conductor", "grok", "mode"): "confined"}
-    assert d["mode"] == "confined" and d["effective"] == "off" and "network" in d["why"]   # not approved: says why
+    assert written[-1] == {("conductor", "helper", "role"): "confined"}
+    assert d["mode"] == "confined" and d["effective"] == "off" and "internet" in d["why"]   # not approved: says why
     d = c.put("/api/local-chat/grok-mode", headers=h, json={"mode": "auto"}).json()
     assert d["effective"] == "advisor"                                                    # auto falls back, never stops
     assert c.put("/api/local-chat/grok-mode", headers=h, json={"mode": "yolo"}).status_code == 400
@@ -96,13 +97,14 @@ def test_network_approval_switches_on_and_back_off_from_the_workspace(temp_db, m
 
     def set_values(changes, actor="dashboard"):
         written.append(dict(changes))
-        gcfg.update({k[-1]: v for k, v in changes.items()})
+        old = {"role": "mode", "internet": "network_approved", "kind": "confine_backend"}
+        gcfg.update({old[k[-1]]: v for k, v in changes.items()})
     monkeypatch.setattr(config, "set_values", set_values)
     c, h = TestClient(build_app()), {"X-Dashboard-Token": "test-token"}
 
     assert c.put("/api/local-chat/grok-mode", headers=h, json={"network_approved": True}).json()["network_approved"] is True
     assert c.put("/api/local-chat/grok-mode", headers=h, json={"network_approved": False}).json()["network_approved"] is False
-    assert written == [{("conductor", "grok", "network_approved"): True}, {("conductor", "grok", "network_approved"): False}]
+    assert written == [{("conductor", "sandbox", "internet"): True}, {("conductor", "sandbox", "internet"): False}]
     assert gcfg["mode"] == "advisor"                                                      # the other field is untouched
     assert c.put("/api/local-chat/grok-mode", headers=h, json={"network_approved": "yes"}).status_code == 400
     assert c.put("/api/local-chat/grok-mode", headers=h, json={}).status_code == 400

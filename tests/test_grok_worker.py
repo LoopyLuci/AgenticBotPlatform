@@ -61,7 +61,7 @@ def test_off_and_unknown_modes_are_refused():
 
 def test_auto_without_approval_is_advisor_and_confined_without_it_refuses():
     assert resolve_mode({"mode": "auto"}) == "advisor"
-    with pytest.raises(GrokUnavailable, match="network_approved"):
+    with pytest.raises(GrokUnavailable, match="no internet access"):
         resolve_mode({"mode": "confined"})
 
 

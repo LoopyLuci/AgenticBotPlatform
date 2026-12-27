@@ -13,6 +13,8 @@
                                                       (decide them through /api/approvals), the end as local_chat_turn
     POST   /api/local-chat/sessions/{sid}/cancel      stop the running turn
     GET    /api/local-chat/grok-mode                  conductor.grok.mode: set value, choices, what a Factory run gets now
+    GET    /api/local-chat/helper                     the helper agent of Factory runs and its sandbox: values, choices, what runs now
+    PUT    /api/local-chat/helper                     {"agent"?, "role"?, "sandbox"?, "internet"?} (grok-mode is the older name)
     PUT    /api/local-chat/grok-mode                  {"mode"?: off|advisor|confined|auto, "network_approved"?: bool,
                                                       "confine_backend"?: wsl_vm|appcontainer} change
                                                       either (audited; the next run reads it)
@@ -198,30 +200,38 @@ def register(app: FastAPI, read_auth: Callable, write_auth: Callable) -> None:
     def local_chat_set_grok_mode(payload: dict = Body(...)):
         """Change how Grok joins Factory runs, and whether a confined Grok leaf may use the internet, on the fly (the next
         run reads it; nothing restarts). Either field may be sent alone; both switch back off the same way."""
+        names = {"mode": "role", "network_approved": "internet", "confine_backend": "sandbox"}
+        _save_helper({names[k]: v for k, v in payload.items() if k in names})
+        return _grok_mode_doc()
+
+    # ---- the helper agent of a Factory run and the sandbox it works in: one set of settings for any agent ----
+    def _save_helper(payload: dict) -> None:
         from bot import db
-        from bot.conductor import grok_worker
+        from bot.conductor import helpers
         from bot.config import config
 
-        changes: dict = {}
-        if "mode" in payload:
-            mode = str(payload.get("mode") or "").strip().lower()
-            if mode not in grok_worker.MODES:
-                raise HTTPException(status_code=400, detail=f"mode must be one of: {', '.join(grok_worker.MODES)}")
-            changes[("conductor", "grok", "mode")] = mode
-        if "network_approved" in payload:
-            if not isinstance(payload["network_approved"], bool):
-                raise HTTPException(status_code=400, detail="network_approved must be true or false")
-            changes[("conductor", "grok", "network_approved")] = payload["network_approved"]
-        if "confine_backend" in payload:
-            if payload["confine_backend"] not in grok_worker.CONFINE_BACKENDS:
-                raise HTTPException(status_code=400, detail=f"confine_backend must be one of: {', '.join(grok_worker.CONFINE_BACKENDS)}")
-            changes[("conductor", "grok", "confine_backend")] = payload["confine_backend"]
-        if not changes:
-            raise HTTPException(status_code=400, detail="send mode, network_approved and/or confine_backend")
+        try:
+            changes = helpers.changes(payload)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
         config.set_values(changes, actor="dashboard")
-        db.log_audit(actor="dashboard", action="grok_mode_set",
-                     detail=", ".join(f"{k[-1]}={v}" for k, v in changes.items()))
-        return _grok_mode_doc()
+        db.log_audit(actor="dashboard", action="factory_helper_set", detail=", ".join(f"{'.'.join(k[1:])}={v}" for k, v in changes.items()))
+
+    @app.get("/api/local-chat/helper", dependencies=read)
+    def local_chat_helper():
+        """The helper agent (who, and what it does), the sandbox and its internet access; every choice with what it can do on
+        this computer, and what a Factory run would get right now."""
+        from bot.conductor import helpers
+
+        return helpers.status()
+
+    @app.put("/api/local-chat/helper", dependencies=write)
+    def local_chat_set_helper(payload: dict = Body(...)):
+        """Change any of agent, role, sandbox and internet. The next Factory run reads it; nothing restarts."""
+        from bot.conductor import helpers
+
+        _save_helper(payload)
+        return helpers.status()
 
     @app.get("/api/local-chat/models", dependencies=read)
     async def local_chat_models(refresh: bool = Query(False)):
