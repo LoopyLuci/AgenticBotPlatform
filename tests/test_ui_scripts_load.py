@@ -81,6 +81,12 @@ def _open(browser, url):
     return page, errors
 
 
+def _show(page, element: str) -> None:
+    """Bring an element on screen: its page is opened, and the page's own tab that holds it (one page shows at a time)."""
+    page.evaluate("(id) => window.ABP.goTo(document.getElementById(id))", element)
+    page.wait_for_function("(id) => document.getElementById(id).getClientRects().length > 0", arg=element, timeout=10_000)
+
+
 @pytest.mark.parametrize("path", ["/", "/desktop-ui/"])
 def test_the_ui_script_throws_nothing_while_loading(served_dashboard, browser, path):
     page, errors = _open(browser, served_dashboard + path)
@@ -134,6 +140,7 @@ def _agents_page(browser, base, tmp_path, monkeypatch):
     shutil.copy(config.path, copy)
     monkeypatch.setattr(config, "path", copy)
     page, errors = _open(browser, base + "/")
+    _show(page, "agents")
     page.wait_for_function("window.abpAgents && window.abpAgents.state.loaded", timeout=15000)
     return page, errors, copy
 
@@ -183,6 +190,7 @@ def test_a_dangerous_setting_shows_its_warning_only_while_it_applies(served_dash
 
 def test_the_agent_bot_button_opens_that_bots_settings(served_dashboard, browser, agent_bot, tmp_path, monkeypatch):
     page, errors, _ = _agents_page(browser, served_dashboard, tmp_path, monkeypatch)
+    _show(page, "bots")
     page.wait_for_function("document.querySelector('[data-bot-agent]')", timeout=20000)
     page.locator("[data-bot-agent]").first.click()
     assert page.evaluate("window.abpAgents.state.tab") == "subagents"
@@ -209,6 +217,7 @@ def test_the_form_defaults_to_abp_agent_and_shows_its_settings(served_dashboard,
     for path in ("/", "/desktop-ui/"):
         page, errors = _open(browser, served_dashboard + path)
         assert errors == [], errors
+        _show(page, "bot-new-backend")
         assert page.evaluate("document.getElementById('bot-new-backend').value") == "native_agent"
         panel = page.locator("#bot-agent-panel")
         assert panel.is_visible()
@@ -223,6 +232,7 @@ def test_the_form_defaults_to_abp_agent_and_shows_its_settings(served_dashboard,
 
 def test_editing_a_bot_shows_only_what_it_set_itself_and_saves_only_what_changed(served_dashboard, browser, agent_bot):
     page, errors = _open(browser, served_dashboard + "/")
+    _show(page, "bot-new-backend")
     bot = _bot_id()
     _api(page, "POST", "/api/agent-settings", {"instance_id": None, "max_concurrent_children": 9})  # a process-wide default
     _api(page, "PUT", f"/api/instances/{bot}/permissions", {"mode": "plan"})
@@ -257,6 +267,7 @@ def test_editing_a_bot_shows_only_what_it_set_itself_and_saves_only_what_changed
 
 def test_a_new_bot_left_at_the_defaults_writes_no_agent_settings_and_clearing_follows_the_default(served_dashboard, browser, agent_bot):
     page, errors = _open(browser, served_dashboard + "/")
+    _show(page, "bot-new-backend")
     bot = _bot_id()
     page.evaluate("abpBotAgentForm.reset()")
     seen = []
