@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -481,6 +482,33 @@ def test_a_conftest_change_runs_the_whole_suite(monkeypatch):
     assert lp.check_python() is True
     (full,) = _pytests(calls)
     assert "--cov=bot" in full
+
+
+def _exception(**kw):
+    base = dict(advisory="GHSA-test", pin="example==1.0", expires=date(2030, 1, 16), reason="r", plan="p")
+    return lp.AuditException(**{**base, **kw})
+
+
+def test_an_audit_exception_ends_on_its_date_and_covers_one_version(monkeypatch):
+    e = _exception()
+    monkeypatch.setattr(lp, "AUDIT_EXCEPTIONS", (e,))
+    lock = "other==2.0 \\\n    --hash=sha256:aa\nExample==1.0 \\\n    --hash=sha256:bb\n"
+    assert lp._audit_exceptions(lock, e.expires - timedelta(days=1)) == [e]
+    assert lp._audit_exceptions(lock, e.expires) == []
+    for pin in ("example==1.0.1", "example==1.1", "my-example==1.0"):
+        assert lp._audit_exceptions(f"{pin} \\\n", e.expires - timedelta(days=1)) == []
+
+
+@pytest.mark.parametrize("days, ignored", [(1, True), (0, False)])
+def test_the_audit_passes_over_only_an_exception_in_force_and_says_so(monkeypatch, tmp_path, capsys, days, ignored):
+    (tmp_path / "requirements.lock").write_text("example==1.0\n", encoding="utf-8")
+    monkeypatch.setattr(lp, "ROOT", tmp_path)
+    monkeypatch.setattr(lp, "AUDIT_EXCEPTIONS", (_exception(expires=date.today() + timedelta(days=days)),))
+    calls = []
+    monkeypatch.setattr(lp, "_run", lambda cmd, *a, **k: (calls.append(cmd), (False, "another flaw"))[1])
+    assert lp._check_audit("py") is False                      # any other finding still blocks
+    assert (calls[0][-2:] == ["--ignore-vuln", "GHSA-test"]) is ignored
+    assert ("GHSA-test" in capsys.readouterr().out) is ignored
 
 
 def test_a_change_no_test_depends_on_skips_pytest_but_not_the_audit(monkeypatch, capsys):

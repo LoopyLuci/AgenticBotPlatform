@@ -63,8 +63,9 @@ import subprocess
 import sys
 import time
 import traceback
+from datetime import date
 from pathlib import Path
-from typing import Optional
+from typing import NamedTuple, Optional
 
 import psutil
 
@@ -854,14 +855,45 @@ def _run_test_stages(py: str, plan) -> bool:
     return True
 
 
+class AuditException(NamedTuple):
+    """One known vulnerability the audit may pass over, for one pinned version and until one date. Owner-approved only."""
+
+    advisory: str
+    pin: str          # the exact lock line it covers; any other version is audited in full
+    expires: date     # the first day it no longer applies
+    reason: str
+    plan: str
+
+
+# See "Audit exceptions" in docs/cicd/README.md. Delete an entry as soon as its fixed version is in the lock.
+AUDIT_EXCEPTIONS: tuple[AuditException, ...] = (
+    AuditException(
+        advisory="GHSA-rr9w-vmjp-9cg9", pin="pillow==13.0.0", expires=date(2027, 1, 16),
+        reason="CVE-2026-137940: an ImageMath division by -1 can crash the process; ABP never uses ImageMath",
+        plan="update to Pillow 13.1.0, planned for 2027-01-02",
+    ),
+)
+
+
+def _audit_exceptions(requirements: str, today: date) -> list[AuditException]:
+    """The exceptions that still apply: not expired, and the lock still pins the exact version they were approved for."""
+    pins = {line.split()[0].lower() for line in requirements.splitlines() if line.strip()}
+    return [e for e in AUDIT_EXCEPTIONS if today < e.expires and e.pin in pins]
+
+
 def _check_audit(py: str) -> bool:
     lock = ROOT / "requirements.lock"
     target = lock if lock.is_file() else ROOT / "requirements.txt"
-    ok, out = _run([py, "-m", "pip_audit", "-r", str(target), "--strict", "--disable-pip", "--no-deps"])
+    cmd = [py, "-m", "pip_audit", "-r", str(target), "--strict", "--disable-pip", "--no-deps"]
+    skipped = _audit_exceptions(target.read_text(encoding="utf-8"), date.today())
+    for e in skipped:
+        cmd += ["--ignore-vuln", e.advisory]
+        Step.warn(f"audit exception until {e.expires}: {e.pin} {e.advisory} ({e.reason}). Plan: {e.plan}")
+    ok, out = _run(cmd)
     if not ok:
         Step.err("pip-audit found a vulnerability:\n" + out)
         return False
-    Step.ok("no known vulnerabilities")
+    Step.ok("no known vulnerabilities" + (f" besides {len(skipped)} approved exception(s)" if skipped else ""))
     return True
 
 

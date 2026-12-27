@@ -322,6 +322,26 @@ matches HEAD, and it now honours that stamp as well as the release gate's `ABP_P
 - After pulling hook changes, re-run `scripts/install_git_hooks.ps1`/`.sh`. `.git/hooks` is a copy, and a
   stale one won't export `AGENTICBOTPLATFORM_LOCAL_PIPELINE_HOOK`, which scopes the run to the pushed range.
 
+### Audit exceptions
+
+`pip-audit` checks every pinned package on each run and blocks on any known vulnerability. When a flaw has no fixed release
+yet and ABP cannot reach the affected code, the owner may approve an exception in `AUDIT_EXCEPTIONS`
+(`scripts/local_pipeline.py`). It names one advisory, the exact pinned version and an end date. From that date, or as soon
+as the pin changes, the audit blocks again, and until then every run prints the exception and its plan.
+
+| Package | Advisory | Why it is safe here | Ends | Plan |
+|---|---|---|---|---|
+| `pillow==13.0.0` | GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940) | A crash in `ImageMath` division by -1. ABP never uses `ImageMath`. | 2027-01-16 | Update to 13.1.0, planned for 2027-01-02 |
+
+To close the Pillow exception once 13.1.0 is on PyPI:
+
+1. Check that the advisory lists 13.1.0 (or later) as patched.
+2. Pin that version and its hashes in `requirements.lock`, raise the floor in `requirements.txt`, and install it in the venv.
+3. Delete the entry from `AUDIT_EXCEPTIONS` and its row above.
+4. Run `python scripts/local_pipeline.py`, then push.
+
+If 13.1.0 is late, the owner decides again before the end date. Do not extend an exception without asking.
+
 ### ML diff-lint (advisory, verified fixes only)
 
 `bot/conductor/difflint.py` reviews the pushed range (the same `base..head` change detection uses) with the
